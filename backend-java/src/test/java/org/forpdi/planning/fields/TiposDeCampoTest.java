@@ -11,6 +11,7 @@ import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.types.ScheduleField;
 import org.forpdi.planning.attribute.types.TextField;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.document.DocumentController;
@@ -22,6 +23,7 @@ import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.hibernate.Session;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -65,6 +67,25 @@ public class TiposDeCampoTest {
 		Long secao = massa.um(DocumentSection.class).getId();
 		assertSoAceitaTiposConhecidos(DocumentAttribute.class, tipo -> cenario
 				.executar(DocumentController.class, "createAttribute", secao, "Campo", tipo, false).status());
+	}
+
+	@Test
+	public void campoDeCronogramaNoDocumentoEhCriadoPorInteiro() {
+		Long secao = massa.um(DocumentSection.class).getId();
+		cenario.como(gerente);
+		Resposta resposta = cenario.executar(DocumentController.class, "createAttribute", secao, "Campo",
+				ScheduleField.class.getCanonicalName(), null);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(1, gravados(Schedule.class));
+		try (Session session = cenario.factory().openSession()) {
+			session.beginTransaction();
+			session.createNativeQuery("alter table " + Schedule.TABLE + " add constraint falha check (id < 0) nocheck").executeUpdate();
+			session.getTransaction().commit();
+		}
+		cenario.como(gerente);
+		assertEquals(400, cenario.executar(DocumentController.class, "createAttribute", secao, "Outro",
+				ScheduleField.class.getCanonicalName(), false).status());
+		assertEquals("O campo não fica sem o cronograma", 1, gravados(DocumentAttribute.class));
 	}
 
 	@Test

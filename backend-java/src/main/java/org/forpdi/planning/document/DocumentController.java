@@ -2,6 +2,7 @@ package org.forpdi.planning.document;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -191,8 +192,9 @@ public class DocumentController extends AbstractController {
 	public void createAttribute(Long sectionId, String name, String type, Boolean periodicity) {
 		try {
 			DocumentSection sec = this.bs.exists(sectionId, DocumentSection.class);
-			DocumentAttribute attr = this.bs.createAttribute(sec, name, type, periodicity);
-			this.success(attr);
+			List<DocumentAttribute> created = new ArrayList<>();
+			this.transactions.run(() -> created.add(this.bs.createAttribute(sec, name, type, periodicity)));
+			this.success(created.get(0));
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail(e);

@@ -175,7 +175,7 @@ public class DocumentBS extends HibernateBusiness {
 			schedule.setAttributeId(attr.getId());
 			schedule.setDeleted(false);
 			schedule.setIsDocument(true);
-			schedule.setPeriodicityEnable(periodicity);
+			schedule.setPeriodicityEnable(Boolean.TRUE.equals(periodicity));
 			this.persist(schedule);
 			attr.setSchedule(schedule);
 		} else if (attr.getType().equals(TableField.class.getCanonicalName())) {
