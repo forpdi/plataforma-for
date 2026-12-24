@@ -889,7 +889,7 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(oldrisk, () -> {
+			this.transactions.runExclusively(unit, oldrisk, () -> {
 				oldrisk.setUnit(unit);
 				oldrisk.setUser(user);
 				oldrisk.setImpact(risk.getImpact());
