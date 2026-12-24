@@ -289,7 +289,9 @@ export default React.createClass({
 	onCancel() {
 		if (this.state.subitemModel) {
 			this.setState({
+				fields: this.savedFields || this.state.fields,
 				vizualization: true,
+				newField: false,
 				hasPendindField:false,
 			});
 		} else {
@@ -300,6 +302,7 @@ export default React.createClass({
 		this.state.fields.map( (fieldsubitem, i) => {
 			fieldsubitem.edit=false
 		})
+		this.savedFields = this.state.fields.map(_.clone);
 		this.setState({
 			vizualization: false,
 		});

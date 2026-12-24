@@ -51,7 +51,7 @@ export default React.createClass({
 		}];
 
 		this.props.fieldsValues.map(editableFields => {
-			formFields.push(editableFields);
+			formFields.push(_.clone(editableFields)); // cancelar descarta as alterações
 		});
 
 		this.setState({

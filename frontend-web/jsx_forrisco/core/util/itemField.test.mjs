@@ -132,6 +132,17 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
 	});
 
+	test(nome + ": cancelar a edição descarta exclusões e trocas", async () => {
+		const tela = await naEdicao();
+		tela.excluir("B");
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.confirmar("A");
+		tela.cancelar();
+		tela.alterar();
+		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
+	});
+
 	test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {
 		const tela = await naEdicao();
 		tela.editar("Texto");
