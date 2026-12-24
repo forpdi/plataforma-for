@@ -3,11 +3,11 @@ package org.forpdi.core.jobs;
 import org.forpdi.core.user.authz.InternalTask;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 
 import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.time.DateUtils;
+import org.apache.commons.mail.EmailException;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
@@ -67,97 +67,9 @@ public class ScheduledNotificationController extends AbstractController {
 	@InternalTask
 	public void inspectGoalsMaturity() throws SchedulerException {
 		try {
-			PaginatedList<StructureLevelInstance> goals = this.sbs.listGoals();
-			for (StructureLevelInstance goal : goals.getList()) {
-				if (goal.isClosed())
-					continue;
-				long idMacro = goal.getPlan().getParent().getId();
-				List<AttributeInstance> attrList = this.sbs.listAttributeInstanceByLevel(goal,false);
-				for (AttributeInstance attr : attrList) {
-					if (attr.getAttribute().isFinishDate()) {
-						Calendar calendar = Calendar.getInstance();
-						calendar.setTime(new Date());
-						calendar.add(Calendar.DAY_OF_MONTH, 5);
-
-						String url = domain.getBaseUrl() + "/#/plan/" + idMacro + "/details/subplan/level/"
-								+ goal.getId();
-						if (DateUtils.isSameDay(calendar.getTime(), attr.getValueAsDate())) {
-							User responsible = this.ubs.retrieveResponsible(goal);
-							CompanyUser companyUser = this.ubs.retrieveCompanyUser(responsible,
-									this.domain.getCompany());
-							if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-									|| companyUser.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL
-											.getSetting()) {
-								this.bs.sendNotification(NotificationType.GOAL_CLOSE_TO_MATURITY, goal.getName(), "",
-										responsible.getId(), url);
-								this.bs.sendNotificationEmail(NotificationType.GOAL_CLOSE_TO_MATURITY, goal.getName(),
-										"", responsible, url);
-							} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-									.getSetting()) {
-								this.bs.sendNotification(NotificationType.GOAL_CLOSE_TO_MATURITY, goal.getName(), "",
-										responsible.getId(), url);
-							}
-							StructureLevelInstance parent = this.sbs.retrieveLevelInstance(goal.getParent());
-							User parentResp = this.ubs.retrieveResponsible(parent);
-
-							if (responsible.getId() != parentResp.getId()) {
-								if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-										|| companyUser
-												.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL
-														.getSetting()) {
-									this.bs.sendNotification(NotificationType.GOAL_CLOSE_TO_MATURITY, goal.getName(),
-											parent.getName(), parentResp.getId(), url);
-									this.bs.sendNotificationEmail(NotificationType.GOAL_CLOSE_TO_MATURITY,
-											goal.getName(), parent.getName(), parentResp, url);
-								} else if (companyUser
-										.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-												.getSetting()) {
-									this.bs.sendNotification(NotificationType.GOAL_CLOSE_TO_MATURITY, goal.getName(),
-											parent.getName(), parentResp.getId(), url);
-								}
-							}
-						} else {
-							Date today = new Date();
-							if (today.after(attr.getValueAsDate())) {
-								User responsible = this.ubs.retrieveResponsible(goal);
-								CompanyUser companyUser = this.ubs.retrieveCompanyUser(responsible,
-										this.domain.getCompany());
-								if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-										|| companyUser
-												.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL
-														.getSetting()) {
-									this.bs.sendNotification(NotificationType.LATE_GOAL, goal.getName(), "",
-											responsible.getId(), url);
-									this.bs.sendNotificationEmail(NotificationType.LATE_GOAL, goal.getName(), "",
-											responsible, url);
-								} else if (companyUser
-										.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-												.getSetting()) {
-									this.bs.sendNotification(NotificationType.LATE_GOAL, goal.getName(), "",
-											responsible.getId(), url);
-								}
-								StructureLevelInstance parent = this.sbs.retrieveLevelInstance(goal.getParent());
-								User parentResp = this.ubs.retrieveResponsible(parent);
-								companyUser = this.ubs.retrieveCompanyUser(parentResp,this.domain.getCompany());
-								if (responsible.getId() != parentResp.getId()) {
-									if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-											|| companyUser
-													.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL
-															.getSetting()) {
-										this.bs.sendNotification(NotificationType.LATE_GOAL, goal.getName(),
-												parent.getName(), parentResp.getId(), url);
-										this.bs.sendNotificationEmail(NotificationType.LATE_GOAL, goal.getName(),
-												parent.getName(), parentResp, url);
-									} else if (companyUser
-											.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-													.getSetting()) {
-										this.bs.sendNotification(NotificationType.LATE_GOAL, goal.getName(),
-												parent.getName(), parentResp.getId(), url);
-									}
-								}
-							}
-						}
-					}
+			for (StructureLevelInstance goal : this.sbs.listGoals().getList()) {
+				if (!goal.isClosed()) {
+					this.inspect("a meta", goal.getId(), () -> this.inspectGoal(goal));
 				}
 			}
 		} catch (Throwable ex) {
@@ -211,52 +123,8 @@ public class ScheduledNotificationController extends AbstractController {
 	@InternalTask
 	public void inspectActionPlanMaturity() throws SchedulerException {
 		try {
-			PaginatedList<ActionPlan> acList = this.fbs.listActionPlans();
-			for (ActionPlan ap : acList.getList()) {
-				Calendar calendar = Calendar.getInstance();
-				calendar.setTime(new Date());
-				calendar.add(Calendar.DAY_OF_MONTH, 5);
-				Date today = new Date();
-				if (DateUtils.isSameDay(calendar.getTime(), ap.getEnd())) {
-					String url = domain.getBaseUrl() + "/#/plan/" + ap.getLevelInstance().getPlan().getParent().getId()
-							+ "/details/subplan/level/" + ap.getLevelInstance().getId();
-
-					CompanyUser companyUser = this.ubs.retrieveCompanyUser(this.ubs.retrieveResponsible(ap.getLevelInstance()),
-							this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
-							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
-						this.bs.sendNotification(NotificationType.ACTION_PLAN_CLOSE_TO_MATURITY, ap.getDescription(),
-								ap.getLevelInstance().getName(),
-								this.ubs.retrieveResponsible(ap.getLevelInstance()).getId(), url);
-						this.bs.sendNotificationEmail(NotificationType.ACTION_PLAN_CLOSE_TO_MATURITY, ap.getDescription(),
-								ap.getLevelInstance().getName(),
-								this.ubs.retrieveResponsible(ap.getLevelInstance()), url);
-					} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-							.getSetting()) {
-						this.bs.sendNotification(NotificationType.ACTION_PLAN_CLOSE_TO_MATURITY, ap.getDescription(),
-								ap.getLevelInstance().getName(),
-								this.ubs.retrieveResponsible(ap.getLevelInstance()).getId(), url);
-					}
-				} else if (today.after(ap.getEnd())) {
-					String url = domain.getBaseUrl() + "/#/plan/" + ap.getLevelInstance().getPlan().getParent().getId()
-							+ "/details/subplan/level/" + ap.getLevelInstance().getId();
-					CompanyUser companyUser = this.ubs.retrieveCompanyUser(
-							this.ubs.retrieveResponsible(ap.getLevelInstance()), this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
-							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
-						this.bs.sendNotification(NotificationType.LATE_ACTION_PLAN, ap.getDescription(),
-								ap.getLevelInstance().getName(),
-								this.ubs.retrieveResponsible(ap.getLevelInstance()).getId(), url);
-						this.bs.sendNotificationEmail(NotificationType.LATE_ACTION_PLAN, ap.getDescription(),
-								ap.getLevelInstance().getName(), this.ubs.retrieveResponsible(ap.getLevelInstance()),
-								url);
-					} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-							.getSetting()) {
-						this.bs.sendNotification(NotificationType.LATE_ACTION_PLAN, ap.getDescription(),
-								ap.getLevelInstance().getName(),
-								this.ubs.retrieveResponsible(ap.getLevelInstance()).getId(), url);
-					}
-				}
+			for (ActionPlan actionPlan : this.fbs.listActionPlans().getList()) {
+				this.inspect("o plano de ação", actionPlan.getId(), () -> this.inspectActionPlan(actionPlan));
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -265,4 +133,77 @@ public class ScheduledNotificationController extends AbstractController {
 		}
 	}
 
+	private interface Inspection {
+		void run() throws Exception;
+	}
+
+	/** Um registro com problema não pode impedir o aviso dos demais. */
+	private void inspect(String what, Long id, Inspection inspection) {
+		try {
+			inspection.run();
+		} catch (Exception ex) {
+			LOGGER.errorf(ex, "Erro ao verificar o prazo: %s %s.", what, id);
+		}
+	}
+
+	private void inspectGoal(StructureLevelInstance goal) throws EmailException {
+		StructureLevelInstance parent = goal.getParent() == null ? null : this.sbs.retrieveLevelInstance(goal.getParent());
+		if (parent == null || parent.isDeleted()) {
+			return; // nas versões anteriores, o indicador podia ser excluído, e a meta não aparece mais nas telas
+		}
+		for (AttributeInstance attr : this.sbs.listAttributeInstanceByLevel(goal, false)) {
+			NotificationType type = attr.getAttribute().isFinishDate()
+					? this.typeFor(attr.getValueAsDate(), NotificationType.GOAL_CLOSE_TO_MATURITY, NotificationType.LATE_GOAL)
+					: null;
+			if (type == null) {
+				continue;
+			}
+			User responsible = this.ubs.retrieveResponsible(goal);
+			User parentResponsible = this.ubs.retrieveResponsible(parent);
+			this.notify(type, goal.getName(), "", responsible, this.urlOf(goal));
+			if (parentResponsible != null && (responsible == null || !responsible.getId().equals(parentResponsible.getId()))) {
+				this.notify(type, goal.getName(), parent.getName(), parentResponsible, this.urlOf(goal));
+			}
+		}
+	}
+
+	private void inspectActionPlan(ActionPlan actionPlan) throws EmailException {
+		StructureLevelInstance level = actionPlan.getLevelInstance();
+		NotificationType type = this.typeFor(actionPlan.getEnd(), NotificationType.ACTION_PLAN_CLOSE_TO_MATURITY,
+				NotificationType.LATE_ACTION_PLAN);
+		if (type != null) {
+			this.notify(type, actionPlan.getDescription(), level.getName(), this.ubs.retrieveResponsible(level), this.urlOf(level));
+		}
+	}
+
+	/** O aviso devido hoje: cinco dias antes do prazo, ou todos os dias depois dele. */
+	private NotificationType typeFor(Date end, NotificationType closeToMaturity, NotificationType late) {
+		Date today = new Date();
+		if (end == null) {
+			return null;
+		}
+		return DateUtils.isSameDay(DateUtils.addDays(today, 5), end) ? closeToMaturity : today.after(end) ? late : null;
+	}
+
+	private String urlOf(StructureLevelInstance level) {
+		return this.domain.getBaseUrl() + "/#/plan/" + level.getPlan().getParent().getId() + "/details/subplan/level/"
+				+ level.getId();
+	}
+
+	/** Avisa a pessoa, se houver uma e ela ainda participar da instituição. */
+	private void notify(NotificationType type, String text, String aux, User user, String url) throws EmailException {
+		CompanyUser companyUser = user == null ? null : this.ubs.retrieveCompanyUser(user, this.domain.getCompany());
+		if (companyUser == null) {
+			return;
+		}
+		int setting = companyUser.getNotificationSetting();
+		boolean byEmail = setting == NotificationSetting.DEFAULT.getSetting()
+				|| setting == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting();
+		if (byEmail || setting == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
+			this.bs.sendNotification(type, text, aux, user.getId(), url);
+		}
+		if (byEmail) {
+			this.bs.sendNotificationEmail(type, text, aux, user, url);
+		}
+	}
 }
