@@ -169,6 +169,44 @@ public class OperacoesCompletasTest {
 		assertAtivos(2, ProcessUnit.class);
 	}
 
+	@Test
+	public void exclusaoDeUnidade() {
+		massa.um(ProcessUnit.class);
+		Long unidade = massa.um(Unit.class).getId();
+		exigir(Unit.TABLE, "deleted = false");
+		assertStatus(400, UnitController.class, "deleteUnit", unidade);
+		assertAtivos(1, Unit.class, Process.class, ProcessUnit.class);
+		liberar(Unit.TABLE);
+		assertStatus(200, UnitController.class, "deleteUnit", unidade);
+		assertAtivos(0, Unit.class, Process.class, ProcessUnit.class);
+	}
+
+	@Test
+	public void exclusaoDeProcesso() {
+		massa.um(ProcessUnit.class);
+		Long processo = massa.um(Process.class).getId();
+		exigir(ProcessUnit.TABLE, "deleted = false");
+		assertStatus(400, ProcessController.class, "deleteProcesses", processo);
+		assertAtivos(1, Process.class, ProcessUnit.class);
+		liberar(ProcessUnit.TABLE);
+		assertStatus(200, ProcessController.class, "deleteProcesses", processo);
+		assertAtivos(0, Process.class, ProcessUnit.class);
+	}
+
+	@Test
+	public void edicaoDeProcesso() {
+		massa.um(ProcessUnit.class);
+		Process pedido = processo(massa.um(Unit.class), cenario.salvar(massa.novo(Unit.class)));
+		pedido.setId(massa.um(Process.class).getId());
+		pedido.setName("Novo");
+		exigir(Process.TABLE, "name <> 'Novo'");
+		assertStatus(400, ProcessController.class, "updateProcess", pedido);
+		assertAtivos(1, ProcessUnit.class);
+		liberar(Process.TABLE);
+		assertStatus(200, ProcessController.class, "updateProcess", pedido);
+		assertAtivos(2, ProcessUnit.class);
+	}
+
 	private static Process processo(Unit unidade, Unit relacionada) {
 		Process processo = new Process();
 		processo.setName("Processo");

@@ -197,7 +197,7 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			
-			this.processBS.deleteProcess(process);
+			this.transactions.run(() -> this.processBS.deleteProcess(process));
 			this.archiveBS.deleteReleased();
 				
 			this.success();
@@ -228,61 +228,63 @@ public class ProcessController extends AbstractController{
 			if (!this.resolveFile(process)) {
 				return;
 			}
-			List<ProcessUnit> processUnitsExistent = this.processBS.getProcessUnitsByProcess(process);
-			List<Unit> relatedUnits = process.getRelatedUnits();
-			List<ProcessUnit> newProcessUnits = new LinkedList<>();
-			
-			// mapeia todos os processUnits
-			Map<Long, ProcessUnit> processUnitsExistentMap = new HashMap<>();
-			for (ProcessUnit processUnit : processUnitsExistent) {
-				processUnitsExistentMap.put(processUnit.getUnit().getId(), processUnit);
-			}
-			
-			// verifica as unidades que foram/continuam vinculadas
 			List<Unit> notifiedUnits = new LinkedList<>();
-			for (Unit requestedUnit : relatedUnits) {
-				// Os dados da unidade e do responsável vêm do banco, e não da requisição.
-				Unit relatedUnit = this.processBS.exists(requestedUnit.getId(), Unit.class);
-				if (relatedUnit == null) {
-					continue;
+			this.transactions.run(() -> {
+				List<ProcessUnit> processUnitsExistent = this.processBS.getProcessUnitsByProcess(process);
+				List<Unit> relatedUnits = process.getRelatedUnits();
+				List<ProcessUnit> newProcessUnits = new LinkedList<>();
+
+				// mapeia todos os processUnits
+				Map<Long, ProcessUnit> processUnitsExistentMap = new HashMap<>();
+				for (ProcessUnit processUnit : processUnitsExistent) {
+					processUnitsExistentMap.put(processUnit.getUnit().getId(), processUnit);
 				}
-				ProcessUnit processUnit = processUnitsExistentMap.get(relatedUnit.getId());
-				if (processUnit == null) {
-					processUnitsExistentMap.remove(relatedUnit.getId());
-					processUnit = new ProcessUnit();
-					processUnit.setProcess(existent);
-					processUnit.setUnit(relatedUnit);
-					newProcessUnits.add(processUnit);
-					notifiedUnits.add(relatedUnit);
-				} else if (processUnit.isDeleted()) {
-					processUnitsExistentMap.remove(relatedUnit.getId());
-					processUnit.setDeleted(false);
-					newProcessUnits.add(processUnit);
-				} else {
-					processUnitsExistentMap.remove(relatedUnit.getId());
+
+				// verifica as unidades que foram/continuam vinculadas
+				for (Unit requestedUnit : relatedUnits) {
+					// Os dados da unidade e do responsável vêm do banco, e não da requisição.
+					Unit relatedUnit = this.processBS.exists(requestedUnit.getId(), Unit.class);
+					if (relatedUnit == null) {
+						continue;
+					}
+					ProcessUnit processUnit = processUnitsExistentMap.get(relatedUnit.getId());
+					if (processUnit == null) {
+						processUnitsExistentMap.remove(relatedUnit.getId());
+						processUnit = new ProcessUnit();
+						processUnit.setProcess(existent);
+						processUnit.setUnit(relatedUnit);
+						newProcessUnits.add(processUnit);
+						notifiedUnits.add(relatedUnit);
+					} else if (processUnit.isDeleted()) {
+						processUnitsExistentMap.remove(relatedUnit.getId());
+						processUnit.setDeleted(false);
+						newProcessUnits.add(processUnit);
+					} else {
+						processUnitsExistentMap.remove(relatedUnit.getId());
+					}
 				}
-			}
-			
-			// persiste as processUnits
-			for (ProcessUnit processUnit : newProcessUnits) {
-				this.processBS.persist(processUnit);
-			}
-			
-			//processUnits que foram desvinculadas 
-			for (ProcessUnit processUnit : processUnitsExistentMap.values()) {
-				if (!processUnit.getUnit().getId().equals(process.getUnit().getId())) {
-					processUnit.setDeleted(true);
+
+				// persiste as processUnits
+				for (ProcessUnit processUnit : newProcessUnits) {
 					this.processBS.persist(processUnit);
 				}
-			}
-			
-			// atualiza e persiste o processo
-			this.processBS.releaseFile(existent);
-			existent.setFileLink(process.getFileLink());
-			existent.setFile(process.getFile());
-			existent.setName(process.getName());
-			existent.setObjective(process.getObjective());
-			this.processBS.persist(existent);
+
+				//processUnits que foram desvinculadas 
+				for (ProcessUnit processUnit : processUnitsExistentMap.values()) {
+					if (!processUnit.getUnit().getId().equals(process.getUnit().getId())) {
+						processUnit.setDeleted(true);
+						this.processBS.persist(processUnit);
+					}
+				}
+
+				// atualiza e persiste o processo
+				this.processBS.releaseFile(existent);
+				existent.setFileLink(process.getFileLink());
+				existent.setFile(process.getFile());
+				existent.setName(process.getName());
+				existent.setObjective(process.getObjective());
+				this.processBS.persist(existent);
+			});
 			this.archiveBS.deleteReleased();
 
 			Unit creator = this.processBS.exists(process.getUnit().getId(), Unit.class);

@@ -456,9 +456,10 @@ public class UnitController extends AbstractController {
 			}
 			
 			if (this.unitBS.deletableUnit(unit)) {
-				//deletar processos desta unidade
-				this.processBS.removeUnit(unit);
-				this.unitBS.delete(unit);
+				this.transactions.run(() -> {
+					this.processBS.removeUnit(unit);
+					this.unitBS.delete(unit);
+				});
 				this.archives.deleteReleased();
 				this.success(unit);
 			} else {
