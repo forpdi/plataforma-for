@@ -374,6 +374,7 @@ public class ItensTest {
 		assertEsperaPeloRisco(Contingency.class, "updateContingency");
 		assertEspera(Risk.class, RiskController.class, "updateRisk", semVinculos(massa.um(Risk.class)));
 		assertEspera(Unit.class, RiskController.class, "updateRisk", semVinculos(massa.um(Risk.class)));
+		assertEspera(PlanRisk.class, RiskController.class, "updateRisk", semVinculos(massa.um(Risk.class)));
 		excluirDuranteAlteracaoDeUmaParte(massa.um(Risk.class), massa.novo(Monitor.class), RiskController.class, "deleteRisk",
 				massa.um(Risk.class).getId());
 	}

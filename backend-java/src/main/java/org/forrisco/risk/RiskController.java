@@ -889,7 +889,9 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(unit, oldrisk, () -> {
+			// Nesta ordem, como na edição dos processos do plano, para que uma não espere pela outra em círculo.
+			this.transactions.runExclusively(unit.getPlanRisk(), unit, () -> {
+				this.transactions.hold(oldrisk);
 				oldrisk.setUnit(unit);
 				oldrisk.setUser(user);
 				oldrisk.setImpact(risk.getImpact());
