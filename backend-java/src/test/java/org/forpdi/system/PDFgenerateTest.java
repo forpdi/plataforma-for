@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
@@ -28,9 +29,12 @@ import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forrisco.core.item.FieldSubItem;
+import org.forrisco.core.item.Item;
 import org.forrisco.core.item.PlanRiskItem;
 import org.forrisco.core.item.PlanRiskSubItem;
 import org.forrisco.core.item.PlanRiskSubItemField;
+import org.forrisco.core.item.SubItem;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.process.ProcessUnit;
@@ -132,30 +136,69 @@ public class PDFgenerateTest {
 		assertTrue("O verde do grau", desenho.toString().contains("0 0.8 0 rg"));
 	}
 
+	/** O segundo item tem o próprio número. O subitem sem texto nem link não aparece. */
+	private static void assertTitulos(String texto) {
+		for (String titulo : new String[] { "1.1. Escopo", "1.2. Prazos", "2.1. Riscos" }) {
+			assertEquals(titulo + ", no sumário e uma vez no texto: " + texto, 3, texto.split(Pattern.quote(titulo), -1).length);
+		}
+	}
+
 	@Test
 	public void relatorioDoPlanoDeRiscoMostraOTituloDeCadaSubitem() throws Exception {
 		System.setProperty("store.pdfs", pasta.getRoot().getPath());
 		Company a = cenario.instituicao("A");
 		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
-		Massa massa = new Massa(cenario, a, chefe).com("PlanRiskSubItemField.isText", true);
+		Massa massa = new Massa(cenario, a, chefe);
+		PlanRiskItem primeiro = cenario.salvar(massa.novo(PlanRiskItem.class));
+		PlanRiskItem segundo = cenario.salvar(massa.novo(PlanRiskItem.class));
 		StringBuilder subitens = new StringBuilder();
-		for (String nome : new String[] { "Escopo", "Prazos" }) {
+		for (String nome : new String[] { "Escopo", "Prazos", "Riscos" }) {
 			PlanRiskSubItem subitem = massa.novo(PlanRiskSubItem.class);
 			subitem.setName(nome);
+			subitem.setPlanRiskItem("Riscos".equals(nome) ? segundo : primeiro);
 			subitens.append(cenario.salvar(subitem).getId()).append(',');
-			for (int i = 0; i < 2; i++) {
+			for (boolean texto : new boolean[] { true, false }) {
 				PlanRiskSubItemField campo = massa.novo(PlanRiskSubItemField.class);
 				campo.setPlanRiskSubItem(subitem);
-				campo.setDescription("texto");
+				campo.setText(texto);
+				campo.setDescription("conteúdo");
+				campo.setFileLink("/plataforma-for/api/file/1");
 				cenario.salvar(campo);
 			}
 		}
 		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
-		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPlanRiskReport("Plano", "Chefe",
-				massa.um(PlanRisk.class).getId(), massa.um(PlanRiskItem.class).getId().toString(), subitens.toString()));
-		for (String titulo : new String[] { "1. Escopo", "2. Prazos" }) {
-			assertEquals("No sumário e uma vez no texto: " + texto, 3, texto.split(titulo, -1).length);
+		assertTitulos(texto(cenario.executarBS(PDFgenerate.class).exportPlanRiskReport("Plano", "Chefe",
+				massa.um(PlanRisk.class).getId(), primeiro.getId() + "," + segundo.getId(), subitens.toString())));
+	}
+
+	@Test
+	public void relatorioDaPoliticaMostraOTituloDeCadaSubitemUmaVez() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe);
+		Item primeiro = cenario.salvar(massa.novo(Item.class));
+		Item segundo = cenario.salvar(massa.novo(Item.class));
+		StringBuilder subitens = new StringBuilder();
+		for (String nome : new String[] { "Escopo", "Prazos", "Vazio", "Riscos" }) {
+			SubItem subitem = massa.novo(SubItem.class);
+			subitem.setName(nome);
+			subitem.setItem("Riscos".equals(nome) ? segundo : primeiro);
+			subitens.append(cenario.salvar(subitem).getId()).append(',');
+			for (int i = 0; i < 2; i++) {
+				FieldSubItem campo = massa.novo(FieldSubItem.class);
+				campo.setSubitem(subitem);
+				campo.setText(!"Prazos".equals(nome)); // só com links
+				campo.setDescription("Vazio".equals(nome) ? "" : "conteúdo");
+				campo.setFileLink("/plataforma-for/api/file/1");
+				cenario.salvar(campo);
+			}
 		}
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(massa.um(Policy.class).getId(), "Política",
+				"Chefe", primeiro.getId() + "," + segundo.getId(), subitens.toString()));
+		assertTitulos(texto);
+		assertFalse(texto, texto.contains("Vazio"));
 	}
 
 	private StructureLevelInstance nivel(Massa massa, StructureLevelInstance pai, Consumer<StructureLevel> tipo) {

@@ -2676,10 +2676,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 				}
 					
 				subSecIndex = 0;
-				secTitlePrinted=false;
-	
 				for (SubItem sub: actualsubitens) {
-
+					secTitlePrinted = false;
 					haveContent = true;
 					subSecIndex++;
 					
@@ -2690,27 +2688,26 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 					
 					if(fieldsubs.getTotal()>0 && !hasfields){
 						secIndex++;
+						hasfields = true; // o número é um só para os subitens do mesmo item
 					}
 					
 					for(FieldSubItem fieldsub : fieldsubs.getList()) {
-							
+						if (!secTitlePrinted && (!fieldsub.isText() || !GeneralUtils.isEmpty(fieldsub.getDescription()))) {
+							Chunk c = new Chunk(secIndex + "." + subSecIndex + ". " + subSecName, titulo);
+							c.setGenericTag(secIndex + "." + subSecIndex + ". " + subSecName);
+							Paragraph secTitle = new Paragraph(c);
+							secTitle.setLeading(interLineSpacing);
+							secTitle.setSpacingAfter(paragraphSpacing);
+							secTitle.setSpacingBefore(paragraphSpacing);
+							document.add(secTitle);
+							secTitlePrinted = true;
+						}
 						if( fieldsub.isText()) { // campo de texto
 							if (!GeneralUtils.isEmpty(fieldsub.getDescription())) {
 								if (lastAttWasPlan) {
 									document.setPageSize(PageSize.A4);
 									document.newPage();
 								}
-								if (!secTitlePrinted) {
-									Chunk c = new Chunk(secIndex + "." + subSecIndex + ". " + subSecName, titulo);
-									c.setGenericTag(secIndex + "." + subSecIndex + ". " + subSecName);
-									Paragraph secTitle = new Paragraph(c);
-									secTitle.setLeading(interLineSpacing);
-									secTitle.setSpacingAfter(paragraphSpacing);
-									secTitle.setSpacingBefore(paragraphSpacing);
-									document.add(secTitle);
-									//secTitlePrinted = true;
-								}
-								
 								String attName = fieldsub.getName();
 								
 								if (!attName.equals(secName)) {
@@ -3750,6 +3747,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						
 					if(fieldsubs.getTotal()>0 && !hasfields){
 						secIndex++;
+						hasfields = true; // o número é um só para os subitens do mesmo item
 					}
 					
 					for(PlanRiskSubItemField fieldsub : fieldsubs.getList()) {
