@@ -324,16 +324,22 @@ public class UserBS extends HibernateBusiness {
 	 * @return Nível de acesso para a instituição atual.
 	 */
 	public int retrieveAccessLevel(User user) {
+		if (user.isDeleted()) {
+			return AccessLevels.NONE.getLevel();
+		}
+		// O nível gravado no usuário vale para todas as instituições, por isso só conta para o
+		// administrador do sistema. Os demais níveis vêm do vínculo com a instituição atual.
+		if (user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()) {
+			return AccessLevels.SYSTEM_ADMIN.getLevel();
+		}
 		if (domain == null) {
-			return user.getAccessLevel();
+			return AccessLevels.NONE.getLevel();
 		}
-		Criteria criteria = this.dao.newCriteria(CompanyUser.class).add(Restrictions.eq("user", user))
-				.add(Restrictions.eq("company", domain.getCompany()));
-		CompanyUser companyUser = (CompanyUser) criteria.uniqueResult();
-		if (companyUser == null) {
-			return user.getAccessLevel();
+		CompanyUser companyUser = this.retrieveCompanyUser(user, domain.getCompany());
+		if (companyUser == null || companyUser.isBlocked()) {
+			return AccessLevels.NONE.getLevel();
 		}
-		return Math.max(user.getAccessLevel(), companyUser.getAccessLevel());
+		return Math.min(companyUser.getAccessLevel(), AccessLevels.COMPANY_ADMIN.getLevel());
 	}
 
 	/**

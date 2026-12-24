@@ -29,9 +29,8 @@ import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.user.User;
 import org.forpdi.core.event.Current;
-import org.forpdi.core.user.UserBS;
+import org.forpdi.core.user.auth.LoginState;
 import org.forpdi.core.user.auth.UserAccessToken;
-import org.forpdi.core.user.auth.UserSession;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
 import org.forpdi.core.user.authz.PermissionInterceptor;
@@ -81,7 +80,7 @@ public class Cenario extends BancoDeTeste {
 	private final Map<String, String> cabecalhos = new HashMap<>();
 	private Map<Class<?>, Object> escopo = new HashMap<>();
 	private Long dominioId;
-	private UserSession sessao;
+	private LoginState login;
 	private String ip = "10.0.0.1";
 	private HttpServletRequest request;
 	private HttpServletResponse response;
@@ -159,28 +158,22 @@ public class Cenario extends BancoDeTeste {
 	}
 
 	public Cenario anonimo() {
-		this.sessao = new UserSession();
+		this.login = new LoginState();
 		return this;
 	}
 
-	/** Autentica o usuário no domínio atual, com o nível e as permissões gravados no banco. */
+	/** Autentica o usuário. O nível e as permissões vêm do banco a cada requisição, como em produção. */
 	public Cenario como(User user) {
 		this.iniciarRequisicao();
 		UserAccessToken token = new UserAccessToken();
-		token.setToken("sessao-" + user.getId());
+		token.setRawToken("sessao-" + (++this.sequencia));
 		token.setUser(this.dao().exists(user.getId(), User.class));
 		token.setCreation(new Date());
 		token.setCreationIp(this.ip);
 		token.setExpiration(new Date(System.currentTimeMillis() + 3600000L));
-		UserBS bs = this.obter(UserBS.class);
-		List<String> permissoes = new ArrayList<>();
-		for (UserPermission permission : bs.retrievePermissions(token.getUser())) {
-			permissoes.add(permission.getPermission());
-		}
-		this.sessao = new UserSession();
-		definir(this.sessao, "accessToken", token);
-		definir(this.sessao, "permissions", permissoes);
-		definir(this.sessao, "accessLevel", bs.retrieveAccessLevel(token.getUser()));
+		this.salvar(token);
+		this.login = new LoginState();
+		this.login.setTokenDigest(token.getToken());
 		return this;
 	}
 
@@ -200,8 +193,8 @@ public class Cenario extends BancoDeTeste {
 		return objeto;
 	}
 
-	public UserSession sessao() {
-		return this.sessao;
+	public LoginState login() {
+		return this.login;
 	}
 
 	public HttpServletRequest request() {
@@ -303,8 +296,8 @@ public class Cenario extends BancoDeTeste {
 		if (tipo == SessionManager.class) {
 			return (T) this.sessionManager();
 		}
-		if (tipo == UserSession.class) {
-			return (T) this.sessao;
+		if (tipo == LoginState.class) {
+			return (T) this.login;
 		}
 		if (tipo == GsonSerializerBuilder.class) {
 			return (T) gsonWrapper();

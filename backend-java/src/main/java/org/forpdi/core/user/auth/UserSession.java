@@ -1,90 +1,115 @@
 package org.forpdi.core.user.auth;
 
-import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-import javax.enterprise.context.SessionScoped;
-import javax.enterprise.event.Event;
-import javax.enterprise.inject.spi.CDI;
+import javax.enterprise.context.RequestScoped;
 import javax.inject.Inject;
-import javax.persistence.Transient;
+import javax.servlet.http.HttpServletRequest;
 
-import org.forpdi.core.event.AuthEvent;
-import org.forpdi.core.event.Login;
-import org.forpdi.core.event.Logout;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
+import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.UserPermission;
 
-import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
-
 /**
- * @author Rodrigo Freitas
+ * Usuário autenticado na requisição atual. O token, o vínculo com a instituição,
+ * o nível e as permissões são conferidos no banco a cada requisição, para que o
+ * acesso obtido em uma instituição não valha em outra e para que bloqueios e
+ * mudanças de permissão tenham efeito imediato.
  *
+ * @author Rodrigo Freitas
  */
-@SessionScoped
-public class UserSession implements Serializable {
-	private static final long serialVersionUID = 2L;
-	
+@RequestScoped
+public class UserSession {
+
+	@Inject private LoginState state;
+	@Inject private UserBS bs;
+	@Inject private HttpServletRequest request;
+
+	private boolean loaded = false;
 	private UserAccessToken accessToken;
-	private List<String> permissions;
-	private int accessLevel = 0;
-	
-	@Inject @Login
-	@Transient
-	private Event<AuthEvent> loginEvent;
-	
-	@Inject @Logout
-	@Transient
-	private Event<AuthEvent> logoutEvent;
-	
+	private List<String> permissions = Collections.emptyList();
+	private int accessLevel = AccessLevels.NONE.getLevel();
+
 	public void login(UserAccessToken token) {
-		this.logout();
-		this.accessToken = token;
-		
-		UserBS bs = CDI.current().select(UserBS.class).get();
-		List<UserPermission> perms = bs.retrievePermissions(token.getUser());
-		if (GeneralUtils.isEmpty(perms)) {
-			this.permissions = new ArrayList<String>();
-		} else {
-			this.permissions = new ArrayList<String>(perms.size());
-			for (UserPermission perm : perms) {
-				this.permissions.add(perm.getPermission());
-			}
-		}
-		
-		this.accessLevel = bs.retrieveAccessLevel(token.getUser());
-		this.loginEvent.fire(new AuthEvent(this.accessToken));
-	}
-	
-	public void logout() {
+		// Troca o id da sessão HTTP para impedir a fixação de sessão.
+		this.request.getSession();
+		this.request.changeSessionId();
+		this.state.setTokenDigest(token.getToken());
+		this.reset();
+		this.load();
 		if (this.accessToken != null) {
-			this.logoutEvent.fire(new AuthEvent(this.accessToken));
-			this.accessToken = null;
-			this.permissions = null;
-			this.accessLevel = 0;
+			this.accessToken = token;
 		}
 	}
-	
+
+	public void logout() {
+		String digest = this.state.getTokenDigest();
+		if (digest != null) {
+			this.bs.revokeToken(digest);
+			this.state.setTokenDigest(null);
+		}
+		this.reset();
+	}
+
+	private void reset() {
+		this.loaded = false;
+		this.accessToken = null;
+		this.permissions = Collections.emptyList();
+		this.accessLevel = AccessLevels.NONE.getLevel();
+	}
+
+	private void load() {
+		if (this.loaded) {
+			return;
+		}
+		this.loaded = true;
+		String digest = this.state.getTokenDigest();
+		if (digest == null) {
+			return;
+		}
+		UserAccessToken token = this.bs.retrieveValidToken(digest);
+		if (token == null) {
+			this.state.setTokenDigest(null);
+			return;
+		}
+		int level = this.bs.retrieveAccessLevel(token.getUser());
+		if (level <= AccessLevels.NONE.getLevel()) {
+			return;
+		}
+		this.accessToken = token;
+		this.accessLevel = level;
+		this.permissions = new ArrayList<String>();
+		for (UserPermission permission : this.bs.retrievePermissions(token.getUser())) {
+			this.permissions.add(permission.getPermission());
+		}
+	}
+
 	public boolean isLogged() {
-		return (this.accessToken != null);
+		this.load();
+		return this.accessToken != null;
 	}
 
 	public int getAccessLevel() {
+		this.load();
 		return this.accessLevel;
 	}
 
 	public List<String> getPermissions() {
+		this.load();
 		return this.permissions;
 	}
 
+	/** @return o usuário autenticado, ou null se não houver */
 	public User getUser() {
-		return this.accessToken.getUser();
+		this.load();
+		return this.accessToken == null ? null : this.accessToken.getUser();
 	}
-	
+
 	public UserAccessToken getToken() {
+		this.load();
 		return this.accessToken;
 	}
-	
 }
