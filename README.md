@@ -28,7 +28,7 @@ cp .env.exemplo .env   # defina DB_PASSWORD e ADMIN_INITIAL_PASSWORD
 docker compose up -d --build
 ```
 
-O sistema fica em http://localhost e só atende a própria máquina. As imagens são construídas a partir da cópia local do código.
+O sistema fica em http://localhost e só atende a própria máquina. As imagens são construídas a partir da cópia local do código. Se o comando terminar com erro, veja o motivo em `docker compose logs forpdi-backend`.
 
 **Primeiro acesso:**
 
@@ -189,8 +189,9 @@ docker compose build
 [ ! -s ../imagens.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
 [ ! -s ../arquivos.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
 
-# O Apache só sobe depois que os anexos antigos saem da pasta pública. Se isso passar de 10 minutos,
-# o comando termina com erro, mas a mudança continua: espere e rode de novo.
+# O Apache só sobe depois que os anexos antigos saem da pasta pública. Se isso passar de 10 minutos ou o
+# sistema não iniciar, o comando termina com erro: veja o motivo em "docker compose logs forpdi-backend"
+# e rode de novo.
 docker compose up -d
 ```
 
