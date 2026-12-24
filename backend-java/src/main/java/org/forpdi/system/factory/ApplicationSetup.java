@@ -1,7 +1,5 @@
 package org.forpdi.system.factory;
 
-import java.io.File;
-import java.util.Scanner;
 
 import javax.ejb.Startup;
 import javax.enterprise.context.ApplicationScoped;
@@ -11,9 +9,6 @@ import javax.servlet.ServletContext;
 
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.system.SafeLinkListener;
-import org.forpdi.planning.fields.budget.BudgetElement;
-import org.hibernate.Criteria;
-import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
@@ -47,36 +42,7 @@ public class ApplicationSetup {
 		HibernateDAO dao = new HibernateDAO(mngr);
 		new InitialAccounts(dao).setup();
 
-		try {
-			ClassLoader classLoader = getClass().getClassLoader();
-			String resourcesPath = classLoader.getResource("budget_simulation.txt").getFile();
-			resourcesPath = resourcesPath.replace("%20", " ");
-			File file = new File(resourcesPath);
-			
-			Scanner scanner = new Scanner(file);
-			while (scanner.hasNextLine()) {
-				String line = scanner.nextLine();
-				String subAction = line.split(" ")[0];
-				Criteria criteria = dao.newCriteria(BudgetElement.class).add(Restrictions.eq("subAction", subAction));
-				BudgetElement simulation = (BudgetElement) criteria.uniqueResult();
-				if (simulation == null) {
-					simulation = new BudgetElement();
-					simulation.setSubAction(subAction);
-				}
-				simulation.setDeleted(false);
-
-				Double planned = Double.valueOf(line.split(" ")[1]);
-				Double committed = Double.valueOf(line.split(" ")[2]);
-				Double conducted = Double.valueOf(line.split(" ")[3]);
-				//simulation.setCommitted(planned);
-				//simulation.setConducted(committed);
-				//simulation.setPlanned(conducted);
-				dao.persist(simulation);
-			}
-			scanner.close();
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+		new OwnerlessRecords(dao).assignCompanies();
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();
