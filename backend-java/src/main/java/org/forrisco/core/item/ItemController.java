@@ -117,50 +117,6 @@ public class ItemController extends AbstractController {
 
 
 	/**
-	 * Salvar Novo FieldItem
-	 * 
-	 * @return void
-	 */
-	@Post( PATH + "/field")
-	@Consumes
-	@NoCache
-	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManagePolicyPermission.class })
-	public void saveFieldItem(@NotNull @Valid FieldItem fieldItem){
-		try {
-
-			fieldItem.setId(null);
-			this.itemBS.save(fieldItem);
-			this.success(fieldItem);
-
-		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail(ex);
-		}
-	}
-	
-	
-	/**
-	 * Salvar Novo FieldSubItem
-	 * 
-	 * @return void
-	 */
-	@Post( PATH + "/subfield")
-	@Consumes
-	@NoCache
-	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManagePolicyPermission.class })
-	public void saveFieldSubItem(@NotNull @Valid FieldSubItem fieldSubItem){
-		try {
-			this.itemBS.save(fieldSubItem);
-			this.success(fieldSubItem);
-
-		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail(ex);
-		}
-	}
-	
-	
-	/**
 	 * Retorna itens.
 	 * 
 	 * @param Policy
