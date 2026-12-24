@@ -43,7 +43,8 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 
 - Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. O cookie de sessão não funciona sem HTTPS, exceto em `localhost`.
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
-- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. O proxy precisa repassar o tamanho dos envios (`Content-Length`): os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
+- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
+- O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
 - Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly.
