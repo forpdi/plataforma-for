@@ -33,4 +33,9 @@ public class EmailUtilsPluginTest {
 		assertFalse(email.isStartTLSRequired());
 		assertFalse(email.isSSLOnConnect());
 	}
+
+	@Test
+	public void assuntoNaoAcrescentaCabecalhos() {
+		assertEquals("Oi Bcc: outro@x.br", EmailUtilsPlugin.singleLine("Oi\r\nBcc: outro@x.br\n"));
+	}
 }

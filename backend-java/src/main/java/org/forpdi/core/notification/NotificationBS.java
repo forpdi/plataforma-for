@@ -26,6 +26,7 @@ import org.forpdi.planning.permissions.ManageDocumentPermission;
 import org.forpdi.planning.permissions.ManagePlanMacroPermission;
 import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.permissions.UpdateGoalPermission;
+import org.forpdi.core.utils.Html;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
 import org.hibernate.Criteria;
@@ -133,9 +134,9 @@ public class NotificationBS extends HibernateBusiness {
 		if (type == NotificationType.WELCOME) {
 			builder = new EmailBuilder(NotificationType.WELCOME);
 		} else if (type == NotificationType.INVITE_USER) {
-			builder = new EmailBuilder(NotificationType.INVITE_USER, user.getName(), text);
+			builder = new EmailBuilder(NotificationType.INVITE_USER, Html.escape(user.getName()), text);
 		} else if (type == NotificationType.RECOVER_PASSWORD) {
-			builder = new EmailBuilder(NotificationType.RECOVER_PASSWORD, user.getName(), text);
+			builder = new EmailBuilder(NotificationType.RECOVER_PASSWORD, Html.escape(user.getName()), text);
 		} else {
 			builder = new EmailBuilder(type, notification.getDescription(), url);
 		}
@@ -177,9 +178,9 @@ public class NotificationBS extends HibernateBusiness {
 		if (type == NotificationType.WELCOME) {
 			builder = new EmailBuilder(NotificationType.WELCOME);
 		} else if (type == NotificationType.INVITE_USER) {
-			builder = new EmailBuilder(NotificationType.INVITE_USER, user.getName(), text);
+			builder = new EmailBuilder(NotificationType.INVITE_USER, Html.escape(user.getName()), text);
 		} else if (type == NotificationType.RECOVER_PASSWORD) {
-			builder = new EmailBuilder(NotificationType.RECOVER_PASSWORD, user.getName(), text);
+			builder = new EmailBuilder(NotificationType.RECOVER_PASSWORD, Html.escape(user.getName()), text);
 		} else {
 			builder = new EmailBuilder(type, notification.getDescription(), url);
 		}
@@ -274,6 +275,9 @@ public class NotificationBS extends HibernateBusiness {
 	 */
 	public void setDescriptionForNotification(Notification notification, NotificationType type, String text,
 			String aux) {
+		// A descrição é HTML, na tela e no e-mail, e os nomes são digitados pelos usuários.
+		text = Html.escape(text);
+		aux = Html.escape(aux);
 		if (type == NotificationType.WELCOME) {
 			notification.setDescription("Bem vindo ao ForPDI, seu cadastro foi realizado com sucesso.");
 		} else if (type == NotificationType.ACCESSLEVEL_CHANGED) {
@@ -687,7 +691,8 @@ public class NotificationBS extends HibernateBusiness {
 		this.emailTask.add(new NotificationEmail(messageHistory.getUserReceiver().getEmail(),
 				messageHistory.getUserReceiver().getName(), messageHistory.getSubject(),
 				"<" + "p style=\"font-size:12pt;\">" + "Você recebeu uma mensagem de "
-						+ this.userSession.getUser().getName() + "<br/><br/>" + messageHistory.getMessage() + "</p>"));
+						+ Html.escape(this.userSession.getUser().getName()) + "<br/><br/>"
+						+ Html.escape(messageHistory.getMessage()).replace("\n", "<br/>") + "</p>"));
 		Notification notification = new Notification();
 		notification.setUser(messageHistory.getUserReceiver());
 		notification.setCompany(this.domain.getCompany());

@@ -18,7 +18,7 @@ public class EmailUtilsPlugin {
 	public static String sendSimpleEmail(String toEmail, String toName, String subject, String msg) throws EmailException {
 		Email email = configure(new SimpleEmail());
 		email.addTo(toEmail, toName);
-		email.setSubject(subject);
+		email.setSubject(singleLine(subject));
 		email.setMsg(msg);
 		return email.send();
 	}
@@ -53,7 +53,7 @@ public class EmailUtilsPlugin {
 			String attachmentName) throws EmailException {
 		HtmlEmail email = configure(new HtmlEmail());
 		email.addTo(toEmail, toName);
-		email.setSubject(subject);
+		email.setSubject(singleLine(subject));
 		email.setMsg(msg);
 		if (attachment != null) {
 			EmailAttachment part = new EmailAttachment();
@@ -64,5 +64,10 @@ public class EmailUtilsPlugin {
 			email.attach(part);
 		}
 		return email.send();
+	}
+
+	/** Uma quebra de linha no assunto acrescentaria cabeçalhos ao e-mail. */
+	static String singleLine(String text) {
+		return text == null ? "" : text.replaceAll("[\\r\\n]+", " ").trim();
 	}
 }

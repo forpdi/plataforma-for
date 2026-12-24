@@ -123,6 +123,10 @@ public class NotificationController extends AbstractController {
 	public void sendMessage(String subject, String message, Long userId) {
 		try {
 			User user = this.userBS.existsByUser(userId);
+			if (user == null) {
+				this.fail("O destinatário não foi encontrado.");
+				return;
+			}
 			MessageHistory messageHistory = new MessageHistory();
 			messageHistory = this.bs.saveMessageHistory(subject, message, user);
 			this.bs.sendMessage(messageHistory);

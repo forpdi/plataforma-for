@@ -1,0 +1,76 @@
+package org.forpdi.core.notification;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.jobs.NotificationEmail;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Resposta;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+public class NotificationBSTest {
+
+	private static final String HTML = "Plano <img src=x>";
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private EmailSenderTask fila;
+	private User ana;
+	private User leo;
+	private User bia;
+
+	@Before
+	public void preparar() {
+		fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		Company a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		leo = cenario.membro("leo@a.edu.br", a, AccessLevels.COLABORATOR);
+		bia = cenario.membro("bia@b.edu.br", cenario.instituicao("B"), AccessLevels.COLABORATOR);
+	}
+
+	private String corpoDoEmail() {
+		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(fila).add(email.capture());
+		return email.getValue().getBody();
+	}
+
+	@Test
+	public void textoDigitadoNaoViraHtmlEmNenhumaNotificacao() throws Exception {
+		for (NotificationType tipo : NotificationType.values()) {
+			Notification notificacao = new Notification();
+			cenario.executarBS(NotificationBS.class).setDescriptionForNotification(notificacao, tipo, HTML, HTML);
+			assertFalse(tipo + ": " + notificacao.getDescription(), notificacao.getDescription().contains("<img"));
+		}
+		cenario.executarBS(NotificationBS.class).sendNotificationEmail(NotificationType.PLAN_MACRO_CREATED, HTML, "", leo,
+				null);
+		assertTrue(corpoDoEmail().contains("Plano &lt;img src=x&gt;"));
+	}
+
+	@Test
+	public void mensagemEntreUsuariosEhEnviadaComoTexto() {
+		cenario.como(ana);
+		Resposta resposta = cenario.executar(NotificationController.class, "sendMessage", "Assunto", "Oi\n" + HTML,
+				leo.getId());
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertTrue(corpoDoEmail().contains("Oi<br/>Plano &lt;img src=x&gt;"));
+	}
+
+	@Test
+	public void mensagemNaoSaiParaOutraInstituicao() {
+		cenario.como(ana);
+		assertEquals(400,
+				cenario.executar(NotificationController.class, "sendMessage", "Assunto", "Oi", bia.getId()).status());
+		Mockito.verifyNoInteractions(fila);
+	}
+}
