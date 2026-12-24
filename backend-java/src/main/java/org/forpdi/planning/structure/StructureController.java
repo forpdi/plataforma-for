@@ -33,6 +33,7 @@ import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.AttributeTypeFactory;
 import org.forpdi.planning.attribute.types.DateField;
 import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.enums.Periodicity;
 import org.forpdi.planning.fields.FieldsBS;
 import org.forpdi.planning.fields.budget.Budget;
 import org.forpdi.planning.fields.budget.BudgetBS;
@@ -61,6 +62,9 @@ import br.com.caelum.vraptor.observer.upload.UploadedFile;
  */
 @Controller
 public class StructureController extends AbstractController {
+
+	/** Metas diárias por dez anos. */
+	private static final int MAX_GENERATED_GOALS = 3660;
 
 	@Inject
 	@Current
@@ -1135,6 +1139,16 @@ public class StructureController extends AbstractController {
 				return;
 			}
 
+			Periodicity period = Periodicity.byName(periodicity);
+			if (periodicity != null && period == null) {
+				this.fail("A periodicidade do indicador não é reconhecida. Edite o indicador e escolha uma das opções.");
+				return;
+			}
+			if (period != null && period.exceeds(MAX_GENERATED_GOALS, beginDate, endDate)) {
+				this.fail("O período do indicador geraria mais de " + MAX_GENERATED_GOALS
+						+ " metas. Confira as datas e a periodicidade.");
+				return;
+			}
 			if (periodicity != null && beginDate != null && endDate != null && name != null) {
 				Long parent = indicator.getId();
 				Plan plan = indicator.getPlan();

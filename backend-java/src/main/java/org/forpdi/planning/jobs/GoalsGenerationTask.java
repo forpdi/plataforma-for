@@ -3,9 +3,7 @@ package org.forpdi.planning.jobs;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Date;
-import java.util.GregorianCalendar;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -14,6 +12,7 @@ import jakarta.enterprise.inject.spi.CDI;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.enums.Periodicity;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.SessionFactory;
 import org.jboss.logging.Logger;
@@ -83,51 +82,16 @@ public class GoalsGenerationTask implements Task {
 	 * 
 	 * @param dao
 	 */
-	private void generate(GoalDTO goal, HibernateDAO dao) {
+	void generate(GoalDTO goal, HibernateDAO dao) {
 		try {
+			Periodicity periodicity = Periodicity.byName(goal.getPeriodicity());
+			if (periodicity == null) {
+				LOG.errorf("As metas não foram geradas: periodicidade desconhecida (%s).", goal.getPeriodicity());
+				return;
+			}
 			Date begin = goal.getBeginDate();
-			Date end = goal.getBeginDate();
-			GregorianCalendar gc = new GregorianCalendar();
-			gc.setTime(begin);
-			begin = gc.getTime();
 			while (begin.before(goal.getEndDate())) {
-				if (goal.getPeriodicity().equals("Diária")) {
-					gc.setTime(begin);
-					gc.add(Calendar.DAY_OF_MONTH, 1);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Semanal")) {
-					gc.setTime(begin);
-					gc.add(Calendar.WEEK_OF_YEAR, 1);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Quinzenal")) {
-					gc.setTime(begin);
-					gc.add(Calendar.DAY_OF_MONTH, 15);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Mensal")) {
-					gc.setTime(begin);
-					gc.add(Calendar.MONTH, 1);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Bimestral")) {
-					gc.setTime(begin);
-					gc.add(Calendar.MONTH, 2);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Trimestral")) {
-					gc.setTime(begin);
-					gc.add(Calendar.MONTH, 3);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Semestral")) {
-					gc.setTime(begin);
-					gc.add(Calendar.MONTH, 6);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Anual")) {
-					gc.setTime(begin);
-					gc.add(Calendar.YEAR, 1);
-					end = gc.getTime();
-				} else if (goal.getPeriodicity().equals("Bienal")) {
-					gc.setTime(begin);
-					gc.add(Calendar.YEAR, 2);
-					end = gc.getTime();
-				}
+				Date end = periodicity.endOf(begin);
 				if (end.after(goal.getEndDate()))
 					end = goal.getEndDate();
 				begin = end;
@@ -178,7 +142,7 @@ public class GoalsGenerationTask implements Task {
 				}
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			LOG.error("Erro ao gerar as metas.", e);
 		}
 	}
 
