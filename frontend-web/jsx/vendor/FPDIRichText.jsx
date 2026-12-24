@@ -68,8 +68,9 @@ export default React.createClass({
             this.quill.insertEmbed(this.quill.editor.delta.length(), 'image', image);
             this.quill.focus();
         }
-        var onFailure = function (resp){
+        var onFailure = resp => {
             Modal.hide();
+            this.context.toastr.addAlertError(resp.message);
         }
         var validSamples = "jpg, jpeg, gif, png.";
         var maxSize = 2;
