@@ -3,7 +3,6 @@ package org.forrisco.risk;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,6 +20,8 @@ import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.CriteriaCompanyFilter;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
+import org.forrisco.core.policy.PolicyLabels;
+import org.forrisco.core.policy.RiskMatrix;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.risk.objective.RiskActivity;
 import org.forrisco.risk.objective.RiskProcess;
@@ -581,38 +582,14 @@ public class RiskBS extends HibernateBusiness {
 			}
 		}
 
-		int total = policy.getNline() * policy.getNcolumn() + policy.getNline() + policy.getNcolumn();
-		String[][] matrix = getMatrixVector(policy);
-
-		int linha = 0;
-		int coluna = 0;
-		for (int i = 0; i < total; i++) {
-			if (i % (policy.getNline() + 1) == 0) {
-
-				if (risk.getProbability().equals(matrix[i][0])) {
-					i = total;
-				}
-				linha += 1;
-			}
+		String result = new RiskMatrix(policy).level(risk.getProbability(), risk.getImpact());
+		if (result == null) {
+			return null;
 		}
-
-		for (int i = total - policy.getNcolumn(); i < total; i++) {
-			if (risk.getImpact().equals(matrix[i][0])) {
-				i = total;
-			}
-			coluna += 1;
-		}
-
-		int position = ((linha - 1) * (policy.getNcolumn() + 1)) + coluna;
-
-		if (position >= total) {
-			throw new Exception("falha ao carregar grau de risco");
-		}
-
-		String result = matrix[position][0];
 
 		Criteria criteria = this.dao.newCriteria(RiskLevel.class).add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("policy", policy)).add(Restrictions.eq("level", result));
+		criteria.setMaxResults(1);
 
 		return (RiskLevel) criteria.uniqueResult();
 
@@ -978,39 +955,16 @@ public class RiskBS extends HibernateBusiness {
 		return matrix;
 	}
 
-	/**
-	 * Atualiza a probabilidade e impacto do risco
-	 * 
-	 * @param Risk
-	 *            instância de um risco
-	 * @param Map<String,
-	 *            String> map de probabilidade e risco novos e antigos
-	 */
-	public void updateRiskPI(Risk risk, Map<String, String> impact_probability) {
-
-		PaginatedList<Monitor> monitors = this.listMonitorByRisk(risk);
-
-		// atualiza no monitor
-		for (Monitor monit : monitors.getList()) {
-			String newprob = impact_probability.get(monit.getProbability());
-			String newimp = impact_probability.get(monit.getImpact());
-
-			monit.setImpact(newimp);
-			monit.setProbability(newprob);
-
-			this.persist(monit);
+	/** Aplica ao risco e aos seus monitoramentos os novos rótulos de probabilidade e impacto. */
+	public void updateRiskPI(Risk risk, PolicyLabels labels) {
+		for (Monitor monitor : this.listMonitorByRisk(risk).getList()) {
+			monitor.setImpact(labels.impact(monitor.getImpact()));
+			monitor.setProbability(labels.probability(monitor.getProbability()));
+			this.persist(monitor);
 		}
-
-		// atualiza no risco
-
-		String newprob = impact_probability.get(risk.getProbability());
-		String newimp = impact_probability.get(risk.getImpact());
-
-		risk.setImpact(newimp);
-		risk.setProbability(newprob);
-
+		risk.setImpact(labels.impact(risk.getImpact()));
+		risk.setProbability(labels.probability(risk.getProbability()));
 		this.persist(risk);
-
 	}
 
 	/**

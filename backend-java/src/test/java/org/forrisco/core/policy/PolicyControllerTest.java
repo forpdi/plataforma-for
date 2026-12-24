@@ -1,0 +1,105 @@
+package org.forrisco.core.policy;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.forrisco.risk.Monitor;
+import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskLevel;
+import org.hibernate.criterion.Restrictions;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+
+public class PolicyControllerTest {
+
+	/** Duas linhas e três colunas, com os mesmos nomes nos dois eixos e nos graus de risco. */
+	private static final String MATRIZ = "[0,0]Baixo;[0,1]Baixo;[0,2]Baixo;[0,3]Médio;"
+			+ "[1,0]Alto;[1,1]Baixo;[1,2]Médio;[1,3]Alto;[2,1]Baixo;[2,2]Médio;[2,3]Alto";
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Massa massa;
+	private Policy politica;
+	private Risk risco;
+
+	@Before
+	public void preparar() {
+		Company a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		User admin = cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		massa = new Massa(cenario, a, admin).com("Policy.nline", 2).com("Policy.ncolumn", 3).com("Policy.matrix", MATRIZ)
+				.com("Risk.probability", "Alto").com("Risk.impact", "Alto").com("Monitor.probability", "Baixo")
+				.com("Monitor.impact", "Médio").com("RiskLevel.level", "Alto");
+		politica = massa.um(Policy.class);
+		for (String nome : new String[] { "Baixo", "Médio" }) {
+			RiskLevel grau = massa.novo(RiskLevel.class);
+			grau.setLevel(nome);
+			cenario.salvar(grau);
+		}
+		risco = massa.um(Risk.class);
+		massa.um(Monitor.class);
+		cenario.como(admin);
+	}
+
+	private Resposta editar(String matriz, String... graus) {
+		Policy nova = new Policy();
+		nova.setId(politica.getId());
+		nova.setName("Política editada");
+		nova.setDescription("descrição");
+		nova.setNline(2);
+		nova.setNcolumn(3);
+		nova.setProbability("x");
+		nova.setImpact("x");
+		nova.setMatrix(matriz);
+		nova.setLevels(graus.length);
+		nova.setRisk_level(new String[][] { graus, { "0", "1", "2" } });
+		return cenario.executar(PolicyController.class, "Policy", nova);
+	}
+
+	private Risk gravado() {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(risco.getId(), Risk.class);
+	}
+
+	@Test
+	public void grauVemDaCelulaCertaEmMatrizNaoQuadrada() {
+		RiskMatrix matriz = new RiskMatrix(politica);
+		assertEquals("Médio", matriz.level("Baixo", "Alto"));
+		assertEquals("Baixo", matriz.level("Alto", "Baixo"));
+		assertEquals("Alto", matriz.level("Alto", "Alto"));
+		assertNull(matriz.level("Outro", "Alto"));
+	}
+
+	@Test
+	public void renomearProbabilidadeNaoAlteraImpactoDeMesmoNome() {
+		Resposta resposta = editar(MATRIZ.replace("[1,0]Alto", "[1,0]Frequente"), "Alto", "Baixo", "Médio");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		Risk atual = gravado();
+		assertEquals("Frequente", atual.getProbability());
+		assertEquals("Alto", atual.getImpact());
+		assertEquals("Alto", atual.getRiskLevel().getLevel());
+		Monitor monitor = cenario.dao().exists(massa.um(Monitor.class).getId(), Monitor.class);
+		assertEquals("Baixo", monitor.getProbability());
+		assertEquals("Médio", monitor.getImpact());
+	}
+
+	@Test
+	public void edicaoInvalidaNaoAlteraNada() {
+		assertEquals(400, editar("[0,0]Baixo", "Alto", "Baixo", "Médio").status());
+		cenario.novaRequisicao();
+		assertEquals(3, cenario.dao().newCriteria(RiskLevel.class)
+				.add(Restrictions.eq("deleted", false)).list().size());
+		assertEquals("Alto", gravado().getRiskLevel().getLevel());
+	}
+
+}

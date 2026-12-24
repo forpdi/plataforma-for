@@ -6,9 +6,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import javax.inject.Inject;
 import javax.validation.Valid;
@@ -315,6 +313,10 @@ public class PolicyController extends AbstractController {
 				}
 			}
 			
+			// Lê a matriz nova antes de gravar: se for inválida, nada muda.
+			new RiskMatrix(policy);
+			PolicyLabels labels = risks.isEmpty() ? null : new PolicyLabels(existent, policy);
+
 			//atualiza graus de risco
 			//se a quantidade de os novos graus >= graus antigos 
 			for(int i=0; i < (policy.getLevels() > existentLevels.getTotal() ? (policy.getLevels()): existentLevels.getTotal()) ;i++) {
@@ -344,10 +346,6 @@ public class PolicyController extends AbstractController {
 			}
 			
 			
-			String[][] matrix = this.riskBS.getMatrixVector(policy);
-			String[][] matrix_old = this.riskBS.getMatrixVector(existent);
-			Map <String,String> impact_probability = new HashMap<String,String>();
-			
 			//atualizar política
 			existent.setName(policy.getName());
 			existent.setDescription(policy.getDescription());
@@ -360,26 +358,14 @@ public class PolicyController extends AbstractController {
 			existent.setNcolumn(policy.getNcolumn());
 			existent.setPIDescriptions(policy.getPIDescriptions());
 			this.policyBS.persist(existent);
-			
-			
-			//rótulos podem sempre ser alterados
-			//guardar probabilidades e impactos em um map
-			///alterar rótulos dos riscos e monitoramentos
-			if(!risks.isEmpty()){
-				for(int i=0; i<policy.getNline()*policy.getNcolumn()+policy.getNline()+policy.getNcolumn();i++){
-					impact_probability.put(matrix_old[i][0], matrix[i][0]);
+
+			for (Risk risk : risks) {
+				this.riskBS.updateRiskPI(risk, labels);
+				RiskLevel level = this.riskBS.getRiskLevelByRisk(risk, existent);
+				if (level != null) {
+					risk.setRiskLevel(level);
 				}
-				
-				for(int i=0; i<risks.size(); i++){
-					this.riskBS.updateRiskPI(risks.get(i),impact_probability);
-				}
-				
-				//aplicar novamento a função de risklevel para achar o grau de risco correspondente
-				for(int i=0; i<risks.size(); i++){
-					RiskLevel rl = this.riskBS.getRiskLevelByRisk(risks.get(i),existent);
-					risks.get(i).setRiskLevel(rl);
-					this.riskBS.saveRisk(risks.get(i));
-				}
+				this.riskBS.saveRisk(risk);
 			}
 
 			this.success(existent);

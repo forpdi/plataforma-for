@@ -36,7 +36,12 @@ public class Massa {
 		this.com("Attribute.type", TextField.class.getCanonicalName());
 		this.com("Policy.probability", "[1]Baixa[2]Alta");
 		this.com("Policy.impact", "[1]Pequeno[2]Grande");
-		this.com("Policy.matrix", "[0,0]Baixa;[0,1]Pequeno");
+		this.com("Policy.nline", 2);
+		this.com("Policy.ncolumn", 2);
+		this.com("Policy.matrix", "[0,0]Baixa;[0,1]Leve;[0,2]Grave;[1,0]Alta;[1,1]Grave;[1,2]Grave;[2,1]Pequeno;[2,2]Grande");
+		this.com("Risk.probability", "Baixa");
+		this.com("Risk.impact", "Pequeno");
+		this.com("RiskLevel.level", "Leve");
 		this.com("Risk.type", "Ameaça");
 		this.com("Risk.periodicity", "Mensal");
 	}

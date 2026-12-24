@@ -155,14 +155,15 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			monitor.setId(null);
-//			monitor.setBegin(new Date());
-			
-			this.riskBS.saveMonitor(monitor);
-			
 			risk.setImpact(monitor.getImpact());
 			risk.setProbability(monitor.getProbability());
 			risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
+			if (risk.getRiskLevel() == null) {
+				this.fail("Grau de Risco solicitado não foi encontrado.");
+				return;
+			}
+			monitor.setId(null);
+			this.riskBS.saveMonitor(monitor);
 			this.riskBS.persist(risk);
 		
 			this.success(monitor);
@@ -998,12 +999,15 @@ public class RiskController extends AbstractController {
 			oldmonitor.setReport(monitor.getReport());
 			oldmonitor.setUser(user);
 			oldmonitor.setBegin(monitor.getBegin());
-			this.riskBS.saveMonitor(oldmonitor);
-			
 			
 			risk.setImpact(monitor.getImpact());
 			risk.setProbability(monitor.getProbability());
 			risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
+			if (risk.getRiskLevel() == null) {
+				this.fail("Grau de Risco solicitado não foi encontrado.");
+				return;
+			}
+			this.riskBS.saveMonitor(oldmonitor);
 			this.riskBS.persist(risk);
 			
 			this.success(oldmonitor);
