@@ -339,6 +339,29 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void dadosPessoaisDeContaCompartilhadaNaoAparecem() {
+		User sozinha = cenario.membro("so@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.como(chefe);
+		Resposta convite = cenario.executar(CONTROLLER, "save", "Bia", deFora.getEmail(), 15);
+		assertTrue(convite.toString(), convite.sucesso());
+		assertDadosOmitidos(convite);
+		assertDadosOmitidos(cenario.executar(CONTROLLER, "register", "Bia", deFora.getEmail(), "senha-forte", 15));
+		assertDadosOmitidos(cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()));
+		assertDadosOmitidos(cenario.executar(CONTROLLER, "listUsers", 1, 10));
+		assertTrue(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(sozinha.getCpf()));
+
+		cenario.como(deFora);
+		assertTrue(cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()).corpo().contains(deFora.getCpf()));
+	}
+
+	private void assertDadosOmitidos(Resposta resposta) {
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertTrue(resposta.corpo().contains(deFora.getEmail()));
+		assertFalse(resposta.corpo(), resposta.corpo().contains(deFora.getCpf()));
+		assertFalse(resposta.corpo(), resposta.corpo().contains(deFora.getCellphone()));
+	}
+
+	@Test
 	public void trocarAPropriaSenhaExigeASenhaAtual() {
 		definirSenha(colaborador, "senha-atual");
 		cenario.como(colaborador);

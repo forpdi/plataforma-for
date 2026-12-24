@@ -85,6 +85,11 @@ public class UserAccessPolicy {
 				&& this.bs.countCompanies(target) == 1 && this.hasAllPermissionsOf(target));
 	}
 
+	/** Os dados pessoais de quem participa de mais de uma instituição só aparecem para a própria pessoa. */
+	public boolean canViewPersonalData(User target) {
+		return this.isSelf(target) || this.isSystemAdmin() || this.bs.countCompanies(target) <= 1;
+	}
+
 	private boolean hasAllPermissionsOf(User target) {
 		for (UserPermission permission : this.bs.retrievePermissions(target)) {
 			if (!this.canGrantPermission(permission.getPermission())) {

@@ -769,11 +769,12 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	/** Perfil completo do usuário. Só chame para o próprio usuário ou para quem administra usuários. */
+	/** Perfil do usuário. Só chame para o próprio usuário ou para quem administra usuários. */
 	private UserProfile profileOf(User user) {
 		CompanyUser companyUser = this.domain == null ? null
 				: this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-		return UserProfile.full(user, companyUser);
+		return this.policy.canViewPersonalData(user) ? UserProfile.full(user, companyUser)
+				: UserProfile.restricted(user, companyUser);
 	}
 
 	private boolean canViewUsers() {

@@ -3,7 +3,10 @@ package org.forpdi.core.user;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -489,14 +492,35 @@ public class UserBS extends HibernateBusiness {
 			
 			List<CompanyUser> companyUsers = this.dao.findByCriteria(criteria, CompanyUser.class);
 			List<UserProfile> users = new ArrayList<UserProfile>(companyUsers.size());
+			Set<Long> shared = personalData ? this.sharedAccounts(companyUsers) : Collections.emptySet();
 			for (CompanyUser companyUser : companyUsers) {
-				users.add(personalData ? UserProfile.full(companyUser.getUser(), companyUser)
-						: UserProfile.summary(companyUser.getUser()));
+				User user = companyUser.getUser();
+				if (!personalData) {
+					users.add(UserProfile.summary(user));
+				} else if (shared.contains(user.getId())) {
+					users.add(UserProfile.restricted(user, companyUser));
+				} else {
+					users.add(UserProfile.full(user, companyUser));
+				}
 			}
 			results.setList(users);
 			results.setTotal((Long) counting.uniqueResult());
 		}
 		return results;
+	}
+
+	/** Usuários que também participam de outra instituição. */
+	private Set<Long> sharedAccounts(List<CompanyUser> companyUsers) {
+		if (companyUsers.isEmpty()) {
+			return Collections.emptySet();
+		}
+		List<User> users = new ArrayList<User>(companyUsers.size());
+		for (CompanyUser companyUser : companyUsers) {
+			users.add(companyUser.getUser());
+		}
+		return new HashSet<Long>(this.dao.findByCriteria(this.dao.newCriteria(CompanyUser.class)
+				.add(Restrictions.in("user", users)).add(Restrictions.ne("company", this.domain.getCompany()))
+				.setProjection(Projections.property("user.id")), Long.class));
 	}
 
 	/** Envia o link para a própria pessoa definir a senha. */

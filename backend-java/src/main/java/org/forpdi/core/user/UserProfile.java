@@ -29,6 +29,8 @@ public class UserProfile implements Serializable {
 	private Date birthdate;
 	private boolean blocked;
 	private int notificationSettings;
+	/** Os dados pessoais foram omitidos. */
+	private boolean restricted;
 
 	private UserProfile() {
 	}
@@ -51,12 +53,27 @@ public class UserProfile implements Serializable {
 	 * Use somente para o próprio usuário ou para quem administra usuários.
 	 */
 	public static UserProfile full(User user, CompanyUser companyUser) {
-		UserProfile profile = summary(user);
-		profile.email = user.getEmail();
+		UserProfile profile = account(user, companyUser);
 		profile.cpf = user.getCpf();
 		profile.cellphone = user.getCellphone();
 		profile.phone = user.getPhone();
 		profile.birthdate = user.getBirthdate();
+		return profile;
+	}
+
+	/**
+	 * Para quem administra usuários, quando a conta também é de outra instituição: um convite
+	 * basta para criar o vínculo e não pode revelar os dados pessoais.
+	 */
+	public static UserProfile restricted(User user, CompanyUser companyUser) {
+		UserProfile profile = account(user, companyUser);
+		profile.restricted = true;
+		return profile;
+	}
+
+	private static UserProfile account(User user, CompanyUser companyUser) {
+		UserProfile profile = summary(user);
+		profile.email = user.getEmail();
 		profile.accessLevel = user.accessLevelIn(companyUser);
 		if (companyUser != null) {
 			profile.blocked = companyUser.isBlocked();

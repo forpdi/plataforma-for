@@ -149,7 +149,7 @@ export default React.createClass({
 	},
 
 	getFields(model) {
-		return [{
+		const fields = [{
 			name: "name",
 			type: "text",
 			placeholder: "",
@@ -244,8 +244,9 @@ export default React.createClass({
 			label: Messages.getEditable("label.newPassword", "fpdi-nav-label"),
 			value: "",
 			required: false
-		}]
-
+		}];
+		// Na conta que também é de outra instituição, só o nível de acesso pode mudar.
+		return model && model.restricted ? fields.filter(({ name }) => name == "email" || name == "accessLevel") : fields;
 	},
 
 	getFieldsMessage(model) {
@@ -354,9 +355,12 @@ export default React.createClass({
 	onSubmit(data) {
 		var me = this;
 		data.id = this.state.model.id;
-		data.birthdate = this.refs.editUser.refs.birthdate.props.fieldDef.value;
 		var msg;
-		var errorField = Validate.validationProfileUser(data, this.refs.editUser);
+		var errorField = false;
+		if (!this.state.model.restricted) {
+			data.birthdate = this.refs.editUser.refs.birthdate.props.fieldDef.value;
+			errorField = Validate.validationProfileUser(data, this.refs.editUser);
+		}
 
 		if (errorField) {
 			//Toastr.remove();
