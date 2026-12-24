@@ -49,7 +49,9 @@ test("só o caminho da aplicação chega ao backend, por HTTP", () => {
 	assert.equal(servidor.match(/ProxyPass/g).length, 1);
 	assert.doesNotMatch(servidor, /ajp:/);
 	// O mesmo limite está em BackupAndRestoreController.fbkupload. O LimitRequestBody não vale para o que passa pelo proxy.
-	assert.match(regras, /<Location "\/plataforma-for\/">\s*<RequireAll>\s*Require expr "-z %\{HTTP:Transfer-Encoding\}"\s*Require expr "%\{HTTP:Content-Length\} -le 10485760"\s*<\/RequireAll>/);
+	assert.match(regras, /<Location "\/plataforma-for\/">\s*<RequireAll>\s*Require expr "-z %\{HTTP:Transfer-Encoding\}"\s*Require expr "%\{HTTP:Content-Length\} -le 10485760"/);
+	// Os pedidos sem efeito não podem trazer um corpo, que o WildFly gravaria em disco.
+	assert.match(regras, /Require expr "-z %\{HTTP:Content-Length\} \|\| %\{HTTP:Content-Length\} -eq 0 \|\| %\{REQUEST_METHOD\} !~ \/\^\(GET\|HEAD\)\$\/"\s*<\/RequireAll>/);
 	// Com isto, o Apache guardaria o corpo inteiro antes de repassar.
 	assert.doesNotMatch(servidor + regras, /proxy-sendcl/);
 });
