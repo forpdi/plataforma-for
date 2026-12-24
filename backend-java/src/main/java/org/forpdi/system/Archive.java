@@ -31,6 +31,11 @@ public class Archive extends SimpleLogicalDeletableEntity {
 	@Column(nullable = true, length = 64)
 	private String storedName;
 
+	/** Arquivo das versões anteriores, já copiado, que ainda falta apagar da pasta pública. */
+	@SkipSerialization
+	@Column(nullable = true, length = 255)
+	private String publishedName;
+
 	/** Instituição dona do arquivo. Nula nos arquivos gravados pelas versões anteriores. */
 	@SkipSerialization
 	@ManyToOne(targetEntity = Company.class, optional = true, fetch = FetchType.EAGER)
@@ -55,6 +60,14 @@ public class Archive extends SimpleLogicalDeletableEntity {
 
 	public void setStoredName(String storedName) {
 		this.storedName = storedName;
+	}
+
+	public String getPublishedName() {
+		return publishedName;
+	}
+
+	public void setPublishedName(String publishedName) {
+		this.publishedName = publishedName;
 	}
 
 	public Company getCompany() {

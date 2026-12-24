@@ -25,6 +25,7 @@ import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.hibernate.criterion.Restrictions;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -212,6 +213,32 @@ public class LegacyUploadsTest {
 		assertArrayEquals(new String[0], publica.list());
 		assertNull(arquivoDe(deA).getCompany());
 		assertNull(cenario.dao().exists(contratoDeA.getId(), Archive.class).getCompany());
+	}
+
+	@Test
+	public void exclusaoQueFalhouOuNaoAconteceuEhRefeitaNaProximaInicializacao() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		arquivo("organograma.png");
+		arquivo("logo.png");
+		a.setLogo("/upload/logo.png");
+		cenario.salvar(a);
+		Attachment doPlano = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		Archive doForRisco = anexoDoForRisco("organograma.png", a);
+		anexo(a, ana, "/upload/logo.png");
+		FileStorage parou = Mockito.spy(new FileStorage(publica.getPath()));
+		Mockito.doThrow(new IOException("parou")).when(parou).delete(Mockito.anyString());
+		mover(parou);
+		String link = ler(doPlano).getFileLink();
+		assertTrue("Já foi copiado", ArchiveBS.isLink(link));
+		assertEquals(3, publica.list().length);
+		assertEquals("organograma.png", cenario.dao().exists(doForRisco.getId(), Archive.class).getPublishedName());
+
+		mover();
+		assertArrayEquals("Só o logotipo continua público", new String[] { "logo.png" }, publica.list());
+		assertEquals("Não copia de novo", 3, privada.list().length);
+		assertEquals(link, ler(doPlano).getFileLink());
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(doPlano)));
+		assertEquals(0, cenario.dao().newCriteria(Archive.class).add(Restrictions.isNotNull("publishedName")).list().size());
 	}
 
 	@Test
