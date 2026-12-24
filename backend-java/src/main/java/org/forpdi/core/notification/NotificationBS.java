@@ -43,6 +43,13 @@ import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 @RequestScoped
 public class NotificationBS extends HibernateBusiness {
 
+	// Os e-mails não carregam imagens de fora: elas dependeriam de outro servidor e
+	// avisariam a ele quem abriu a mensagem.
+	private static final String LOGO_FORPDI = "<p style='font-family:sans-serif;font-size:32px;font-weight:bold;"
+			+ "color:#1C486D;margin:0'>ForPDI</p>";
+	private static final String LOGO_FORRISCO = "<p style='font-family:sans-serif;font-size:32px;font-weight:bold;"
+			+ "color:#7d7acc;margin:0'>ForRisco</p>";
+
 	@Inject
 	@Current
 	private CompanyDomain domain;
@@ -82,7 +89,6 @@ public class NotificationBS extends HibernateBusiness {
 		}
 		url = url.replaceAll("//#", "/#");
 		Notification notification = new Notification();
-		notification.setPicture(type.getImageUrl());
 		notification.setCompany(this.domain.getCompany());
 		notification.setType(type.getValue());
 		notification.setOnlyEmail(type.isOnlyEmail());
@@ -90,8 +96,7 @@ public class NotificationBS extends HibernateBusiness {
 		this.setDescriptionForNotification(notification, type, text, aux);
 		for (User user : users.getList()) {
 			Notification not = new Notification();
-			not.setPicture(notification.getPicture());
-			not.setCompany(notification.getCompany());
+				not.setCompany(notification.getCompany());
 			not.setType(notification.getType());
 			not.setOnlyEmail(notification.isOnlyEmail());
 			not.setDescription(notification.getDescription());
@@ -126,7 +131,6 @@ public class NotificationBS extends HibernateBusiness {
 		notification.setCompany(domain.getCompany());
 		notification.setCreation(new Date());
 		notification.setOnlyEmail(true);
-		notification.setPicture(type.getImageUrl());
 		notification.setVizualized(false);
 		notification.setType(type.getValue());
 		notification.setUrl(url);
@@ -170,7 +174,6 @@ public class NotificationBS extends HibernateBusiness {
 		notification.setCompany(domain.getCompany());
 		notification.setCreation(new Date());
 		notification.setOnlyEmail(true);
-		notification.setPicture(type.getImageUrl());
 		notification.setVizualized(false);
 		notification.setType(type.getValue());
 		notification.setUrl(url);
@@ -495,7 +498,7 @@ public class NotificationBS extends HibernateBusiness {
 			return ("<meta charset='utf-8'>" + "<div>" + "<div>"
 					+ "<div><p style='margin-bottom: 30px'>Se não for possível ver esse email, acesse o link: " + url
 					+ " </p>	" + "<center style='margin-top: 50px'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8345' alt='ForPDI Logo' width='126' height='110'>"
+					+ LOGO_FORPDI
 					+ "<h3 style='font-family:sans-serif;font-size:1rem;color:#293a59;margin-top: 25px;'>"
 					+ "Plataforma Aberta para Gest&atilde;o e Acompanhamento do <br>Plano de Desenvolvimento Institucional - PDI"
 					+ "</h3>"
@@ -509,7 +512,7 @@ public class NotificationBS extends HibernateBusiness {
 					+ "'>" + "Acesse o ForPDI" + "</a></p>" + "</center>"
 					+ "<center style='margin-top: 30px;font-family: sans-serif; font-size: 12px;'>"
 					+ "<p style='color: #1C486D;font-weight: 600;'>ForPDI - Todos os direitos reservados</p>"
-					+ "<a style='color: #9C9C9C;text-decoration: none;' href='www.forpdi.org'>www.forpdi.org</a>"
+					+ "<a style='color: #9C9C9C;text-decoration: none;' href='https://forpdi.org'>forpdi.org</a>"
 					+ "</center>" + "</center>" + "</div>" + "</div>" + "</div>");
 		}
 
@@ -526,7 +529,7 @@ public class NotificationBS extends HibernateBusiness {
 			return ("<meta charset='utf-8'>" + "<div>" + "<div>"
 					+ "<div><p style='margin-bottom: 30px'>Se não for possível ver esse email, acesse o link: " + url
 					+ " </p>	" + "<center style='margin-top: 50px'>"
-					+ "<img src='http://cloud.progolden.com.br/file/11265' alt='ForRisco Logo' width='405' height='119'>"
+					+ LOGO_FORRISCO
 					+ "<h3 style='font-family:sans-serif;font-size:1rem;color:#293a59;margin-top: 25px;'>"
 					+ "Plataforma Aberta para Gestão e Acompanhamento de Riscos <br>Advindos dos Processos Desenvolvidos pelas Instituições"
 					+ "</h3>"
@@ -540,7 +543,7 @@ public class NotificationBS extends HibernateBusiness {
 					+ "'>" + "Acesse o ForRisco" + "</a></p>" + "</center>"
 					+ "<center style='margin-top: 30px;font-family: sans-serif; font-size: 12px;'>"
 					+ "<p style='color: #1C486D;font-weight: 600;'>ForRisco - Todos os direitos reservados</p>"
-					+ "<a style='color: #9C9C9C;text-decoration: none;' href='www.forpdi.org'>www.forrisco.org/</a>"
+					+ "<a style='color: #9C9C9C;text-decoration: none;' href='https://forpdi.org'>forpdi.org</a>"
 					+ "</center>" + "</center>" + "</div>" + "</div>" + "</div>");
 		}
 
@@ -557,7 +560,7 @@ public class NotificationBS extends HibernateBusiness {
 			return ("<meta charset='utf-8'>" + "<div>" + "<div>"
 					+ "<div><p style='margin-bottom: 30px'>Se não for possível ver esse email, acesse o link: " + url
 					+ " </p>	" + "<center style='margin-top: 50px'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8345' alt='ForPDI Logo' width='126' height='110'>"
+					+ LOGO_FORPDI
 					+ "<h3 style='font-family:sans-serif;font-size:1rem;color:#293a59;margin-top: 25px;'>"
 					+ "Plataforma Aberta para Gest&atilde;o e Acompanhamento do <br>Plano de Desenvolvimento Institucional - PDI"
 					+ "</h3>"
@@ -578,7 +581,7 @@ public class NotificationBS extends HibernateBusiness {
 					+ "Atenciosamente<br> Equipe do ForPDI" + "</p>" + "</center>"
 					+ "<center style='margin-top: 30px;font-family: sans-serif; font-size: 12px;'>"
 					+ "<p style='color: #1C486D;font-weight: 600;'>" + "ForPDI - Todos os direitos reservados" + "</p>"
-					+ "<a style='color: #9C9C9C;text-decoration: none;' href='www.forpdi.org'>" + "www.forpdi.org"
+					+ "<a style='color: #9C9C9C;text-decoration: none;' href='https://forpdi.org'>" + "forpdi.org"
 					+ "</a>" + "</center>" + "</center>" + "</div>" + "</div>" + "</div>");
 		}
 
@@ -591,7 +594,7 @@ public class NotificationBS extends HibernateBusiness {
 			return ("<meta charset='utf-8'>" + "<div>" + "<div>"
 					+ "<div><p style='margin-bottom: 30px'>Se não for possível ver esse email, acesse o link: "
 					+ domain.getBaseUrl() + " </p>	" + "<center style='margin-top: 50px'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8345' alt='ForPDI Logo' width='126' height='110'>"
+					+ LOGO_FORPDI
 					+ "<h3 style='font-family:sans-serif;font-size:1rem;color:#293a59;margin-top: 25px;'>"
 					+ "Plataforma Aberta para Gest&atilde;o e Acompanhamento do <br>Plano de Desenvolvimento Institucional - PDI"
 					+ "</h3>"
@@ -602,15 +605,12 @@ public class NotificationBS extends HibernateBusiness {
 					+ "O ForPDI &eacute; uma plataforma aberta para gest&atilde;o e acompanhamento do Plano de<br> Desenvolvimento Institucional (PDI) de universidades federais e outras institui&ccedil;&otilde;es<br> p&uacute;blicas."
 					+ "</p>" + "<center style='display: inline-flex;margin-bottom: 30px;'>"
 					+ "<div style='width: 33%;padding: 5px;'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8347' style='width: 65px;'>"
 					+ "<p style='color:#9C9C9C;font-family: sans-serif;font-size: 13px;'>"
 					+ "Gerencie de uma forma f&aacute;cil e<br> intuitiva o Plano de<br> Desenvolvimento da sua<br> instiui&ccedil;&atilde;o."
 					+ "</p>" + "</div>" + "<div style='width: 33%;padding: 5px;'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8348' style='width: 65px;'>"
 					+ "<p style='color:#9C9C9C;font-family: sans-serif;font-size: 13px;'>"
 					+ "Acompanhe pelo Painel de<br> bordo as estat&iacute;sticas de sua<br> instiui&ccedil;&atilde;o de uma forma<br> interativa."
 					+ "</p>" + "</div>" + "<div style='width: 33%;padding: 5px;'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8349' style='width: 65px;'>"
 					+ "<p style='color:#9C9C9C;font-family: sans-serif;font-size: 13px;'>"
 					+ "Gere o documento do PDI<br> automaticamente de uma<br> forma totalmente<br> personalizada."
 					+ "</p>" + "</div>" + "</center>"
@@ -618,7 +618,7 @@ public class NotificationBS extends HibernateBusiness {
 					+ domain.getBaseUrl() + "'>" + "Acesse o ForPDI" + "</a></p>" + "</center>"
 					+ "<center style='margin-top: 30px;font-family: sans-serif; font-size: 12px;'>"
 					+ "<p style='color: #1C486D;font-weight: 600;'>ForPDI - Todos os direitos reservados</p>"
-					+ "<a style='color: #9C9C9C;text-decoration: none;' href='www.forpdi.org'>www.forpdi.org</a>"
+					+ "<a style='color: #9C9C9C;text-decoration: none;' href='https://forpdi.org'>forpdi.org</a>"
 					+ "</center>" + "</center>" + "</div>" + "</div>" + "</div>");
 		}
 
@@ -635,7 +635,7 @@ public class NotificationBS extends HibernateBusiness {
 			return ("<meta charset='utf-8'>" + "<div>" + "<div>"
 					+ "<div><p style='margin-bottom: 30px'>Se não for possível ver esse email, acesse o link: " + url
 					+ " </p>	" + "<center style='margin-top: 50px'>"
-					+ "<img src='http://cloud.progolden.com.br/file/8345' alt='ForPDI Logo' width='126' height='110'>"
+					+ LOGO_FORPDI
 					+ "<h3 style='font-family:sans-serif;font-size:1rem;color:#293a59;margin-top: 25px;'>"
 					+ "Plataforma Aberta para Gest&atilde;o e Acompanhamento do <br>Plano de Desenvolvimento Institucional - PDI"
 					+ "</h3>"
@@ -650,7 +650,7 @@ public class NotificationBS extends HibernateBusiness {
 					+ url + "'>" + "Acesse o ForPDI" + "</a></p>" + "</center>"
 					+ "<center style='margin-top: 30px;font-family: sans-serif; font-size: 12px;'>"
 					+ "<p style='color: #1C486D;font-weight: 600;'>ForPDI - Todos os direitos reservados</p>"
-					+ "<a style='color: #9C9C9C;text-decoration: none;' href='www.forpdi.org'>www.forpdi.org</a>"
+					+ "<a style='color: #9C9C9C;text-decoration: none;' href='https://forpdi.org'>forpdi.org</a>"
 					+ "</center>" + "</center>" + "</div>" + "</div>" + "</div>");
 		}
 	}
@@ -699,7 +699,6 @@ public class NotificationBS extends HibernateBusiness {
 		notification.setCreation(new Date());
 		notification.setOnlyEmail(false);
 		notification.setVizualized(false);
-		notification.setPicture(NotificationType.SEND_MESSAGE.getImageUrl());
 		notification.setType(NotificationType.SEND_MESSAGE.getValue());
 		notification.setDescription("<b>Mensagem de " + Html.escape(messageHistory.getUserSender().getName()) + ".</b> "
 				+ Html.escape(messageHistory.getSubject()) + ": " + Html.escape(messageHistory.getMessage()));

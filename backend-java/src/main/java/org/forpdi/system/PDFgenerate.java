@@ -1663,8 +1663,6 @@ public InputStream exportLevelAttributes(Long levelId)
 	document.add(new Chunk(""));
 	
 	// CABEÇALHO
-	//String fpdiLogoUrl2 = "http://cloud.progolden.com.br/file/8345";// new		
-	//String fpdiLogoUrl =new File(classLoader.getResource("logo.png").getFile()).getPath();
 	
 	// carregamento de resource da forma correta
 	 BufferedImage buff = ImageIO.read(classLoader.getResourceAsStream("logo.png"));

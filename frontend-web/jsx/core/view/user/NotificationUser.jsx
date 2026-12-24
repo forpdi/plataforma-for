@@ -4,6 +4,7 @@ import _ from 'underscore';
 
 import UserSession from "forpdi/jsx/core/store/UserSession.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import DefaultIcon from "forpdi/img/iconedefault.png";
 
 export default React.createClass({
     getInitialState() {
@@ -64,7 +65,7 @@ export default React.createClass({
 									?
 									<Link to={item.url.split("#")[1]}>
 										<div className="col-md-1">
-											<img alt="Notifications-Picture" src={item.picture}/>
+											<img alt="" src={DefaultIcon}/>
 										</div>
 										<div className="col-md-8">
 											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html:item.description}}/>
@@ -82,7 +83,7 @@ export default React.createClass({
 									:
 									<div>
 										<div className="col-md-1">
-											<img alt="Notifications-Picture" src={item.picture}/>
+											<img alt="" src={DefaultIcon}/>
 										</div>
 										<div className="col-md-8">
 											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html:item.description}}/>
