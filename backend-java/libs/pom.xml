@@ -38,7 +38,7 @@
 	</dependencies>
 	<build>
 		<resources>
-			<resource><directory>${upstream}</directory><includes><include>META-INF/beans.xml</include><include>META-INF/services/**</include><include>META-INF/br.com.caelum.vraptor.packages</include><include>META-INF/web-fragment.xml</include></includes></resource>
+			<resource><directory>${upstream}</directory><includes><include>META-INF/beans.xml</include><include>META-INF/services/**</include><include>META-INF/br.com.caelum.vraptor.packages</include><include>META-INF/web-fragment.xml</include><include>META-INF/LICENSE.txt</include><include>META-INF/NOTICE.txt</include></includes></resource>
 		</resources>
 		<pluginManagement>
 			<plugins>
