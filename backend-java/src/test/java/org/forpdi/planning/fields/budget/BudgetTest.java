@@ -10,7 +10,10 @@ import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.types.BudgetField;
 import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureController;
 import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -28,14 +31,17 @@ public class BudgetTest {
 	public Cenario cenario = new Cenario();
 
 	private Company a;
+	private User gerente;
+	private Massa massa;
 	private StructureLevelInstance nivel;
 
 	@Before
 	public void preparar() {
 		a = cenario.instituicao("A");
 		cenario.em(cenario.dominio(a, "a.edu.br"));
-		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
-		nivel = new Massa(cenario, a, gerente).um(StructureLevelInstance.class);
+		gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		massa = new Massa(cenario, a, gerente);
+		nivel = massa.um(StructureLevelInstance.class);
 		cenario.como(gerente);
 	}
 
@@ -194,5 +200,25 @@ public class BudgetTest {
 		Resposta resposta = cenario.enviarJson(StructureController.class, "deleteManyGoals", json);
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertSaldo(1000, 0, elemento);
+	}
+
+	/** Uma importação ou cópia pode comprometer mais do que o elemento tem. */
+	@Test
+	public void saldoNegativoNaoImpedeManterOuReduzirOsValores() {
+		massa.com("Attribute.type", BudgetField.class.getCanonicalName()).um(Attribute.class);
+		Long elemento = elemento("estourado", "1000");
+		Long orcamento = criado(elemento, "600");
+		cenario.novaRequisicao();
+		StructureLevelInstance copia = cenario.dao().exists(nivel.getId(), StructureLevelInstance.class);
+		cenario.como(gerente);
+		assertTrue(cenario.executarBS(StructureBS.class).duplicateAttributeInstance(copia, copia));
+		assertSaldo(-200, 2, elemento);
+		assertTrue(atualizar(orcamento, elemento, 600.0, null).sucesso());
+		assertTrue(atualizar(orcamento, elemento, 500.0, null).sucesso());
+		assertEquals(400, atualizar(orcamento, elemento, 501.0, null).status());
+		assertSaldo(-100, 2, elemento);
+		assertTrue(cenario.executar(BudgetController.class, "update", elemento, "outro nome", 1050.0).sucesso());
+		assertEquals(400, cenario.executar(BudgetController.class, "update", elemento, "outro nome", 1040.0).status());
+		assertSaldo(-50, 2, elemento);
 	}
 }

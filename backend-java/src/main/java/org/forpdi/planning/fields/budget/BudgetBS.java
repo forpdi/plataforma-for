@@ -100,7 +100,7 @@ public class BudgetBS extends HibernateBusiness {
 					.add(Restrictions.eq("budgetElement", element)).setProjection(Projections.sum("committed"))
 					.uniqueResult();
 			double balance = budgetLoa - (committed == null ? 0 : committed);
-			if (balance < 0) {
+			if (balance < 0 && budgetLoa < element.getBudgetLoa()) {
 				throw new BusinessRuleException("Orçamento loa não permitido.");
 			}
 			element.setSubAction(subAction);
@@ -169,11 +169,16 @@ public class BudgetBS extends HibernateBusiness {
 			throw new BusinessRuleException("Valor do realizado não pode ser maior que o valor do empenhado!");
 		}
 		this.dao.execute(session -> {
+			double current = 0;
 			if (budget.getId() != null) {
 				release(session, budget);
+				if (target.getId().equals(budget.getBudgetElement().getId()) && budget.getCommitted() != null) {
+					current = budget.getCommitted();
+				}
 			}
 			lock(session, target);
-			if (committed > target.getBalanceAvailable()) {
+			// Com o saldo negativo por uma importação ou cópia, ainda é possível manter ou reduzir o valor.
+			if (committed > target.getBalanceAvailable() && committed > current) {
 				throw new BusinessRuleException("Valor do empenhado não pode ser maior que o saldo disponível!");
 			}
 			target.setBalanceAvailable(target.getBalanceAvailable() - committed);
@@ -196,6 +201,18 @@ public class BudgetBS extends HibernateBusiness {
 			budget.setDeleted(true);
 			session.saveOrUpdate(budget);
 		});
+	}
+
+	/** Refaz o saldo e a quantidade de vínculos a partir dos orçamentos gravados, com o elemento bloqueado. */
+	public static void settle(Session session, BudgetElement element) {
+		session.flush();
+		lock(session, element);
+		Object[] totals = (Object[]) session.createCriteria(Budget.class).add(Restrictions.eq("deleted", false))
+				.add(Restrictions.eq("budgetElement", element)).setProjection(Projections.projectionList()
+						.add(Projections.sum("committed")).add(Projections.rowCount())).uniqueResult();
+		element.setBalanceAvailable(element.getBudgetLoa() - (totals[0] == null ? 0 : (Double) totals[0]));
+		element.setLinkedObjects((Long) totals[1]);
+		session.persist(element);
 	}
 
 	private static void release(Session session, Budget budget) {
