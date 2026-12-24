@@ -34,6 +34,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.mockito.Mockito;
 
+import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+
 public class LegacyUploadsTest {
 
 	@Rule
@@ -242,6 +244,19 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void semACopiaOOriginalNaoEhApagado() throws Exception {
+		arquivo("contrato.pdf");
+		Archive semCopia = new Archive();
+		semCopia.setName("contrato.pdf");
+		semCopia.setStoredName("sumiu.antigo");
+		semCopia.setPublishedName("contrato.pdf");
+		cenario.salvar(semCopia);
+		mover();
+		assertEquals(1, publica.list().length);
+		assertEquals("contrato.pdf", cenario.dao().exists(semCopia.getId(), Archive.class).getPublishedName());
+	}
+
+	@Test
 	public void arquivoPendenteECitadoPorOutroRegistroEhCopiadoAntesDeSerApagado() throws Exception {
 		arquivo("contrato.pdf");
 		Files.write(new File(privada, "pronta.antigo").toPath(), new byte[] { 1 });
@@ -253,6 +268,29 @@ public class LegacyUploadsTest {
 		Attachment naoMovido = anexo(a, ana, "/upload/contrato.pdf");
 		mover();
 		assertEquals("contrato.pdf", conteudo(arquivoDe(naoMovido)));
+		assertEquals(0, publica.list().length);
+	}
+
+	/** O banco pode gravar e a conexão cair antes da resposta. */
+	@Test
+	public void erroDepoisDaGravacaoNaoApagaAsCopias() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		cenario.novaRequisicao();
+		HibernateDAO semResposta = new HibernateDAO(cenario.sessionManager()) {
+			@Override
+			public void execute(TransactionalOperation operation) {
+				super.execute(operation);
+				if (publica.list().length == 1 && privada.list().length > 0) {
+					throw new IllegalStateException("A conexão caiu");
+				}
+			}
+		};
+		new LegacyUploads(semResposta, new FileStorage(publica.getPath()), new FileStorage(privada.getPath())).move();
+		cenario.novaRequisicao();
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(anexo)));
+		mover();
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(anexo)));
 		assertEquals(0, publica.list().length);
 	}
 

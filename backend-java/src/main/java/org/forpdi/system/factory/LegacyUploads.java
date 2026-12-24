@@ -60,13 +60,14 @@ class LegacyUploads {
 		private Long companyId;
 	}
 
-	/** O que foi feito em um lote: as cópias e os registros que esperam a exclusão do original. */
-	private static class Batch {
-		private final List<String> copies = new ArrayList<>();
-		private final Map<String, List<Long>> published = new LinkedHashMap<>();
+	/** Um registro que já tem a cópia na pasta privada e espera a exclusão do original. */
+	private static class Copy {
+		private final Long archiveId;
+		private final String storedName;
 
-		void add(LegacyFile file, Long archiveId) {
-			this.published.computeIfAbsent(file.name, name -> new ArrayList<>()).add(archiveId);
+		Copy(Long archiveId, String storedName) {
+			this.archiveId = archiveId;
+			this.storedName = storedName;
 		}
 	}
 
@@ -99,7 +100,7 @@ class LegacyUploads {
 
 	void move() {
 		Map<String, LegacyFile> cited = this.citedFiles();
-		Map<String, List<Long>> pending = this.pendingDeletions();
+		Map<String, List<Copy>> pending = this.pendingDeletions();
 		pending.keySet().removeAll(cited.keySet()); // será copiado de novo antes de ser apagado
 		if (cited.isEmpty() && pending.isEmpty()) {
 			return;
@@ -113,7 +114,7 @@ class LegacyUploads {
 		this.deletePublished(pending, pictures);
 		List<LegacyFile> found = new ArrayList<>();
 		for (LegacyFile file : cited.values()) {
-			if (this.isPublished(file.name)) {
+			if (exists(this.published, file.name)) {
 				found.add(file);
 			}
 		}
@@ -126,9 +127,9 @@ class LegacyUploads {
 		}
 	}
 
-	private boolean isPublished(String name) {
+	private static boolean exists(FileStorage storage, String name) {
 		try {
-			return this.published.resolve(name).isFile();
+			return storage.resolve(name).isFile();
 		} catch (IOException | RuntimeException ex) {
 			return false;
 		}
@@ -154,17 +155,18 @@ class LegacyUploads {
 	}
 
 	private boolean moveBatch(List<LegacyFile> files, Set<String> pictures) {
-		Batch batch = new Batch();
+		Map<String, List<Copy>> copies = new LinkedHashMap<>();
 		try {
 			this.dao.execute(session -> {
 				try {
 					for (LegacyFile file : files) {
-						this.adopt(session, file, batch);
-						this.link(session, file, batch);
+						this.adopt(session, file, copies);
+						this.link(session, file, copies);
 					}
 					session.flush();
 				} catch (RuntimeException ex) {
 					session.getTransaction().rollback(); // o DAO base deixaria a transação aberta
+					copies.values().forEach(list -> list.forEach(copy -> this.delete(this.restricted, copy.storedName)));
 					throw ex;
 				} finally {
 					session.clear();
@@ -174,10 +176,10 @@ class LegacyUploads {
 			if (files.size() == 1) {
 				LOG.errorf(ex, "O anexo antigo %s continua na pasta pública.", files.get(0).name);
 			}
-			batch.copies.forEach(copy -> this.delete(this.restricted, copy));
+			// Se o erro foi na gravação final, o banco pode ter gravado: as cópias ficam onde estão.
 			return false;
 		}
-		this.deletePublished(batch.published, pictures);
+		this.deletePublished(copies, pictures);
 		return true;
 	}
 
@@ -185,11 +187,13 @@ class LegacyUploads {
 	 * Só roda depois que as cópias e os registros estão gravados. O que não for apagado agora, por
 	 * erro ou porque o sistema parou, continua anotado e é apagado na próxima inicialização.
 	 */
-	private void deletePublished(Map<String, List<Long>> published, Set<String> pictures) {
+	private void deletePublished(Map<String, List<Copy>> published, Set<String> pictures) {
 		List<Long> done = new ArrayList<>();
-		published.forEach((name, archives) -> {
-			if (pictures.contains(name) || this.delete(this.published, name)) {
-				done.addAll(archives);
+		published.forEach((name, copies) -> {
+			if (!copies.stream().allMatch(copy -> exists(this.restricted, copy.storedName))) {
+				LOG.errorf("O arquivo %s continua na pasta pública, porque a cópia dele não foi encontrada.", name);
+			} else if (pictures.contains(name) || this.delete(this.published, name)) {
+				copies.forEach(copy -> done.add(copy.archiveId));
 			}
 		});
 		if (!done.isEmpty()) {
@@ -199,13 +203,13 @@ class LegacyUploads {
 		}
 	}
 
-	private Map<String, List<Long>> pendingDeletions() {
-		Map<String, List<Long>> pending = new LinkedHashMap<>();
+	private Map<String, List<Copy>> pendingDeletions() {
+		Map<String, List<Copy>> pending = new LinkedHashMap<>();
 		this.dao.execute(session -> {
-			for (Object row : session.createQuery("select publishedName, id from " + Archive.class.getName()
+			for (Object row : session.createQuery("select publishedName, id, storedName from " + Archive.class.getName()
 					+ " where publishedName is not null order by id").list()) {
 				pending.computeIfAbsent((String) ((Object[]) row)[0], name -> new ArrayList<>())
-						.add((Long) ((Object[]) row)[1]);
+						.add(new Copy((Long) ((Object[]) row)[1], (String) ((Object[]) row)[2]));
 			}
 		});
 		return pending;
@@ -221,27 +225,30 @@ class LegacyUploads {
 		}
 	}
 
-	private String copy(LegacyFile file, Batch batch) {
+	private String copy(LegacyFile file) {
 		try {
-			String copy = this.restricted.copyOf(this.published.resolve(file.name));
-			batch.copies.add(copy);
-			return copy;
+			return this.restricted.copyOf(this.published.resolve(file.name));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Não foi possível copiar o arquivo " + file.name, ex);
 		}
 	}
 
-	private void adopt(Session session, LegacyFile file, Batch batch) {
+	private static void add(Map<String, List<Copy>> copies, LegacyFile file, Long archiveId, String storedName) {
+		copies.computeIfAbsent(file.name, name -> new ArrayList<>()).add(new Copy(archiveId, storedName));
+	}
+
+	private void adopt(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
 		Set<Long> owners = new HashSet<>();
 		file.archives.forEach(archive -> owners.add(archive.companyId));
 		owners.remove(null);
 		for (LegacyArchive archive : file.archives) {
+			String storedName = this.copy(file);
+			add(copies, file, archive.id, storedName);
 			// Com mais de uma instituição, não há como saber de quem é o conteúdo.
 			session.createQuery("update " + Archive.class.getName() + " set storedName = :storedName, publishedName = :publishedName"
 					+ (owners.size() > 1 ? ", company = null" : "") + " where id = :id")
-					.setParameter("storedName", this.copy(file, batch)).setParameter("publishedName", file.name)
+					.setParameter("storedName", storedName).setParameter("publishedName", file.name)
 					.setParameter("id", archive.id).executeUpdate();
-			batch.add(file, archive.id);
 		}
 	}
 
@@ -249,7 +256,7 @@ class LegacyUploads {
 	 * A versão antiga reaproveitava o nome no disco depois de uma exclusão. Por isso, anexos com
 	 * nomes diferentes, inclusive excluídos, podem citar o mesmo arquivo: cada nome recebe uma cópia.
 	 */
-	private void link(Session session, LegacyFile file, Batch batch) {
+	private void link(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
 		Set<Long> owners = new HashSet<>();
 		Map<String, List<LegacyAttachment>> byName = new LinkedHashMap<>();
 		for (LegacyAttachment attachment : file.attachments) {
@@ -262,13 +269,13 @@ class LegacyUploads {
 		byName.forEach((name, attachments) -> {
 			Archive archive = new Archive();
 			archive.setName(name);
-			archive.setStoredName(this.copy(file, batch));
+			archive.setStoredName(this.copy(file));
 			archive.setPublishedName(file.name);
 			archive.setOwnerSearched(true);
 			archive.setDeleted(attachments.stream().allMatch(attachment -> attachment.deleted));
 			archive.setCompany(owners.size() == 1 ? session.load(Company.class, owners.iterator().next()) : null);
 			session.save(archive);
-			batch.add(file, archive.getId());
+			add(copies, file, archive.getId(), archive.getStoredName());
 			List<Long> ids = new ArrayList<>();
 			attachments.forEach(attachment -> ids.add(attachment.id));
 			session.createQuery("update " + Attachment.class.getName() + " set fileLink = :link where id in (:ids)")
