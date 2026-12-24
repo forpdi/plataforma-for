@@ -171,8 +171,10 @@ public class PlanRiskController extends AbstractController {
 				return;
 			}
 
-			if (existent.getPolicy() == null) {
-				this.fail("Plano sem política associada");
+			Policy policy = planRisk.getPolicy() == null ? null
+					: this.planRiskBS.exists(planRisk.getPolicy().getId(), Policy.class);
+			if (policy == null || policy.isDeleted()) {
+				this.fail("A política não foi encontrada. Escolha outra.");
 				return;
 			}
 
@@ -187,8 +189,8 @@ public class PlanRiskController extends AbstractController {
 				return;
 			}
 
-			this.transactions.runExclusively(existent, () -> {
-				existent.setPolicy(planRisk.getPolicy());
+			this.transactions.runExclusively(policy, existent, () -> {
+				existent.setPolicy(policy);
 				existent.setName(planRisk.getName());
 				existent.setDescription(planRisk.getDescription());
 				existent.setValidityBegin(planRisk.getValidityBegin());

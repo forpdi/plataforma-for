@@ -383,6 +383,7 @@ public class ItensTest {
 		Unit unidade = massa.um(Unit.class);
 		assertEspera(Policy.class, PlanRiskController.class, "savePlan", massa.novo(PlanRisk.class));
 		assertEspera(PlanRisk.class, PlanRiskController.class, "editPlanRisk", massa.um(PlanRisk.class));
+		assertEspera(Policy.class, PlanRiskController.class, "editPlanRisk", massa.um(PlanRisk.class));
 		assertEspera(PlanRisk.class, UnitController.class, "save", massa.novo(Unit.class));
 		Unit subunidade = massa.novo(Unit.class);
 		subunidade.setParent(unidade);
@@ -428,6 +429,20 @@ public class ItensTest {
 		subunidade.setPlanRisk(cenario.salvar(massa.novo(PlanRisk.class)));
 		assertEquals(400, cenario.executar(UnitController.class, "saveSub", subunidade).status());
 		assertEquals(1, ativos(Unit.class));
+	}
+
+	@Test
+	public void planoNaoFicaEmUmaPoliticaExcluida() {
+		PlanRisk plano = massa.um(PlanRisk.class);
+		Policy excluida = massa.novo(Policy.class);
+		excluida.setDeleted(true);
+		cenario.salvar(excluida);
+		plano.setPolicy(excluida);
+		Resposta resposta = cenario.executar(PlanRiskController.class, "editPlanRisk", plano);
+		assertEquals(400, resposta.status());
+		assertTrue(resposta.toString(), resposta.corpo().contains("Escolha outra"));
+		cenario.novaRequisicao();
+		assertEquals(massa.um(Policy.class).getId(), cenario.dao().exists(plano.getId(), PlanRisk.class).getPolicy().getId());
 	}
 
 	/** A tela de quem edita ainda mostra o registro que outra pessoa acabou de excluir. */
