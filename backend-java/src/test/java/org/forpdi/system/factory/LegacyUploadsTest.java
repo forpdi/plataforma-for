@@ -13,6 +13,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -525,37 +526,68 @@ public class LegacyUploadsTest {
 		assertEquals(200, baixar("a.edu.br", ana, midia));
 	}
 
-	/** Se o servidor antigo passou a usar UTF-8, há um arquivo de cada época. */
+	/** Se o servidor antigo mudou de codificação, há um arquivo de cada época. */
 	@Test
 	public void asDuasVersoesDoMesmoNomeSaemJuntasDaPastaPublica() throws Exception {
-		arquivo("relatório.png", StandardCharsets.UTF_8, "atual");
-		Path anterior = arquivo("relatório.png", StandardCharsets.US_ASCII, "anterior");
+		Path utf8 = arquivo("relatório.png", StandardCharsets.UTF_8, "em UTF-8");
+		Path ascii = arquivo("relatório.png", StandardCharsets.US_ASCII, "sem acento");
+		Files.setLastModifiedTime(utf8, FileTime.fromMillis(1000));
 		Archive archive = anexoDoForRisco("relatório.png", a);
-		Files.setPosixFilePermissions(anterior, Collections.emptySet());
-		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(anterior));
+		Files.setPosixFilePermissions(utf8, Collections.emptySet());
+		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(utf8));
 		assertLiberado(false, 1, new FileStorage(publica.getPath()));
 		assertEquals("Uma não sai sem a outra, que seria esquecida", 2, publica.list().length);
 
-		Files.setPosixFilePermissions(anterior, PosixFilePermissions.fromString("rw-------"));
+		Files.setPosixFilePermissions(utf8, PosixFilePermissions.fromString("rw-------"));
 		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertVersoes(archive, "sem acento", "em UTF-8");
+
+		cenario.dao().delete(ler(archive));
+		Files.setLastModifiedTime(arquivo("ata é.png", StandardCharsets.US_ASCII, "sem acento"), FileTime.fromMillis(1000));
+		arquivo("ata é.png", StandardCharsets.UTF_8, "em UTF-8");
+		Archive ata = anexoDoForRisco("ata é.png", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertVersoes(ata, "em UTF-8", "sem acento");
+	}
+
+	/** O registro fica com a versão mais nova, e a outra não abre, mas não se perde. */
+	private void assertVersoes(Archive archive, String atual, String anterior) throws IOException {
 		assertEquals(0, publica.list().length);
-		assertEquals("atual", conteudo(ler(archive)));
-		Archive guardado = (Archive) cenario.dao().newCriteria(Archive.class).add(Restrictions.ne("id", archive.getId())).uniqueResult();
-		assertEquals("relatório.png", guardado.getName());
-		assertEquals("anterior", conteudo(guardado));
+		assertEquals(atual, conteudo(ler(archive)));
+		Archive guardado = (Archive) cenario.dao().newCriteria(Archive.class).add(Restrictions.ne("id", archive.getId()))
+				.add(Restrictions.eq("name", archive.getName())).uniqueResult();
+		assertEquals(anterior, conteudo(guardado));
 		assertEquals("Ninguém abre a outra versão", 404, baixar("a.edu.br", ana, guardado));
 	}
 
 	@Test
-	public void aFotoNaoProtegeUmAnexoDeNomeParecido() throws Exception {
-		arquivo("médico.png", StandardCharsets.UTF_8, "foto");
-		arquivo("médico.png", StandardCharsets.US_ASCII, "anexo");
+	public void fotoEAnexoQueSeConfundemImpedemALiberacao() throws Exception {
+		Path oAnexo = arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
+		arquivo("médico.png", StandardCharsets.US_ASCII, "foto");
 		ana.setPicture("/upload/médico.png");
 		cenario.salvar(ana);
-		Archive anexo = anexoDoForRisco("múdico.png", a);
+		Archive anexo = anexoDoForRisco("médico.png", a);
+		assertLiberado(false, 2, new FileStorage(publica.getPath()));
+		assertEquals("Nada é apagado", 2, publica.list().length);
+		assertNull(ler(anexo).getStoredName());
+
+		Files.delete(oAnexo); // o log manda retirar o que não for a imagem
 		assertLiberado(true, 0, new FileStorage(publica.getPath()));
-		assertArrayEquals(new String[] { "médico.png" }, publica.list());
+		assertArrayEquals(new String[] { "m?dico.png" }, publica.list());
+	}
+
+	@Test
+	public void aFotoComNomeParecidoNaoEhLevadaComoOutraVersao() throws Exception {
+		arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
+		Path foto = arquivo("mádico.png", StandardCharsets.US_ASCII, "foto");
+		Files.setLastModifiedTime(foto, FileTime.fromMillis(1000));
+		ana.setPicture("/upload/mádico.png");
+		cenario.salvar(ana);
+		Archive anexo = anexoDoForRisco("médico.png", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertArrayEquals(new String[] { "m?dico.png" }, publica.list());
 		assertEquals("anexo", conteudo(ler(anexo)));
+		assertEquals("A foto não é copiada", 1, privada.list().length);
 	}
 
 	@Test

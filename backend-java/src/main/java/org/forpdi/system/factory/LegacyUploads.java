@@ -3,9 +3,12 @@ package org.forpdi.system.factory;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -129,9 +132,10 @@ class LegacyUploads {
 			LOG.error("Não foi possível procurar os anexos antigos na pasta pública. Corrija a causa e reinicie.", ex);
 			return cited.size() + pending.size();
 		}
-		Set<String> pictures = this.pictures();
+		Set<String> unclear = new HashSet<>();
+		Set<String> pictures = this.pictures(unclear);
 		Map<String, LegacyFile> found = new LinkedHashMap<>();
-		int left = this.locate(cited.values(), found, pictures);
+		int left = this.locate(cited.values(), found, pictures, unclear);
 		if (!(found.isEmpty() && pending.isEmpty()) && !this.published.canDelete()) {
 			LOG.error("Os anexos antigos continuam na pasta pública, porque o sistema não tem permissão para"
 					+ " alterá-la. Corrija a permissão e reinicie.");
@@ -152,9 +156,11 @@ class LegacyUploads {
 	/**
 	 * Reúne em "found" os registros pelo arquivo do disco que eles citam.
 	 *
-	 * @return quantos arquivos podem ser de um anexo que não foi encontrado
+	 * @return quantos arquivos podem ser de um anexo, sem que dê para ter certeza
 	 */
-	private int locate(Collection<LegacyFile> cited, Map<String, LegacyFile> found, Set<String> pictures) {
+	private int locate(Collection<LegacyFile> cited, Map<String, LegacyFile> found, Set<String> pictures,
+			Set<String> unclear) {
+		Set<String> doubtful = new HashSet<>();
 		List<LegacyFile> missing = new ArrayList<>();
 		Map<String, LegacyFile> spares = new LinkedHashMap<>();
 		Map<String, Set<Long>> owners = new HashMap<>();
@@ -162,6 +168,12 @@ class LegacyUploads {
 			List<String> names = this.namesOnDisk(record.name);
 			if (names.isEmpty()) {
 				missing.add(record);
+				continue;
+			}
+			if (!Collections.disjoint(names, unclear)) {
+				doubtful.addAll(names);
+				LOG.errorf("Há mais de um arquivo com o nome %s na pasta pública, e não dá para saber qual é a foto ou o"
+						+ " logotipo e qual é o anexo antigo. Retire da pasta o que não for a imagem e reinicie.", record.name);
 				continue;
 			}
 			LegacyFile file = found.computeIfAbsent(names.get(0), LegacyFile::new);
@@ -196,7 +208,6 @@ class LegacyUploads {
 				alike.computeIfAbsent(withoutAccents(name), key -> new ArrayList<>()).add(name);
 			}
 		}
-		Set<String> doubtful = new HashSet<>();
 		int absent = 0;
 		for (LegacyFile record : missing) {
 			List<String> names = alike.getOrDefault(withoutAccents(record.name), List.of());
@@ -215,14 +226,24 @@ class LegacyUploads {
 		return doubtful.size();
 	}
 
-	/** Os nomes que o arquivo pode ter no disco e que existem na pasta, do mais exato ao menos exato. */
+	/** Os nomes que o arquivo pode ter no disco e que existem na pasta, do mais novo ao mais antigo. */
 	private List<String> namesOnDisk(String name) {
 		Set<String> names = new LinkedHashSet<>();
 		for (Charset charset : DISK_CHARSETS) {
 			names.add(new String(name.getBytes(charset), StandardCharsets.ISO_8859_1));
 		}
 		names.retainAll(this.files.keySet());
-		return new ArrayList<>(names);
+		List<String> found = new ArrayList<>(names);
+		found.sort(Comparator.comparingLong(this::modified).reversed());
+		return found;
+	}
+
+	private long modified(String name) {
+		try {
+			return Files.getLastModifiedTime(this.files.get(name)).toMillis();
+		} catch (IOException ex) {
+			return 0;
+		}
 	}
 
 	private static String withoutAccents(String name) {
@@ -409,12 +430,12 @@ class LegacyUploads {
 
 	/**
 	 * O servidor antigo mudou de codificação e há duas versões do mesmo nome. Os registros ficam com a
-	 * de nome exato. A outra sai da pasta pública e não é entregue a ninguém, mas não se perde.
+	 * mais nova. A outra sai da pasta pública e não é entregue a ninguém, mas não se perde.
 	 */
 	private void keepSpares(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
 		for (String spare : file.spares) {
 			Archive archive = new Archive();
-			archive.setName(this.display(file.name));
+			archive.setName(file.cited.iterator().next());
 			archive.setStoredName(this.copy(spare));
 			archive.setPublishedName(spare);
 			archive.setOwnerSearched(true);
@@ -453,8 +474,12 @@ class LegacyUploads {
 		return files;
 	}
 
-	/** Fotos e logotipos continuam públicos. São os nomes no disco. */
-	private Set<String> pictures() {
+	/**
+	 * Fotos e logotipos continuam públicos. São os nomes no disco.
+	 *
+	 * @param unclear recebe os que têm mais de uma versão: uma delas pode ser um anexo
+	 */
+	private Set<String> pictures(Set<String> unclear) {
 		Set<String> names = new HashSet<>();
 		this.dao.execute(session -> {
 			List<Object> links = new ArrayList<>();
@@ -463,7 +488,11 @@ class LegacyUploads {
 			for (Object link : links) {
 				Matcher name = LAST_SEGMENT.matcher((String) link);
 				if (name.find()) {
-					this.namesOnDisk(name.group(1)).stream().limit(1).forEach(names::add);
+					List<String> versions = this.namesOnDisk(name.group(1));
+					names.addAll(versions);
+					if (versions.size() > 1) {
+						unclear.addAll(versions);
+					}
 				}
 			}
 		});
