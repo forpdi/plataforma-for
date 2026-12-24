@@ -13,6 +13,14 @@ public class NumericWrappersTest {
 	private static final double DELTA = 0.0001;
 
 	@Test
+	public void moedaAceitaOFormatoAntigoEONovo() {
+		AttributeTypeWrapper moeda = new Currency().getWrapper();
+		assertEquals(1234.56, moeda.toDatabaseNumerical("R$ 1.234,56"), DELTA);
+		assertEquals(1234.56, moeda.toDatabaseNumerical("R$" + (char) 0xA0 + "1.234,56"), DELTA);
+		assertEquals(1234.56, moeda.toDatabaseNumerical(moeda.fromDatabaseNumerical(1234.56)), DELTA);
+	}
+
+	@Test
 	public void usoSimultaneoNaoMisturaOsValores() {
 		AttributeTypeWrapper total = new TotalField().getWrapper();
 		IntStream.range(0, 20000).parallel().forEach(numero -> {

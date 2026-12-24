@@ -30,6 +30,8 @@ public class Currency extends AttributeType {
 
 	public static class Wrapper extends NumberField.Wrapper {
 		
+		private static final char NO_BREAK_SPACE = (char) 0xA0;
+
 		/** NumberFormat não pode ser compartilhado entre threads. */
 		private static NumberFormat formatter() {
 			return NumberFormat.getCurrencyInstance(CoreMessages.DEFAULT_LOCALE);
@@ -43,7 +45,8 @@ public class Currency extends AttributeType {
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
-				return formatter().parse(viewValue).doubleValue();
+				// O Java 9 passou a separar o "R$" com um espaço que não quebra a linha.
+				return formatter().parse(viewValue.trim().replace(' ', NO_BREAK_SPACE)).doubleValue();
 			} catch(Exception ex) {
 				throw new UnexpectedTypeException(ex);
 			}
