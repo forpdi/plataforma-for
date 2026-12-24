@@ -101,6 +101,12 @@
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
 					<version>3.2.5</version>
+					<configuration>
+						<!-- O WAR só leva o snowball-stemmer, que tem classes de mesmo nome. -->
+						<classpathDependencyExcludes>
+							<classpathDependencyExclude>org.apache.lucene:lucene-analyzers-common</classpathDependencyExclude>
+						</classpathDependencyExcludes>
+					</configuration>
 				</plugin>
 				<plugin>
 					<artifactId>maven-resources-plugin</artifactId>

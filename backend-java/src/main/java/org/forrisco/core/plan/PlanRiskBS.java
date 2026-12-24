@@ -221,7 +221,7 @@ public class PlanRiskBS extends HibernateBusiness {
 			List<PlanRiskSubItemField> fields = this.dao.findByCriteria(crit, PlanRiskSubItemField.class);
 		
 			for(int j=0; j < fields.size(); j++) {
-				list.get(j).setItemId(list.get(j).getPlanRiskItem().getId());
+				list.get(i).setItemId(list.get(i).getPlanRiskItem().getId());
 				subitens.put(fields.get(j).getPlanRiskSubItem().getId(),fields.get(j).getPlanRiskSubItem());
 			}
 		}

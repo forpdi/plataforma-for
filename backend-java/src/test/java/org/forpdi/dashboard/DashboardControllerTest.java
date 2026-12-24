@@ -12,6 +12,10 @@ import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.forrisco.core.item.PlanRiskSubItem;
+import org.forrisco.core.item.PlanRiskSubItemField;
+import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskBS;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -56,5 +60,18 @@ public class DashboardControllerTest {
 				massa.um(PlanMacro.class).getId(), null, null, null);
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertEquals(1500, resposta.dados().getAsJsonObject().get("planned").getAsDouble(), 0.001);
+	}
+
+	@Test
+	public void buscaEncontraSubitemComVariosCampos() {
+		PlanRiskSubItem subitem = massa.um(PlanRiskSubItem.class);
+		for (int i = 0; i < 3; i++) {
+			PlanRiskSubItemField campo = massa.novo(PlanRiskSubItemField.class);
+			campo.setDescription("texto procurado");
+			cenario.salvar(campo);
+		}
+		PlanRiskBS bs = cenario.executarBS(PlanRiskBS.class);
+		PlanRisk plano = bs.exists(massa.um(PlanRisk.class).getId(), PlanRisk.class);
+		assertEquals(subitem.getId(), bs.listSubitemTerms(plano, "procurado", null, 0).get(0).getId());
 	}
 }
