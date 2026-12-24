@@ -510,18 +510,7 @@ public class UserController extends AbstractController {
 	 * @param void.
 	 * @return void.
 	 */
-	@Get("/api/user/logout")
-	@NoCache
-	@PublicAccess
-	public void logout() {
-		try {
-			this.userSession.logout();
-			this.result.redirectTo(IndexController.class).index();
-		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
-		}
-	}
+
 
 	/**
 	 * Verificar se usuário está logado.

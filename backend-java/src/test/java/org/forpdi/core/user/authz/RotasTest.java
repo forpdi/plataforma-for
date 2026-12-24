@@ -28,7 +28,7 @@ public class RotasTest {
 			"PlanController.listMacros", "PlanController.listMacrosArchived", "PlanController.listPlans",
 			"StructureController.listLevelSonsForFilter",
 			"UserController.canRegister", "UserController.canReset", "UserController.fetchSession",
-			"UserController.isLogged", "UserController.login", "UserController.logout", "UserController.logoutAjax",
+			"UserController.isLogged", "UserController.login", "UserController.logoutAjax",
 			"UserController.registerUser", "UserController.requestRecover", "UserController.resetUserPassword");
 
 	@Rule
