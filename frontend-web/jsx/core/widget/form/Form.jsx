@@ -46,7 +46,8 @@ var VerticalForm =  React.createClass({
 		if (!this.props.onSubmit)
 			console.warn("VerticalForm: You must pass your own onSubmit callback.");
 		else {
-			if (this.props.onSubmit(this.getValues()))
+			this.refused = false;
+			if (this.props.onSubmit(this.getValues()) && !this.refused)
 				$(this.refs['btn-submit']).attr("disabled", "disabled");
 		}
 	},
@@ -74,9 +75,10 @@ var VerticalForm =  React.createClass({
 		if (this.props.store) {
 			this.props.store.on("invalid", this.handleValidation, this);
 			this.props.store.on("fail", this.handleFailure, this);
-			this.props.store.on(null, () => {
+			this.props.store.on("invalid fail unauthorized", () => {
+				this.refused = true;
 				$(this.refs['btn-submit']).removeAttr("disabled");
-			}, this)
+			}, this);
 		}
 	},
 	componentWillUnmount() {
