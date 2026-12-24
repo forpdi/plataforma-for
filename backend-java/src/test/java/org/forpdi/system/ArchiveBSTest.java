@@ -34,11 +34,18 @@ import org.forrisco.core.item.Item;
 import org.forrisco.core.item.ItemController;
 import org.forrisco.core.item.PlanRiskItem;
 import org.forrisco.core.item.PlanRiskItemController;
+import org.forrisco.core.item.PlanRiskSubItem;
+import org.forrisco.core.item.SubItem;
+import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskController;
+import org.forrisco.core.policy.Policy;
+import org.forrisco.core.policy.PolicyController;
 import org.forrisco.core.item.PlanRiskItemField;
 import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
 import org.forrisco.core.process.ProcessController;
 import org.forrisco.core.unit.Unit;
+import org.forrisco.core.unit.UnitController;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -305,16 +312,72 @@ public class ArchiveBSTest {
 		return cenario.executar(ItemController.class, "updateItem", pedido);
 	}
 
-	@Test
-	public void excluirOItemApagaOsArquivosDosSubitens() throws Exception {
-		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
-		cenario.em(dominioA).como(chefe);
+	/** Uma rota que faz o registro deixar de citar o arquivo. */
+	private interface Rota {
+		Resposta executar(Massa massa);
+	}
+
+	private void assertApaga(Class<?> campo, Rota rota) throws Exception {
+		Company nova = cenario.instituicao("Nova " + System.nanoTime());
+		User chefe = cenario.membro("chefe@" + nova.getId(), nova, AccessLevels.COMPANY_ADMIN);
+		cenario.em(cenario.dominio(nova, "nova" + nova.getId())).como(chefe);
 		Long arquivo = enviado("ata.pdf");
-		Massa massa = new Massa(cenario, a, chefe).com("PlanRiskSubItemField.fileLink", this.link(arquivo));
-		massa.um(PlanRiskSubItemField.class);
+		Massa massa = new Massa(cenario, nova, chefe).com(campo.getSimpleName() + ".fileLink", this.link(arquivo));
+		massa.um(campo);
 		assertEquals(200, baixar(arquivo));
-		assertTrue(cenario.executar(PlanRiskItemController.class, "deletePlanRiskItem",
-				massa.um(PlanRiskItem.class).getId()).sucesso());
+		Resposta resposta = rota.executar(massa);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(404, baixar(arquivo));
+	}
+
+	@Test
+	public void todaRotaDeItemDePoliticaApagaOArquivo() throws Exception {
+		assertApaga(FieldItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
+		assertApaga(FieldItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
+		assertApaga(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
+		assertApaga(FieldSubItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
+		assertApaga(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteSubitem", massa.um(SubItem.class).getId()));
+		assertApaga(FieldSubItem.class, massa -> {
+			SubItem pedido = new SubItem();
+			pedido.setId(massa.um(SubItem.class).getId());
+			pedido.setName("Subitem");
+			pedido.setFieldSubItem(new ArrayList<>());
+			return cenario.executar(ItemController.class, "updateSubitem", pedido);
+		});
+	}
+
+	@Test
+	public void todaRotaDeItemDePlanoDeRiscoApagaOArquivo() throws Exception {
+		for (Class<?> campo : Arrays.asList(PlanRiskItemField.class, PlanRiskSubItemField.class)) {
+			assertApaga(campo, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskItem", massa.um(PlanRiskItem.class).getId()));
+			assertApaga(campo, massa -> cenario.executar(PlanRiskController.class, "deletePlanRisk", massa.um(PlanRisk.class).getId()));
+		}
+		assertApaga(PlanRiskSubItemField.class, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskSubItem", massa.um(PlanRiskSubItem.class).getId()));
+		assertApaga(PlanRiskItemField.class, massa -> {
+			PlanRiskItem pedido = new PlanRiskItem();
+			pedido.setId(massa.um(PlanRiskItem.class).getId());
+			pedido.setName("Item");
+			pedido.setPlanRiskItemField(new ArrayList<>());
+			return cenario.executar(PlanRiskItemController.class, "updatePlanRiskItem", pedido);
+		});
+		assertApaga(PlanRiskSubItemField.class, massa -> {
+			PlanRiskSubItem pedido = new PlanRiskSubItem();
+			pedido.setId(massa.um(PlanRiskSubItem.class).getId());
+			pedido.setName("Subitem");
+			pedido.setPlanRiskSubItemField(new ArrayList<>());
+			return cenario.executar(PlanRiskItemController.class, "updatePlanRiskSubItem", pedido);
+		});
+	}
+
+	@Test
+	public void excluirAUnidadeApagaOsArquivosDosProcessosDela() throws Exception {
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Unit unidade = new Massa(cenario, a, chefe).um(Unit.class);
+		cenario.em(dominioA).como(chefe);
+		Long arquivo = enviado("processo.pdf");
+		assertTrue(cenario.executar(ProcessController.class, "saveProcess", processo(null, unidade, arquivo)).sucesso());
+		assertEquals(200, baixar(arquivo));
+		assertTrue(cenario.executar(UnitController.class, "deleteUnit", unidade.getId()).sucesso());
 		assertEquals(404, baixar(arquivo));
 	}
 }

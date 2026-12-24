@@ -2,6 +2,7 @@ package org.forpdi.system.factory;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -13,6 +14,8 @@ import org.forpdi.testes.Massa;
 import org.forrisco.core.item.FieldItem;
 import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
+import org.hibernate.criterion.Restrictions;
+import org.hibernate.stat.Statistics;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -86,6 +89,20 @@ public class OwnerlessRecordsTest {
 		iniciar();
 		assertEquals(a.getId(), dono(doProcesso).getId());
 		assertEquals(a.getId(), dono(doCampo).getId());
+	}
+
+	@Test
+	public void quantidadeDeAnexosNaoAumentaAsTransacoesDaInicializacao() {
+		for (int i = 0; i < 20; i++) {
+			anexo();
+		}
+		Statistics estatisticas = cenario.factory().getStatistics();
+		estatisticas.setStatisticsEnabled(true);
+		cenario.novaRequisicao();
+		new OwnerlessRecords(cenario.dao()).assignArchives();
+		assertTrue(estatisticas.toString(), estatisticas.getTransactionCount() < 5);
+		cenario.novaRequisicao();
+		assertEquals(20, cenario.dao().newCriteria(Archive.class).add(Restrictions.eq("ownerSearched", true)).list().size());
 	}
 
 	@Test
