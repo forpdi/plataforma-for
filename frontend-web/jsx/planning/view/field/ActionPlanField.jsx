@@ -97,6 +97,10 @@ export default React.createClass({
     		adding: false,
     	});
     	ActionPlanStore.on("actionPlanSavedSuccess", model => {
+			if (!model.data) { // a store entrega também as recusas do servidor
+				this.context.toastr.addAlertError((model.responseJSON || {}).message || Messages.get("label.form.error"));
+				return;
+			}
 			this.state.actionPlans.push(model.data);
 			this.setState({
 				adding: false,
@@ -137,17 +141,17 @@ export default React.createClass({
 				//Toastr.remove();
 				//Toastr.error("Já existe um plano de ação cadastrado com esta descrição!");
 				this.context.toastr.addAlertError(Messages.get("label.error.alreadyRegisteredPlanAction"));
-			} else{
-				//Toastr.remove();
-				//Toastr.success("Plano de ação editado com sucesso!");
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.editPlanAction"));
-				this.setState({
-					loading:false
-				})
+				return;
 			}
-			this.state.actionPlans.splice(this.state.editingActionIdx,1,model.data);
+			//Toastr.remove();
+			//Toastr.success("Plano de ação editado com sucesso!");
+			this.context.toastr.addAlertSuccess(Messages.get("label.success.editPlanAction"));
+			this.setState({
+				loading: false,
+				actionPlans: this.state.actionPlans.map(action => action.id == model.data.id ? model.data : action)
+			});
 			this.cancelNewActionPlan();
-		});
+		}, this);
 
 		this.getActionPlans(this.state.levelInstanceId,1,5);
 
@@ -226,6 +230,9 @@ export default React.createClass({
 
 	editActionPlan(id,idx) {
 		this.setState({
+			adding: false, // os dois formulários usam o mesmo estado
+			initChanged: false,
+			endChanged: false,
 			editingActionID: id,
 			editingActionIdx: idx,
 			checked: this.state.actionPlans[idx].checked
