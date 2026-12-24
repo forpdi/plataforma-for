@@ -51,6 +51,10 @@
 
     .rt-td:not(:last-child), .rt-th {
         padding: 10px 22px!important;
+
+        @media (max-width: 1600px) {
+            padding: 10px 8px!important;
+        }
     }
 
     .row-tools-box {
@@ -88,8 +92,19 @@
 			width: 100%;
 			button {
 				width: 100%;
+
+				// Sem a quebra de linha, o seletor cobre o link de anexar da coluna seguinte.
+				& > span:first-child {
+					min-width: 0;
+					white-space: normal;
+					text-align: left;
+				}
 			}
 		}
+	}
+
+	.rt-td > span {
+		max-width: 100%;
 	}
 
 	.fpdi-nav-hide-btn {
