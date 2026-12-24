@@ -202,6 +202,31 @@ public class UnitControllerTest {
 		assertEquals(copia.getId(), ler(processo).getUnitCreator().getId());
 	}
 
+	/** Um anexo antigo sem instituição não abre, mas o processo precisa continuar editável. */
+	@Test
+	public void processoComAnexoSemInstituicaoPodeSerEditado() {
+		Archive semDono = new Archive();
+		semDono.setName("antigo.pdf");
+		cenario.salvar(semDono);
+		Unit criadora = unidade("criadora");
+		Process processo = processo(criadora, criadora);
+		processo.setFile(semDono);
+		cenario.salvar(processo);
+		processo.setName("Nome novo");
+		processo.setUnit(criadora);
+		processo.setRelatedUnits(Arrays.asList(criadora));
+		cenario.como(chefe);
+		Resposta resposta = cenario.executar(ProcessController.class, "updateProcess", processo);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("Nome novo", ler(processo).getName());
+		assertEquals(semDono.getId(), ler(processo).getFile().getId());
+
+		Archive outro = new Archive();
+		outro.setName("outro.pdf");
+		processo.setFile(cenario.salvar(outro));
+		assertEquals("Só o que já era dele", 400, cenario.executar(ProcessController.class, "updateProcess", processo).status());
+	}
+
 	@Test
 	public void processoFicaNoMesmoPlanoSeOutraUnidadeDeleOUsa() {
 		PlanRisk outroPlano = cenario.salvar(massa.novo(PlanRisk.class));

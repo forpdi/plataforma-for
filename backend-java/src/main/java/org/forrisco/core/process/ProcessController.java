@@ -73,7 +73,7 @@ public class ProcessController extends AbstractController{
 				this.fail("Instituição não definida");
 				return;
 			}
-			if (!this.resolveFile(process)) {
+			if (!this.resolveFile(process, null)) {
 				return;
 			}
 			process.setCompany(this.domain.getCompany());
@@ -274,7 +274,7 @@ public class ProcessController extends AbstractController{
 				this.fail("Processo não encontrado.");
 				return;
 			}
-			if (!this.resolveFile(process)) {
+			if (!this.resolveFile(process, existent.getFile())) {
 				return;
 			}
 			List<Unit> notifiedUnits = new LinkedList<>();
@@ -371,15 +371,21 @@ public class ProcessController extends AbstractController{
 	
 	
 	
-	/** Troca o anexo recebido no JSON pelo registro gravado, se ele for da instituição atual. */
-	private boolean resolveFile(Process process) {
+	/**
+	 * Troca o anexo recebido no JSON pelo registro gravado, se ele for da instituição atual.
+	 *
+	 * @param current
+	 *            o anexo que o processo já tem: um antigo, sem instituição, não abre, mas não pode impedir a edição
+	 */
+	private boolean resolveFile(Process process, Archive current) {
 		if (process.getFile() == null) {
 			if (process.getFileLink() == null) {
 				process.setFileLink(""); // o anexo é opcional, mas a coluna não aceita nulo
 			}
 			return true;
 		}
-		Archive archive = this.archiveBS.retrieve(process.getFile().getId());
+		boolean unchanged = current != null && current.getId().equals(process.getFile().getId());
+		Archive archive = unchanged ? current : this.archiveBS.retrieve(process.getFile().getId());
 		if (archive == null) {
 			this.fail("O arquivo anexado não foi encontrado.");
 			return false;
@@ -410,7 +416,7 @@ public class ProcessController extends AbstractController{
 
 		try {
 			
-			if( process.getFile() !=null) {
+			if (process.getFile() != null && process.getFile().getCompany() != null) { // sem instituição, não é entregue a ninguém
 				this.notificationBS.sendAttachedNotificationEmail(NotificationType.FORRISCO_PROCESS_CREATED, texto, "aux", user, url, process.getFile());
 			}else {
 				this.notificationBS.sendNotificationEmail(NotificationType.FORRISCO_PROCESS_CREATED, texto, "aux", user, url);
