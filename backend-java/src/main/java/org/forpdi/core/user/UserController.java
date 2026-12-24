@@ -16,6 +16,8 @@ import org.forpdi.core.event.Current;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationSetting;
 import org.forpdi.core.notification.NotificationType;
+import org.forpdi.core.user.auth.PasswordHasher;
+import org.forpdi.core.user.auth.PasswordPolicy;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.auth.UserSession;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -35,7 +37,6 @@ import br.com.caelum.vraptor.Get;
 import br.com.caelum.vraptor.Post;
 import br.com.caelum.vraptor.boilerplate.NoCache;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
-import br.com.caelum.vraptor.boilerplate.util.CryptManager;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
 /**
@@ -111,12 +112,17 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void register(@NotEmpty String name, @NotEmpty String email, @NotEmpty String password, Integer accessLevel) {
 		try {
+			String passwordError = PasswordPolicy.validate(password);
+			if (passwordError != null) {
+				this.fail(passwordError);
+				return;
+			}
 			User user = this.bs.existsByEmail(email);
 			if (user == null)
 				user = new User();
 			user.setName(name);
 			user.setEmail(email);
-			user.setPassword(CryptManager.passwordHash(password));
+			user.setPassword(PasswordHasher.hash(password));
 			user.setDeleted(false);
 			user.setActive(true);
 			this.bs.persist(user);
@@ -802,8 +808,11 @@ public class UserController extends AbstractController {
 	public void registerUser(User user, String birthdate, String token) {
 		try {
 			User existent = this.bs.existsByInviteToken(token);
+			String passwordError = PasswordPolicy.validate(user.getPassword());
 			if (GeneralUtils.isInvalid(existent)) {
 				this.fail("Token de registro inválida.");
+			} else if (passwordError != null) {
+				this.fail(passwordError);
 			} else {
 				User userRetrieveCpf = null;
 				User userRetrieveCellphone = null;
@@ -830,7 +839,7 @@ public class UserController extends AbstractController {
 					existent.setPhone(user.getPhone());
 					existent.setDepartment(user.getDepartment());
 					existent.setBirthdate(GeneralUtils.parseDate(birthdate));
-					existent.setPassword(CryptManager.passwordHash(user.getPassword()));
+					existent.setPassword(PasswordHasher.hash(user.getPassword()));
 					existent.setActive(true);
 					existent.setInviteToken(null);
 
@@ -884,8 +893,9 @@ public class UserController extends AbstractController {
 	@NoCache
 	public void resetUserPassword(String password, String token) {
 		try {
-			if (GeneralUtils.isEmpty(password)) {
-				this.fail("A senha não pode ser vazia.");
+			String passwordError = PasswordPolicy.validate(password);
+			if (passwordError != null) {
+				this.fail(passwordError);
 			} else if (this.bs.resetPassword(password, token)) {
 				this.success();
 			} else {

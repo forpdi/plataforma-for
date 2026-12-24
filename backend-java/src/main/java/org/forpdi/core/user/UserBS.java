@@ -16,6 +16,7 @@ import org.forpdi.core.event.Current;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationSetting;
 import org.forpdi.core.notification.NotificationType;
+import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
@@ -61,7 +62,7 @@ public class UserBS extends HibernateBusiness {
 		if (this.existsByEmail(user.getEmail()) != null) {
 			throw new IllegalArgumentException("Já existe um usuários cadastrado com este e-mail.");
 		}
-		user.setPassword(CryptManager.passwordHash(user.getPassword()));
+		user.setPassword(PasswordHasher.hash(user.getPassword()));
 		user.setActive(true);
 		user.setDeleted(false);
 		user.setCreation(new Date());
@@ -78,9 +79,18 @@ public class UserBS extends HibernateBusiness {
 	 * @return User Usuário existe e tem acesso ao sistema.
 	 */
 	public User authenticate(String email, String pwd) {
-		Criteria criteria = this.dao.newCriteria(User.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("email", email)).add(Restrictions.eq("password", CryptManager.passwordHash(pwd)));
-		User user = (User) criteria.uniqueResult();
+		User user = null;
+		if (!GeneralUtils.isEmpty(email)) {
+			user = (User) this.dao.newCriteria(User.class).add(Restrictions.eq("deleted", false))
+					.add(Restrictions.eq("email", email)).uniqueResult();
+		}
+		if (!PasswordHasher.matches(pwd, user == null ? null : user.getPassword())) {
+			return null;
+		}
+		if (PasswordHasher.needsRehash(user.getPassword())) {
+			user.setPassword(PasswordHasher.hash(pwd));
+			this.dao.persist(user);
+		}
 		return user;
 	}
 
@@ -397,7 +407,7 @@ public class UserBS extends HibernateBusiness {
 		if (req == null)
 			return false;
 		User user = req.getUser();
-		user.setPassword(CryptManager.passwordHash(password));
+		user.setPassword(PasswordHasher.hash(password));
 		this.dao.persist(user);
 		req.setRecover(new Date());
 		req.setRecoverIp(this.request.getRemoteAddr());
@@ -416,7 +426,7 @@ public class UserBS extends HibernateBusiness {
 	 * @return true Troca de password do usuário ocorreu com sucesso.
 	 */
 	public boolean changePassword(String password, User user) {
-		user.setPassword(CryptManager.passwordHash(password));
+		user.setPassword(PasswordHasher.hash(password));
 		this.dao.persist(user);
 
 		return true;

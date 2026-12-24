@@ -19,6 +19,7 @@ import javax.servlet.ServletContext;
 
 import org.forpdi.core.properties.SystemConfigs;
 import org.forpdi.core.user.User;
+import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.fields.budget.BudgetElement;
 import org.hibernate.Criteria;
@@ -83,7 +84,7 @@ public class ApplicationSetup {
 			user.setCpf("00000000000");
 			user.setEmail("admin@forpdi.org");
 			user.setName("Administrador ForPDI");
-			user.setPassword(CryptManager.passwordHash("12345"));
+			user.setPassword(PasswordHasher.hash("12345"));
 			user.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
 			dao.persist(user);
 		}
@@ -95,7 +96,7 @@ public class ApplicationSetup {
 			user1.setCpf("11111111111");
 			user1.setEmail("gustavo@forpdi.org");
 			user1.setName("Gustavo Melo");
-			user1.setPassword(CryptManager.passwordHash("12345"));
+			user1.setPassword(PasswordHasher.hash("12345"));
 			user1.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
 			dao.persist(user1);
 		}
@@ -107,7 +108,7 @@ public class ApplicationSetup {
 			user2.setCpf("22222222222");
 			user2.setEmail("everton@forpdi.org");
 			user2.setName("Everton Almeida");
-			user2.setPassword(CryptManager.passwordHash("12345"));
+			user2.setPassword(PasswordHasher.hash("12345"));
 			user2.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
 			dao.persist(user2);
 		}
@@ -119,7 +120,7 @@ public class ApplicationSetup {
 			user3.setCpf("33333333333");
 			user3.setEmail("guilherme@forpdi.org");
 			user3.setName("Guilherme Henrique");
-			user3.setPassword(CryptManager.passwordHash("12345"));
+			user3.setPassword(PasswordHasher.hash("12345"));
 			user1.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
 			dao.persist(user3);
 		}

@@ -288,6 +288,12 @@ public class Cenario extends BancoDeTeste {
 
 	// ---------------------------------------------------------------- injeção de dependências
 
+	/** Obtém um BS em uma requisição nova, para testar regras sem passar pelo controller. */
+	public <T> T executarBS(Class<T> tipo) {
+		this.iniciarRequisicao();
+		return this.obter(tipo);
+	}
+
 	/** Obtém um componente da aplicação com as dependências injetadas. */
 	@SuppressWarnings("unchecked")
 	public <T> T obter(Class<T> tipo) {
