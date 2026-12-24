@@ -218,7 +218,7 @@ public class UserBS extends HibernateBusiness {
 	 * Cadastra um usuário já ativo. Se o e-mail pertencer a uma conta existente,
 	 * apenas cria o vínculo, sem trocar a senha.
 	 */
-	public User registerUser(String name, String email, String password, int accessLevel) {
+	public User registerUser(String name, String email, String password, int accessLevel) throws EmailException {
 		User user = this.existsByEmail(email);
 		if (user != null && user.isDeleted()) {
 			this.resetAccount(user);
@@ -231,6 +231,7 @@ public class UserBS extends HibernateBusiness {
 		}
 		user.setName(name);
 		user.setPassword(PasswordHasher.hash(password));
+		user.setPasswordSetByAdmin(true);
 		user.setActive(true);
 		this.dao.persist(user);
 		this.linkToCurrentCompany(user, accessLevel);
@@ -246,14 +247,24 @@ public class UserBS extends HibernateBusiness {
 		user.setAccessLevel(AccessLevels.NONE.getLevel());
 	}
 
-	private void linkToCurrentCompany(User user, int accessLevel) {
-		if (this.retrieveCompanyUser(user, this.domain.getCompany()) == null) {
-			CompanyUser companyUser = new CompanyUser();
-			companyUser.setCompany(this.domain.getCompany());
-			companyUser.setUser(user);
-			companyUser.setAccessLevel(accessLevel);
-			this.dao.persist(companyUser);
+	/** Vincula o usuário à instituição atual, se ainda não participar dela. */
+	public void linkToCurrentCompany(User user, int accessLevel) throws EmailException {
+		if (this.retrieveCompanyUser(user, this.domain.getCompany()) != null) {
+			return;
 		}
+		if (user.isPasswordSetByAdmin() && this.countCompanies(user) > 0) {
+			// O administrador da outra instituição conhece a senha e entraria também nesta.
+			user.setPassword(null);
+			user.setPasswordSetByAdmin(false);
+			this.dao.persist(user);
+			this.revokeAllTokens(user);
+			this.sendRecoverEmail(user);
+		}
+		CompanyUser companyUser = new CompanyUser();
+		companyUser.setCompany(this.domain.getCompany());
+		companyUser.setUser(user);
+		companyUser.setAccessLevel(accessLevel);
+		this.dao.persist(companyUser);
 	}
 
 	/** Remove o vínculo com a instituição atual. A conta só é excluída se não restar outro vínculo. */
@@ -493,6 +504,14 @@ public class UserBS extends HibernateBusiness {
 		return results;
 	}
 
+	/** Envia o link para a própria pessoa definir a senha. */
+	public void sendRecoverEmail(User user) throws EmailException {
+		// O endereço vem do cadastro do domínio: o cabeçalho Host é controlado por quem faz o pedido.
+		String url = this.domain.getBaseUrl().replaceAll("/+$", "") + "/#/reset-password/"
+				+ this.requestRecover(user).getRawToken();
+		this.notificationBS.sendNotificationEmail(NotificationType.RECOVER_PASSWORD, url, "", user, null);
+	}
+
 	/**
 	 * Requisição do usuário para recuperar a senha.
 	 * 
@@ -529,6 +548,7 @@ public class UserBS extends HibernateBusiness {
 			return false;
 		User user = req.getUser();
 		user.setPassword(PasswordHasher.hash(password));
+		user.setPasswordSetByAdmin(false);
 		this.dao.persist(user);
 		req.setRecover(new Date());
 		req.setRecoverIp(this.request.getRemoteAddr());
@@ -545,13 +565,14 @@ public class UserBS extends HibernateBusiness {
 	 *            Novo password.
 	 * @param user
 	 *            Usuário para trocar seu password.
-	 * @return true Troca de password do usuário ocorreu com sucesso.
+	 * @param byAdmin
+	 *            Indica se quem escolheu a senha foi outra pessoa.
 	 */
-	public boolean changePassword(String password, User user) {
+	public void changePassword(String password, User user, boolean byAdmin) {
 		user.setPassword(PasswordHasher.hash(password));
+		user.setPasswordSetByAdmin(byAdmin);
 		this.dao.persist(user);
 		this.revokeAllTokens(user);
-		return true;
 	}
 
 	/**

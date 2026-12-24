@@ -73,6 +73,11 @@ public class User extends SimpleLogicalDeletableEntity {
 	@SkipSerialization
 	private Date inviteExpiration;
 
+	/** A senha foi escolhida por um administrador, que portanto a conhece. */
+	@Column(nullable=true)
+	@SkipSerialization
+	private Boolean passwordSetByAdmin;
+
 	private boolean active = false;
 	private int accessLevel = AccessLevels.NONE.getLevel();
 	
@@ -120,6 +125,14 @@ public class User extends SimpleLogicalDeletableEntity {
 
 	public void setPassword(String password) {
 		this.password = password;
+	}
+
+	public boolean isPasswordSetByAdmin() {
+		return Boolean.TRUE.equals(this.passwordSetByAdmin);
+	}
+
+	public void setPasswordSetByAdmin(boolean passwordSetByAdmin) {
+		this.passwordSetByAdmin = passwordSetByAdmin;
 	}
 
 	public String getName() {

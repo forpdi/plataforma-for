@@ -249,7 +249,7 @@ public class UserController extends AbstractController {
 			this.bs.changeEmail(user.getEmail(), existent);
 			if (changePassword) {
 				// Encerra as outras sessões e mantém a atual com um token novo.
-				this.bs.changePassword(passwordNew, existent);
+				this.bs.changePassword(passwordNew, existent, false);
 				this.userSession.login(this.bs.createToken(existent));
 			}
 			this.success(this.profileOf(existent));
@@ -352,14 +352,13 @@ public class UserController extends AbstractController {
 				this.bs.persist(existent);
 			}
 			if (companyUser == null) {
-				companyUser = new CompanyUser();
-				companyUser.setUser(existent);
-				companyUser.setCompany(this.domain.getCompany());
+				this.bs.linkToCurrentCompany(existent, user.getAccessLevel());
+				companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());
 			}
 			companyUser.setAccessLevel(user.getAccessLevel());
 			this.bs.persist(companyUser);
 			if (changePassword) {
-				this.bs.changePassword(passwordNew, existent);
+				this.bs.changePassword(passwordNew, existent, !this.policy.isSelf(existent));
 				if (this.policy.isSelf(existent)) {
 					this.userSession.login(this.bs.createToken(existent));
 				}
@@ -560,10 +559,7 @@ public class UserController extends AbstractController {
 			if (user != null && !user.isDeleted() && user.isActive()) {
 				CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
 				if (companyUser != null && !companyUser.isBlocked()) {
-					// O endereço vem do cadastro do domínio: o cabeçalho Host é controlado por quem faz o pedido.
-					String url = this.domain.getBaseUrl().replaceAll("/+$", "") + "/#/reset-password/"
-							+ this.bs.requestRecover(user).getRawToken();
-					this.notificationBS.sendNotificationEmail(NotificationType.RECOVER_PASSWORD, url, "", user, null);
+					this.bs.sendRecoverEmail(user);
 				}
 			}
 			this.success("Se o e-mail estiver cadastrado, você receberá as instruções para recuperar a senha.");
@@ -622,6 +618,7 @@ public class UserController extends AbstractController {
 					existent.setDepartment(user.getDepartment());
 					existent.setBirthdate(GeneralUtils.parseDate(birthdate));
 					existent.setPassword(PasswordHasher.hash(user.getPassword()));
+					existent.setPasswordSetByAdmin(false);
 					existent.setActive(true);
 					existent.setInviteToken(null);
 					existent.setInviteExpiration(null);

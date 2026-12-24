@@ -200,6 +200,31 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void senhaDefinidaPeloAdministradorNaoValeNaSegundaInstituicao() throws Exception {
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "register", "Leo", "leo@exemplo.br", "senha-do-chefe", 15).sucesso());
+		User leo = cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-chefe");
+		assertNotNull(leo);
+
+		cenario.novaRequisicao();
+		User chefeDeB = cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN);
+		cenario.em(cenario.dominio(b, "b.edu.br")).como(chefeDeB);
+		assertTrue(cenario.executar(CONTROLLER, "save", "Leo", "leo@exemplo.br", 15).sucesso());
+		assertEquals(15, nivelEm(leo, b));
+		assertNull(cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-chefe"));
+
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(leo)).getRawToken();
+		assertTrue(cenario.executarBS(UserBS.class).resetPassword("senha-do-leo", pedido));
+		cenario.novaRequisicao();
+		Company c = cenario.instituicao("C");
+		User chefeDeC = cenario.membro("chefe@c.edu.br", c, AccessLevels.COMPANY_ADMIN);
+		cenario.em(cenario.dominio(c, "c.edu.br")).como(chefeDeC);
+		assertTrue(cenario.executar(CONTROLLER, "save", "Leo", "leo@exemplo.br", 15).sucesso());
+		assertNotNull("A senha escolhida pelo dono continua valendo",
+				cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-leo"));
+	}
+
+	@Test
 	public void permissoesExigemAdministracaoDeUsuarios() {
 		String json = "{\"permissions\":{\"list\":[{\"user\":{\"id\":%d},\"permission\":\"%s\",\"revoked\":false}]}}";
 		String exportar = ExportDataPermission.class.getCanonicalName();
