@@ -62,3 +62,13 @@ test("o código dos links pessoais não vai para o log de acesso", () => {
 		assert.equal(/%U|%r|%f|%q/.test(formatos[usados[0][1]]), !caminho.endsWith("codigo"), caminho);
 	}
 });
+
+test("a pasta de uploads só publica imagens", () => {
+	const negados = new RegExp(/<LocationMatch "([^"]+)">\s*Require all denied/.exec(regras)[1].replace("(?i:", "(?:"));
+	for (const nome of ["ata.pdf", "dados.xlsx", "levelinstance-5_0.pdf", "levelinstance-5_0.png", "imageicon-5.pdf", "semextensao", "a.png.html", "pasta/a.png", ""]) {
+		assert.ok(negados.test("/upload/" + nome), nome);
+	}
+	for (const nome of ["3f2a.png", "logo.jpeg", "brasao.svg", "imageicon-5", "-.png"]) {
+		assert.ok(!negados.test("/upload/" + nome), nome);
+	}
+});
