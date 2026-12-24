@@ -98,7 +98,7 @@ public class BackupAndRestoreController extends AbstractController  {
 	 */
 	@Post("api/company/fbkupload")
 	@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
-	@UploadSizeLimit(fileSizeLimit = 100 * 1024 * 1024, sizeLimit = 100 * 1024 * 1024)
+	@UploadSizeLimit(fileSizeLimit = 10 * 1024 * 1024, sizeLimit = 10 * 1024 * 1024) // o mesmo do Apache e do WildFly
 	public void  fbkupload(UploadedFile file) {
 		if (file == null) {
 			this.fail("upload falhou");
