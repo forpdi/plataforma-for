@@ -521,6 +521,13 @@ public class StructureController extends AbstractController {
 			} else if (!this.policy.canEdit(existentLevelInstance)) {
 				this.forbidden();
 			} else {
+				for (Attribute sent : levelInstance.getLevel().getAttributes()) {
+					Attribute attribute = this.bs.retrieveAttribute(sent.getId());
+					if (attribute == null || !attribute.getLevel().getId().equals(existentLevelInstance.getLevel().getId())) {
+						this.fail("Atributo incorreto!");
+						return;
+					}
+				}
 				boolean canManage = this.policy.canManage();
 				if (canManage && !existentLevelInstance.getName().equals(levelInstance.getName())) {
 					existentLevelInstance.setName(levelInstance.getName());
@@ -530,48 +537,44 @@ public class StructureController extends AbstractController {
 				for (int i = 0; i < levelInstance.getLevel().getAttributes().size(); i++) {
 					Attribute attribute = this.bs
 							.retrieveAttribute(levelInstance.getLevel().getAttributes().get(i).getId());
-					if (attribute == null) {
-						this.fail("Atributo incorreto!");
-					} else {
-						AttributeInstance attInst = this.bs.valueStringToValueType(attribute,
-								levelInstance.getLevel().getAttributes().get(i).getAttributeInstance().getValue());
-						AttributeInstance attributeInstance = this.attrHelper
-								.retrieveAttributeInstance(existentLevelInstance, attribute);
-						if (!canManage && !attribute.isReachedField() && !attribute.isJustificationField()) {
-							// O responsável pela meta só informa o valor alcançado e a justificativa.
-							attribute.setUsers(this.userBS.listUsersByCompany().getList());
-							attribute.setAttributeInstance(attributeInstance);
-							attributes.add(attribute);
-							continue;
-						}
-						if (attributeInstance == null)
-							attributeInstance = new AttributeInstance();
-						if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-							userId = attInst.getValue();
-							if (attributeInstance.getValue() == null
-									|| !attributeInstance.getValue().equals(attInst.getValue())) {
-								changeResponsible = true;
-							}
-						}
-						if (attribute.getType().equals(DateField.class.getCanonicalName())) {
-							if (attributeInstance.getValue() != null) {
-								if (!attributeInstance.getValue().equals(attInst.getValue())) {
-									changeDate = true;
-								}
-							}
-						}
+					AttributeInstance attInst = this.bs.valueStringToValueType(attribute,
+							levelInstance.getLevel().getAttributes().get(i).getAttributeInstance().getValue());
+					AttributeInstance attributeInstance = this.attrHelper
+							.retrieveAttributeInstance(existentLevelInstance, attribute);
+					if (!canManage && !attribute.isReachedField() && !attribute.isJustificationField()) {
+						// O responsável pela meta só informa o valor alcançado e a justificativa.
 						attribute.setUsers(this.userBS.listUsersByCompany().getList());
-						attributeInstance.setDeleted(false);
-						attributeInstance.setCreation(new Date());
-						attributeInstance.setLevelInstance(existentLevelInstance);
-						attributeInstance.setAttribute(attribute);
-						attributeInstance.setValue(attInst.getValue());
-						attributeInstance.setValueAsNumber(attInst.getValueAsNumber());
-						attributeInstance.setValueAsDate(attInst.getValueAsDate());
-						this.bs.persist(attributeInstance);
 						attribute.setAttributeInstance(attributeInstance);
 						attributes.add(attribute);
+						continue;
 					}
+					if (attributeInstance == null)
+						attributeInstance = new AttributeInstance();
+					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
+						userId = attInst.getValue();
+						if (attributeInstance.getValue() == null
+								|| !attributeInstance.getValue().equals(attInst.getValue())) {
+							changeResponsible = true;
+						}
+					}
+					if (attribute.getType().equals(DateField.class.getCanonicalName())) {
+						if (attributeInstance.getValue() != null) {
+							if (!attributeInstance.getValue().equals(attInst.getValue())) {
+								changeDate = true;
+							}
+						}
+					}
+					attribute.setUsers(this.userBS.listUsersByCompany().getList());
+					attributeInstance.setDeleted(false);
+					attributeInstance.setCreation(new Date());
+					attributeInstance.setLevelInstance(existentLevelInstance);
+					attributeInstance.setAttribute(attribute);
+					attributeInstance.setValue(attInst.getValue());
+					attributeInstance.setValueAsNumber(attInst.getValueAsNumber());
+					attributeInstance.setValueAsDate(attInst.getValueAsDate());
+					this.bs.persist(attributeInstance);
+					attribute.setAttributeInstance(attributeInstance);
+					attributes.add(attribute);
 				}
 				if (canManage) {
 					existentLevelInstance.setAggregate(levelInstance.isAggregate());
@@ -1137,6 +1140,7 @@ public class StructureController extends AbstractController {
 					msgError = "Por favor, edite o indicador e insira os dados obrigatórios";
 				}
 				this.fail(msgError);
+				return;
 			}
 
 			if (periodicity != null && beginDate != null && endDate != null && name != null) {
@@ -1151,6 +1155,7 @@ public class StructureController extends AbstractController {
 						minimum, maximum, periodicity, beginDate, endDate);
 			} else {
 				this.fail("Dados invalidos.");
+				return;
 			}
 			this.success(returnList);
 		} catch (Throwable e) {

@@ -171,4 +171,15 @@ public class LevelAccessPolicyTest {
 		cenario.conceder(colega, a, ManagePlanPermission.class);
 		assertTrue(editarMeta().sucesso());
 	}
+
+	@Test
+	public void atributoDeOutroNivelEhRecusado() {
+		StructureLevel outroNivel = new Massa(cenario, a, gerente).um(StructureLevel.class);
+		Attribute outro = cenario.dao().exists(descricao.getId(), Attribute.class);
+		outro.setLevel(outroNivel);
+		cenario.dao().persist(outro);
+		cenario.como(gerente);
+		assertEquals(400, editarMeta().status());
+		assertEquals("Nenhum atributo foi gravado", "1", valor(alcancado));
+	}
 }

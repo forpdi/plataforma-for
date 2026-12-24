@@ -86,6 +86,7 @@ public class UnitController extends AbstractController {
 			PlanRisk planRisk = this.unitBS.exists(unit.getPlanRisk().getId(), PlanRisk.class);
 			if (planRisk == null) {
 				this.fail("Unidade não possui Plano de Risco");
+				return;
 			}
 			unit.setId(null);
 			unit.setPlanRisk(planRisk);
@@ -543,8 +544,9 @@ public class UnitController extends AbstractController {
 	
 			PlanRisk planRisk = this.unitBS.exists(planRiskId, PlanRisk.class);
 			
-			if(planRisk.isDeleted()) {
+			if (planRisk == null || planRisk.isDeleted()) {
 				this.fail("plano não foi encontrado");
+				return;
 			}
 			
 			Long[] itens=  (Long[]) ArrayUtils.addAll(itensSelect, subitensSelect); ;
@@ -568,8 +570,9 @@ public class UnitController extends AbstractController {
 		try {
 			PlanRisk planRisk = this.unitBS.exists(planRiskId, PlanRisk.class);
 			
-			if(planRisk.isDeleted()) {
+			if (planRisk == null || planRisk.isDeleted()) {
 				this.fail("plano não foi encontrado");
+				return;
 			}
 			
 			List<Unit> units = this.unitBS.listUnitTerms(planRisk, terms, null, ordResult);
