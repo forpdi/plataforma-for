@@ -239,6 +239,17 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void aPropriaContaSoTrocaEmailESenhaPeloPerfil() {
+		definirSenha(chefe, "senha-atual");
+		cenario.como(chefe);
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(chefe, 50, "senha-nova-1")));
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser",
+				edicao(chefe, 50, null).replace("chefe@a.edu.br", "outro@a.edu.br")));
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(chefe, 50, null)).sucesso());
+		assertNotNull(cenario.executarBS(UserBS.class).authenticate("chefe@a.edu.br", "senha-atual"));
+	}
+
+	@Test
 	public void permissoesExigemAdministracaoDeUsuarios() {
 		String json = "{\"permissions\":{\"list\":[{\"user\":{\"id\":%d},\"permission\":\"%s\",\"revoked\":false}]}}";
 		String exportar = ExportDataPermission.class.getCanonicalName();

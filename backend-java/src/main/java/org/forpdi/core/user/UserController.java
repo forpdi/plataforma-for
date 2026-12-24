@@ -337,6 +337,10 @@ public class UserController extends AbstractController {
 					&& (this.policy.isSelf(existent) || !this.policy.canGrantLevel(user.getAccessLevel()))) {
 				error = "Você não pode conceder este nível de acesso.";
 			}
+			if (error == null && this.policy.isSelf(existent)
+					&& (changePassword || !existent.getEmail().equalsIgnoreCase(user.getEmail()))) {
+				error = "Troque o seu e-mail e a sua senha na página do seu perfil, que confere a senha atual.";
+			}
 			if (error == null && changePassword) {
 				error = editAccount ? PasswordPolicy.validate(passwordNew) : ACCOUNT_DENIED;
 			}
