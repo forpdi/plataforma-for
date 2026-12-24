@@ -27,10 +27,13 @@ Tudo roda em containers sobre a cópia de trabalho. Execute a partir da raiz do 
 
 ```bash
 M2="$HOME/.m2"; mkdir -p "$M2"
+# As mesmas imagens dos Dockerfiles, com o digest
+MAVEN="$(sed -n 's/^FROM \(maven[^ ]*\).*/\1/p' backend-java/Dockerfile)"
+NODE="$(sed -n 's/^FROM \(node[^ ]*\).*/\1/p' frontend-web/Dockerfile)"
 mvnfor() { docker run --rm -u "$(id -u):$(id -g)" -v "$M2:/var/maven/.m2" -e MAVEN_CONFIG=/var/maven/.m2 \
-  -v "$PWD/backend-java:/app" -w /app maven:3.9.16-eclipse-temurin-17 mvn -B -ntp -C -Duser.home=/var/maven "$@"; }
+  -v "$PWD/backend-java:/app" -w /app "$MAVEN" mvn -B -ntp -C -Duser.home=/var/maven "$@"; }
 yarnfor() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend-web:/app" -w /app \
-  node:24.24.0-slim yarn "$@"; }
+  "$NODE" yarn "$@"; }
 
 mvnfor -f libs/pom.xml clean install          # bibliotecas adaptadas: só na primeira vez ou se libs/ mudar
 mvnfor clean package                          # testes e WAR em backend-java/target/plataforma-for.war
@@ -38,7 +41,7 @@ mvnfor test -Dtest=UserControllerTest         # uma classe
 mvnfor test -Dtest='UserControllerTest#emailDeOutraContaEhRecusado'
 
 yarnfor install --frozen-lockfile --ignore-scripts
-yarnfor test                                  # node --test em jsx/**/*.test.mjs
+yarnfor test                                  # node --test em {jsx,conf}/**/*.test.mjs
 yarnfor build                                 # frontend-web/dist
 ```
 
@@ -53,7 +56,7 @@ docker compose up -d --build                  # http://localhost
 # Frontend com recarga automática, em http://localhost:8081
 docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8081 -u "$(id -u):$(id -g)" \
   -e HOME=/tmp -e BACKEND=http://forpdi-backend:8080 -v "$PWD/frontend-web:/app" -w /app \
-  node:24.24.0-slim yarn dev --host 0.0.0.0
+  "$NODE" yarn dev --host 0.0.0.0             # NODE: definida em "Testes e build"
 ```
 
 - **Mudou o backend:** `docker compose up -d --build forpdi-backend`.
@@ -64,12 +67,12 @@ docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8
 
 - `Cenario` executa os controllers e os `BS` reais contra um H2 em memória, com permissões, sessão e isolamento entre instituições. Cada `executar` equivale a uma requisição.
 - `Massa` cria registros válidos de qualquer entidade: `massa.um(Risk.class)`, `massa.com("Unit.user", ana)`.
-- `IsolamentoTest` chama **todas** as rotas com ids de outra instituição, `RotasTest` exige que toda rota declare quem pode acessá-la e `RespostasTest` confere o código dos controllers. Uma rota nova já entra nesses testes.
+- `IsolamentoTest` chama **todas** as rotas com registros de outra instituição, todos juntos e um por vez, `RotasTest` exige que toda rota declare quem pode acessá-la e `RespostasTest` confere o código dos controllers. Uma rota nova já entra nesses testes.
 - O H2 não prova o CDI, os filtros nem o Apache. Mudanças neles precisam ser conferidas com o ambiente no ar.
 
 ### Dependências
 
-- Fixe versões exatas, publicadas há mais de duas semanas. No Docker, fixe também o digest.
+- Fixe versões exatas, publicadas há mais de duas semanas. No Docker, fixe também o digest, de uma imagem enviada há mais de duas semanas: o histórico está em `docker-library/repo-info`, no GitHub.
 - `libs/` recompila VRaptor, vraptor-tasks, vraptor-boilerplate e commons-fileupload a partir dos fontes do Maven Central, trocando `javax` por `jakarta`. Ajustes nessas bibliotecas são feitos nos `pom.xml` de lá.
 - O WAR leva o próprio Hibernate, porque o do WildFly não tem mais a API `Criteria`. Veja `jboss-deployment-structure.xml`.
 - Não regenere o `yarn.lock` sem necessidade: há versões seguradas de propósito em `resolutions`.
@@ -105,7 +108,8 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 - O acesso é liberado se o nível do usuário for suficiente **ou** se ele tiver qualquer uma das permissões listadas. A recusa responde 401, não 403.
 - Nível e permissões são lidos a cada requisição e valem só para a instituição atual.
 - O que o usuário pode fazer com um nível, meta ou anexo do ForPDI é decidido por `LevelAccessPolicy`. Quem é responsável por uma meta só informa o resultado dela.
-- Dados pessoais de usuários só saem para quem administra usuários ou para a própria pessoa.
+- Dados pessoais de usuários só saem para a própria pessoa e para gerentes ou quem tem permissão de ver ou administrar usuários.
+- `UserAccessPolicy` decide quem edita um usuário. Ninguém troca a senha de quem tem mais permissões, e o nível gravado em `User` só conta para o administrador do sistema: use `accessLevelIn`.
 - Uma permissão nova precisa ser registrada em `PermissionFactory` e espelhada em `frontend-web/jsx/planning/enum/PermissionsTypes.json`.
 - Permissões e tipos de atributo são gravados no banco pelo **nome canônico da classe**. Mover ou renomear essas classes quebra dados existentes.
 
@@ -113,7 +117,8 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 
 - O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
-- `RateLimiter` limita as tentativas em memória, por processo.
+- `AccessAttempts` limita as tentativas em memória, por processo. A tentativa é reservada **antes** de conferir a senha.
+- Links em e-mails e avisos são montados no servidor. Não aceite endereços da requisição.
 
 ### Multi-tenancy
 
@@ -123,9 +128,10 @@ O tenant é a `Company`, resolvida pela correspondência exata entre o header `H
 
 - `exists(id, X.class)` devolve `null` se o registro for de outra instituição.
 - Uma consulta que carrega um registro alheio lança `TenantViolationException`, e a requisição falha. **Continue filtrando** por `company` com `Restrictions` ou `CriteriaCompanyFilter`.
-- Uma gravação falha se o registro ou alguma associação dele for de outra instituição.
+- Uma gravação falha se o registro ou alguma associação dele for de outra instituição, inclusive em cascata (`TenantWriteListener`).
 - Projeções, `count` e SQL direto **não** passam por essa conferência.
 - As tarefas agendadas criam o próprio `HibernateDAO` e não têm a proteção.
+- `CriteriaCompanyFilter` também esconde planos arquivados ou excluídos de quem não está autenticado.
 
 **Entidade nova:** registre em `TenantOwnership` como chegar à instituição dona. Só as entidades raiz têm `company` (`PlanMacro`, `Structure`, `Policy`, `Process`...); as demais chegam a ela por associação.
 

@@ -47,6 +47,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
 - Nunca publique as portas do banco nem do WildFly.
 - Faça backup dos volumes `banco`, `arquivos` e `imagens`.
+- As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`.
 
 ## Tecnologias
 
@@ -189,11 +190,12 @@ Na primeira inicialização:
 
 - Todos precisam entrar de novo. As senhas continuam valendo e são regravadas com um algoritmo mais forte no próximo acesso.
 - A senha padrão `12345` do administrador é trocada pela de `ADMIN_INITIAL_PASSWORD` ou por uma aleatória, escrita no log. As contas `gustavo@`, `everton@` e `guilherme@forpdi.org` perdem o acesso se ainda usarem essa senha.
-- Processos e estruturas sem instituição são associados à instituição que os utiliza. O log avisa quando não é possível definir.
+- Processos, estruturas e anexos sem instituição são associados à única instituição que os utiliza. O log avisa quando não é possível definir. **Um anexo sem instituição deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 
 Confira também:
 
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
+- O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e `fbkupload` no código.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
 - Os anexos antigos continuam na pasta `/upload` e abrem por quem souber o endereço. Os novos ficam em `STORE_FILES` e exigem permissão.
 
