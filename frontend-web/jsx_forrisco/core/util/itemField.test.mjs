@@ -327,6 +327,18 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 	});
 }
 
+for (const [nome, abrirTela] of [...Object.entries(TELAS), ...Object.entries(CADASTROS).map(([nome, tela]) => ["cadastro de " + nome, tela])]) {
+	test(nome + ": a tela fechada deixa de ouvir as stores", async () => {
+		const tela = await abrirTela();
+		if (tela.alterar) {
+			tela.alterar();
+		}
+		assert.ok(tela.stores().some(store => store.quantosOuvem() > 0));
+		tela.fechar();
+		assert.deepEqual(tela.stores().map(store => store.quantosOuvem()).filter(Boolean), []);
+	});
+}
+
 test("um anexo antigo sem descrição usa o título do campo", () => {
 	assert.deepEqual(editedField({ isText: false, description: null, fileLink: "/api/file/1" }, { isText: false, name: "Ata" }, null),
 		{ isText: false, description: "Ata", fileLink: "/api/file/1" });
