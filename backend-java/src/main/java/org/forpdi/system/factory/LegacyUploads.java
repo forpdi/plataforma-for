@@ -45,47 +45,59 @@ class LegacyUploads {
 		this.restricted = restricted;
 	}
 
+	/** Registros que citam o mesmo arquivo da pasta pública. */
+	private static class LegacyFile {
+		/** Anexos do ForRisco: já têm registro próprio e usavam o nome original. */
+		private final List<Archive> archives = new ArrayList<>();
+		/** Anexos dos planos: só tinham o endereço do arquivo. */
+		private final List<Attachment> attachments = new ArrayList<>();
+	}
+
 	void move() {
-		int missing = this.moveAll(this.archives(), this::adopt) + this.moveAll(this.attachments(), this::link);
+		Map<String, LegacyFile> files = this.legacyFiles();
+		int missing = 0;
+		for (Map.Entry<String, LegacyFile> entry : files.entrySet()) {
+			try {
+				if (!this.move(entry.getKey(), entry.getValue())) {
+					missing++;
+				}
+			} catch (IOException | RuntimeException ex) {
+				LOG.errorf(ex, "O anexo antigo %s continua na pasta pública.", entry.getKey());
+			}
+		}
 		if (missing > 0) {
 			LOG.warnf("%s arquivos de anexos antigos não estão na pasta de uploads. Se você os copiar para lá,"
 					+ " reinicie o sistema.", missing);
 		}
 	}
 
-	private interface Mover<T> {
-		void move(List<T> records, File file) throws IOException;
-	}
-
-	private <T> int moveAll(Map<String, List<T>> recordsByFile, Mover<T> mover) {
-		int missing = 0;
-		for (Map.Entry<String, List<T>> entry : recordsByFile.entrySet()) {
-			String name = entry.getKey();
-			try {
-				File file = this.published.resolve(name);
-				if (!file.isFile()) {
-					missing++;
-					continue;
-				}
-				mover.move(entry.getValue(), file);
-				if (!this.isPicture(User.class, "picture", name) && !this.isPicture(Company.class, "logo", name)) {
-					this.published.delete(name);
-				}
-			} catch (IOException | RuntimeException ex) {
-				LOG.errorf(ex, "O anexo antigo %s continua na pasta pública.", name);
-			}
-		}
-		return missing;
-	}
-
-	/** Anexos do ForRisco: já têm registro próprio e usavam o nome original. */
-	private Map<String, List<Archive>> archives() {
-		Map<String, List<Archive>> archives = new LinkedHashMap<>();
+	private Map<String, LegacyFile> legacyFiles() {
+		Map<String, LegacyFile> files = new LinkedHashMap<>();
 		for (Archive archive : this.dao.findByCriteria(
 				this.dao.newCriteria(Archive.class).add(Restrictions.isNull("storedName")), Archive.class)) {
-			archives.computeIfAbsent(archive.getName(), name -> new ArrayList<>()).add(archive);
+			files.computeIfAbsent(archive.getName(), name -> new LegacyFile()).archives.add(archive);
 		}
-		return archives;
+		for (Attachment attachment : this.dao.findByCriteria(this.dao.newCriteria(Attachment.class)
+				.add(Restrictions.like("fileLink", "%/upload/%")).addOrder(Order.asc("id")), Attachment.class)) {
+			Matcher link = LINK.matcher(attachment.getFileLink());
+			if (link.find()) {
+				files.computeIfAbsent(link.group(1), name -> new LegacyFile()).attachments.add(attachment);
+			}
+		}
+		return files;
+	}
+
+	private boolean move(String name, LegacyFile records) throws IOException {
+		File file = this.published.resolve(name);
+		if (!file.isFile()) {
+			return false;
+		}
+		this.adopt(records.archives, file);
+		this.link(records.attachments, file);
+		if (!this.isPicture(User.class, "picture", name) && !this.isPicture(Company.class, "logo", name)) {
+			this.published.delete(name);
+		}
+		return true;
 	}
 
 	private void adopt(List<Archive> archives, File file) throws IOException {
@@ -102,20 +114,6 @@ class LegacyUploads {
 			}
 			this.dao.persist(archive);
 		}
-	}
-
-	/** Anexos dos planos: só tinham o endereço do arquivo. */
-	private Map<String, List<Attachment>> attachments() {
-		Map<String, List<Attachment>> attachments = new LinkedHashMap<>();
-		for (Attachment attachment : this.dao.findByCriteria(
-				this.dao.newCriteria(Attachment.class).add(Restrictions.like("fileLink", "%/upload/%")).addOrder(Order.asc("id")),
-				Attachment.class)) {
-			Matcher link = LINK.matcher(attachment.getFileLink());
-			if (link.find()) {
-				attachments.computeIfAbsent(link.group(1), name -> new ArrayList<>()).add(attachment);
-			}
-		}
-		return attachments;
 	}
 
 	/**

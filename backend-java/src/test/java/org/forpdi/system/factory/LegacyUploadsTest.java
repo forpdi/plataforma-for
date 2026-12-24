@@ -140,6 +140,17 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void arquivoUsadoPelosDoisModulosContinuaNosDois() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		Archive doForRisco = anexoDoForRisco("levelinstance-5_0.pdf", a);
+		Attachment doPlano = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		mover();
+		assertArrayEquals(new String[0], publica.list());
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(doPlano)));
+		assertEquals("levelinstance-5_0.pdf", conteudo(cenario.dao().exists(doForRisco.getId(), Archive.class)));
+	}
+
+	@Test
 	public void anexoDoForRiscoSaiDaPastaPublica() throws Exception {
 		arquivo("contrato.pdf");
 		arquivo("sem dono.pdf");
