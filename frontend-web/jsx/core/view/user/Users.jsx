@@ -381,23 +381,6 @@ export default React.createClass({
 		});
    },
 
-    copyInviteToken(token) {
-    	var url = window.location.href.split("#")[0]+"#/register/"+token;
-    	var textArea = document.createElement("textarea");
-		textArea.value = url;
-  		document.body.appendChild(textArea);
-  		textArea.select();
-  		try {
-    		var successful = document.execCommand('copy');
-    		document.body.removeChild(textArea);
-    		if (successful)
-    			this.context.toastr.addAlertSuccess(Messages.get(label.copiedUrl));
-  		} catch (err) {
-  			document.body.removeChild(textArea);
-    		window.prompt(Messages.get("label.copyUrl"), url);
-  		}
-    },
-
 	renderSameUserOptions() {
 		return (
 			<ul className="dropdown-menu">
@@ -413,10 +396,6 @@ export default React.createClass({
 	renderAnotherUser(model, cpf) {
 		return (
 			<ul className="dropdown-menu">
-				{!model.active ? <li>
-					<a onClick={this.copyInviteToken.bind(this, model.inviteToken)}>
-						{Messages.getEditable("label.copyLinkRegister","fpdi-nav-label")}</a>
-				</li> : ""}
 				{!model.active ? <li>
 					<a onClick={this.resendInvitation.bind(this, model.id)}>
 						{Messages.getEditable("label.resendInvitation","fpdi-nav-label")}</a>

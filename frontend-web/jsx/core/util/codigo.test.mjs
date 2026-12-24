@@ -71,6 +71,10 @@ test("a tela de usuários reconhece a própria pessoa pelo id, e não pelo CPF, 
 });
 
 /** Confere no texto o que só daria para testar com um navegador. */
+test("o convite só vai por e-mail, porque o servidor não mostra o código dele", () => {
+	assert.deepEqual(linhas(/inviteToken/), []);
+});
+
 test("falhas de envio e de gravação são avisadas", () => {
 	const janela = readFileSync("jsx/core/widget/Modal.jsx", "utf8");
 	assert.equal(janela.match(/onFailure\.call\(/g).length, 2);
