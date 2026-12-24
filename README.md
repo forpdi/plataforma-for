@@ -35,7 +35,7 @@ O sistema fica em http://localhost e só atende a própria máquina. As imagens 
 1. Entre com `admin@forpdi.org` e a senha definida em `ADMIN_INITIAL_PASSWORD`. Se ela não foi definida, o sistema gera uma senha e a escreve uma única vez no log: `docker compose logs forpdi-backend | grep -i senha`.
 2. Troque a senha.
 3. Em `http://localhost/#/system/companies`, cadastre a instituição.
-4. Em `http://localhost/#/system/domains`, cadastre o domínio. O host é o endereço digitado no navegador, com a porta se não for a padrão. Sem o domínio, só o administrador do sistema consegue entrar.
+4. Em `http://localhost/#/system/domains`, cadastre o domínio. O host é o endereço digitado no navegador, com a porta se não for a padrão. O endereço base, com `https://` em produção, entra em todos os links enviados por e-mail. Sem o domínio, só o administrador do sistema consegue entrar.
 
 O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configurações iniciais.
 
@@ -209,7 +209,7 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 ### Instalação sem Docker
 
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
-2. Instale o MySQL 8.4.13 ou uma correção mais nova dele e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
+2. Instale o MySQL 8.4.13.1 ou uma correção mais nova dele e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42.0.1 com o Java 25.0.5 ou uma correção mais nova dele. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
 5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log a linha "Nenhum anexo antigo continua na pasta pública". Se ela não aparecer, as imagens que restaram lá abririam sem login: corrija a causa e reinicie o WildFly antes de seguir.
