@@ -33,8 +33,9 @@ test("o formulário aberto é um só, e as datas canceladas não voltam", async 
 	tela.instancia.editActionPlan(1, 0);
 	tela.clicarEm(".accepted-budget");
 	assert.equal(store.enviados.at(-1).data.begin, "01/03/2026");
-	store.responder("actionPlanEdited", { responseText: "x" });
+	store.responder("actionPlanEdited", { responseText: "" });
 	assert.equal(tela.avisos.length, 1);
+	assert.equal(tela.sucessos.length, 0);
 	assert.ok(tela.instancia.refs.descricaoEdit, "a recusa mantém a linha aberta");
 	store.responder("actionPlanEdited", { data: { ...acao(1, true), description: "Nova" } });
 	assert.deepEqual(tela.instancia.state.actionPlans.map(({ description }) => description), ["Nova", "Ação 2"]);

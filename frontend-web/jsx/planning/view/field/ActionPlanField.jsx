@@ -137,10 +137,8 @@ export default React.createClass({
 
 		ActionPlanStore.on("actionPlanEdited", model => {
 
-			if(model.responseText){
-				//Toastr.remove();
-				//Toastr.error("Já existe um plano de ação cadastrado com esta descrição!");
-				this.context.toastr.addAlertError(Messages.get("label.error.alreadyRegisteredPlanAction"));
+			if (!model.data) { // sem conexão, não há nem o texto da resposta
+				this.context.toastr.addAlertError((model.responseJSON || {}).message || Messages.get("label.error.alreadyRegisteredPlanAction"));
 				return;
 			}
 			//Toastr.remove();
