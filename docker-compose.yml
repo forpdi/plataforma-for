@@ -38,6 +38,8 @@ services:
   forpdi-frontend:
     build: ./frontend-web
     image: platfor-front
+    environment:
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1}
     ports:
       - "${HTTP_BIND:-127.0.0.1:80}:8080"
     volumes:
