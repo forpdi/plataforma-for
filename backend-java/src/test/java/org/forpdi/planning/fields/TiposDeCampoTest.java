@@ -148,6 +148,17 @@ public class TiposDeCampoTest {
 	}
 
 	@Test
+	public void colunasSaoGravadasTodasOuNenhuma() {
+		TableStructure longa = coluna(TEXTO);
+		longa.setLabel(null); // o banco recusa
+		TableFields tabela = massa.um(TableFields.class);
+		tabela.setTableStructures(Arrays.asList(coluna(TEXTO), longa));
+		cenario.como(gerente);
+		assertEquals(400, cenario.executar(FieldsController.class, "saveTableColumns", tabela).status());
+		assertEquals(0, gravados(TableStructure.class));
+	}
+
+	@Test
 	public void colunasSoSaoGravadasNaPropriaInstituicao() {
 		Massa deB = outraInstituicao();
 		TableFields tabela = deB.um(TableFields.class);

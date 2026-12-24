@@ -23,6 +23,7 @@ import org.forrisco.core.process.ProcessController;
 import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.risk.Incident;
 import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskLevel;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
@@ -90,6 +91,19 @@ public class UnitControllerTest {
 		cenario.novaRequisicao();
 		return cenario.dao().newCriteria(ProcessUnit.class).add(Restrictions.eq("process", processo))
 				.add(Restrictions.eq("deleted", false)).list();
+	}
+
+	@Test
+	public void unidadeComRiscosNaoEhExcluida() {
+		Unit unidade = unidade("com risco");
+		massa.um(RiskLevel.class);
+		risco(unidade, "risco");
+		cenario.como(chefe);
+		Resposta resposta = cenario.executar(UnitController.class, "deleteUnit", unidade.getId());
+		assertEquals(400, resposta.status());
+		assertTrue(resposta.toString(), resposta.corpo().contains("possui riscos ou subunidades"));
+		cenario.novaRequisicao();
+		assertFalse(cenario.dao().exists(unidade.getId(), Unit.class).isDeleted());
 	}
 
 	/** A lista de unidades da tela pode ter sido carregada antes da exclusão. */
