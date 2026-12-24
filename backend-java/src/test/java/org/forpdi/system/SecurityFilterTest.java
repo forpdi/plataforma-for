@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -18,6 +19,8 @@ public class SecurityFilterTest {
 		HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
 		Mockito.when(request.getMethod()).thenReturn(metodo);
 		Mockito.when(request.getHeader("Host")).thenReturn("for.edu.br:8081");
+		ServletContext contexto = Mockito.mock(ServletContext.class);
+		Mockito.when(request.getServletContext()).thenReturn(contexto);
 		for (int i = 0; i < cabecalhos.length; i += 2) {
 			Mockito.when(request.getHeader(cabecalhos[i])).thenReturn(cabecalhos[i + 1]);
 		}
@@ -113,6 +116,19 @@ public class SecurityFilterTest {
 		new SecurityFilter().doFilter(requisicao("POST", "Origin", "https://outro.br"), response, aplicacao);
 		Mockito.verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
 		Mockito.verifyNoInteractions(aplicacao);
+	}
+
+	@Test
+	public void recusaTudoEnquantoOsDadosAntigosSaoConvertidos() throws Exception {
+		for (String metodo : new String[] { "GET", "POST" }) {
+			HttpServletRequest request = requisicao(metodo);
+			Mockito.when(request.getServletContext().getAttribute(SecurityFilter.UPDATING)).thenReturn(true);
+			HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+			FilterChain aplicacao = Mockito.mock(FilterChain.class);
+			new SecurityFilter().doFilter(request, response, aplicacao);
+			Mockito.verify(response).sendError(Mockito.eq(HttpServletResponse.SC_SERVICE_UNAVAILABLE), Mockito.anyString());
+			Mockito.verifyNoInteractions(aplicacao);
+		}
 	}
 
 	@Test

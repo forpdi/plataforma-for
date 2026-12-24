@@ -14,6 +14,7 @@ import org.forpdi.core.tenancy.TenantWriteListener;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
 import org.forpdi.system.SafeLinkListener;
+import org.forpdi.system.SecurityFilter;
 import org.hibernate.SessionFactory;
 import org.jboss.logging.Logger;
 
@@ -52,10 +53,20 @@ public class ApplicationSetup {
 		SafeLinkListener.register(factory);
 	}
 
-	/** Em segundo plano: com muitos arquivos, o WildFly desistiria de iniciar a aplicação. */
+	/**
+	 * Em segundo plano, porque com muitos arquivos o WildFly desistiria de iniciar a aplicação. Até
+	 * o fim, o SecurityFilter recusa as requisições: ninguém altera um anexo que está sendo movido.
+	 */
 	public void initializeAtStartup(@Observes @Initialized(ApplicationScoped.class) ServletContext context) {
 		FileStorage published = new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE));
-		this.legacyUploads = new Thread(() -> this.moveLegacyUploads(published), "anexos-antigos");
+		context.setAttribute(SecurityFilter.UPDATING, true);
+		this.legacyUploads = new Thread(() -> {
+			try {
+				this.moveLegacyUploads(published);
+			} finally {
+				context.removeAttribute(SecurityFilter.UPDATING);
+			}
+		}, "anexos-antigos");
 		this.legacyUploads.setDaemon(true);
 		this.legacyUploads.start();
 	}

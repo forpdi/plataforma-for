@@ -26,6 +26,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.mockito.AdditionalAnswers;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.mockito.invocation.Invocation;
 import org.w3c.dom.Document;
@@ -119,6 +120,9 @@ public class ApplicationSetupTest {
 			setup.initializeAtStartup(contexto);
 			setup.legacyUploads.join();
 			Assert.assertEquals("Não pode atrasar a inicialização", Thread.State.TERMINATED, setup.legacyUploads.getState());
+			InOrder ordem = Mockito.inOrder(contexto);
+			ordem.verify(contexto).setAttribute(SecurityFilter.UPDATING, true);
+			ordem.verify(contexto).removeAttribute(SecurityFilter.UPDATING);
 		} finally {
 			System.clearProperty("store.files");
 		}

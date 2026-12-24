@@ -23,6 +23,7 @@ import org.jboss.logging.Logger;
 /**
  * Proteções comuns a todas as requisições:
  * <ul>
+ * <li>recusa tudo enquanto os dados de uma versão anterior são convertidos;</li>
  * <li>recusa alterações disparadas por páginas de outros sites (CSRF);</li>
  * <li>envia os cabeçalhos de segurança;</li>
  * <li>descarta os cabeçalhos de CORS que a biblioteca base envia liberando
@@ -30,6 +31,9 @@ import org.jboss.logging.Logger;
  * </ul>
  */
 public class SecurityFilter implements Filter {
+
+	/** Atributo do contexto que existe enquanto os dados de uma versão anterior são convertidos. */
+	public static final String UPDATING = "forpdi.updating";
 
 	private static final Logger LOG = Logger.getLogger(SecurityFilter.class);
 	private static final Set<String> SAFE_METHODS = new HashSet<String>(Arrays.asList("GET", "HEAD", "OPTIONS", "TRACE"));
@@ -58,6 +62,12 @@ public class SecurityFilter implements Filter {
 		response.setHeader("Referrer-Policy", "same-origin");
 		response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
 		response.setHeader("Cache-Control", "no-store");
+		if (request.getServletContext().getAttribute(UPDATING) != null) {
+			response.setHeader("Retry-After", "30");
+			response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+					"O sistema está sendo atualizado. Tente de novo em alguns minutos.");
+			return;
+		}
 		if (request.getCharacterEncoding() == null) {
 			// Precisa ser definida antes da primeira leitura de parâmetros, feita logo abaixo.
 			request.setCharacterEncoding("UTF-8");
