@@ -1,5 +1,5 @@
 import React from 'react';
-import Marked from "marked";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
@@ -65,7 +65,7 @@ export default React.createClass({
 				<div className="media-body">
 					<div className="fpdi-text-label">{Messages.get("label.title.description")}</div>
 					<div className="pdi-normal-text"
-						 dangerouslySetInnerHTML={{__html: Marked(this.state.item.data.description)}} />
+						 dangerouslySetInnerHTML={{__html: markdownToHtml(this.state.item.data.description)}} />
 					</div>
 				</div>
 			</div>;

@@ -1,4 +1,4 @@
-import S from 'string';
+import S from "forpdi/jsx/core/util/string.js";
 import moment from 'moment'
 
 import Messages from "forpdi/jsx/core/util/Messages";

@@ -1,5 +1,5 @@
 import React from "react";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import {Link} from "react-router";
 import NotificationUser from "forpdi/jsx/core/view/user/NotificationUser.jsx";
 import UserSession from "forpdi/jsx/core/store/UserSession.jsx";

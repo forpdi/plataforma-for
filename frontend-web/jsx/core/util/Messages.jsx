@@ -1,6 +1,5 @@
-
 import $ from 'jquery';
-import S from 'string';
+import S from "forpdi/jsx/core/util/string.js";
 import React from 'react';
 import ReactDOM from 'react-dom';
 import UserSession from 'forpdi/jsx/core/store/UserSession.jsx';

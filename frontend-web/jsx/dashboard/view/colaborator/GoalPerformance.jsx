@@ -1,5 +1,5 @@
 import React from "react";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import _ from 'underscore';
 
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";

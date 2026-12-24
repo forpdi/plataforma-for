@@ -1,8 +1,7 @@
-
 import _ from 'underscore';
 import React from "react";
 import { Link } from 'react-router';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 
 
 import HideTabsBox from "forpdi/jsx/planning/widget/plan/TabsHidden.jsx";

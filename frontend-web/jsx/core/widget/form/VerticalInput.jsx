@@ -1,8 +1,7 @@
-
 import _ from "underscore";
 import React from "react";
 import MaskedInput from 'react-maskedinput';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import Messages from "forpdi/jsx/core/util/Messages.jsx";

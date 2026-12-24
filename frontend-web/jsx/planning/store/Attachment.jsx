@@ -1,6 +1,6 @@
 import _ from 'underscore';
 import Fluxbone from "forpdi/jsx/core/store/Fluxbone.jsx";
-import string from "string";
+import string from "forpdi/jsx/core/util/string.js";
 
 var URL = Fluxbone.BACKEND_URL+"attachment";
 

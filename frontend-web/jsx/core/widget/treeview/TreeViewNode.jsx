@@ -3,7 +3,7 @@ import _ from 'underscore';
 import React from "react";
 import {Link} from 'react-router';
 //import Toastr from 'toastr';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 

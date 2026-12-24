@@ -2,7 +2,7 @@ import React from "react";
 import ForPDIChart from "forpdi/jsx/core/widget/ForPDIChart.jsx"
 //import ForPDIChart from "forpdi/jsx_forrisco/core/widget/ForRiscoChart.jsx"
 import RiskStore from "forpdi/jsx_forrisco/planning/store/Risk.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";

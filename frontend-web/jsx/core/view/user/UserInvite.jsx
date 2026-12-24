@@ -1,5 +1,5 @@
 {/* TELA NÂO FAZ PARTE DO SISTEMA */}
-import S from 'string';
+import S from "forpdi/jsx/core/util/string.js";
 import React from "react";
 import {Link} from 'react-router';
 

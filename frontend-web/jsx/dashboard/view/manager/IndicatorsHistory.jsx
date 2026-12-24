@@ -3,7 +3,7 @@ import ForPDIChart from "forpdi/jsx/core/widget/ForPDIChart.jsx"
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";
 import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 
 export default React.createClass({

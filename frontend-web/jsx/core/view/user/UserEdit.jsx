@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from 'react-router';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import UserStore from "forpdi/jsx/core/store/User.jsx";
 import _ from "underscore";
 
@@ -691,8 +691,3 @@ export default React.createClass({
 	}
 
 });
-
-
-
-
-

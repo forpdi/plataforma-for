@@ -1,5 +1,4 @@
 import Backbone from "backbone";
-import Marked from "marked";
 import Moment from 'moment';
 import Numeral from "numeral";
 import Toastr from 'toastr';
@@ -246,4 +245,3 @@ ReactDOM.render((
 ),
 	document.getElementById('main-body')
 );
-module.exports = true;

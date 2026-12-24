@@ -1,7 +1,7 @@
 import $ from 'jquery';
 import React from "react";
 import {Link} from 'react-router';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 
 export default React.createClass({

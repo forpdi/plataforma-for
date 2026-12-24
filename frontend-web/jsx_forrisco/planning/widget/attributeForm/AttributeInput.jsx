@@ -6,7 +6,7 @@ import {Link} from 'react-router';
 import DatePicker from 'react-datepicker';
 import moment from 'moment';
 import 'react-datepicker/dist/react-datepicker.css';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import $ from 'jquery';
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
 import PermissionsTypes from "forpdi/jsx/planning/enum/PermissionsTypes.json";

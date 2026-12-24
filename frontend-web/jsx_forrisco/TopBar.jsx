@@ -8,7 +8,7 @@ import UserStore from "forpdi/jsx/core/store/User.jsx";
 import Logo from 'forpdi/img/logo.png';
 import forRiscoLogo from 'forpdi/img/forrisco-logo.png';
 import _ from 'underscore';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import LinkInformation from "forpdi/jsx_forrisco/LinkInformation.jsx";
 
 export default React.createClass({

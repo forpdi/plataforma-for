@@ -9,7 +9,7 @@ import CommunityInfoTable from "forpdi/jsx/dashboard/view/community/CommunityInf
 import InformationPanel from "forpdi/jsx/dashboard/view/community/InformationPanelCommunity.jsx";
 import ReactTooltip from 'react-tooltip';
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 

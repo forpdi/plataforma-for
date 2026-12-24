@@ -1,6 +1,6 @@
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes';
 import moment from 'moment';
-import S from 'string';
+import S from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages";
 
 var Validate = {

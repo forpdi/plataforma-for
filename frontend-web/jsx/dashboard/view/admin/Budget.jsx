@@ -6,7 +6,7 @@ import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";
 import BudgetStore from "forpdi/jsx/planning/store/Budget.jsx";
 import PlanStore from "forpdi/jsx/planning/store/Plan.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 
 export default React.createClass({

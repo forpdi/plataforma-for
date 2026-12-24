@@ -1,5 +1,5 @@
 import React from "react";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import _ from "underscore";
 
 import Form from "forpdi/jsx/core/widget/form/Form.jsx";

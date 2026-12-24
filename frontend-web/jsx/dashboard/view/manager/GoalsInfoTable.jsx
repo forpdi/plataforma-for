@@ -4,7 +4,7 @@ import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";
 import PlanStore from "forpdi/jsx/planning/store/Plan.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import TablePagination from "forpdi/jsx/core/widget/TablePagination.jsx"
 import { Link } from 'react-router';
 import Messages from "forpdi/jsx/core/util/Messages.jsx";

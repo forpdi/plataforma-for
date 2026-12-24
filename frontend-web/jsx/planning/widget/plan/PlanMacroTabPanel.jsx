@@ -1,9 +1,8 @@
-
 import _ from 'underscore';
 import React from "react";
 import ReactDOM from "react-dom";
 import { Link } from 'react-router';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 
 import UserSession from "forpdi/jsx/core/store/UserSession.jsx";
 import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";

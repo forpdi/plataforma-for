@@ -1,5 +1,5 @@
 import React from "react";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 
 
 export default React.createClass({

@@ -1,6 +1,6 @@
 import Fluxbone from "forpdi/jsx/core/store/Fluxbone.jsx";
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
-import string from "string";
+import string from "forpdi/jsx/core/util/string.js";
 
 var URL = Fluxbone.BACKEND_URL+"policy";
 

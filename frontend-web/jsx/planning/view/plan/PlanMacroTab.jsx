@@ -1,6 +1,5 @@
-
 import React from 'react';
-import Marked from "marked";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
 import {Link} from 'react-router';
 import _ from 'underscore';
 import moment from 'moment';
@@ -371,7 +370,7 @@ export default React.createClass({
 							<small>{Messages.getEditable("label.dateEndUp","fpdi-nav-label")}</small><br />{this.context.planMacro.get("end").substr(0,10)}
 						</div>
 					</div>
-					<div className="markdown-container" dangerouslySetInnerHTML={{__html: Marked(this.context.planMacro.get("description"))}} />
+					<div className="markdown-container" dangerouslySetInnerHTML={{__html: markdownToHtml(this.context.planMacro.get("description"))}} />
 				</div>
 			</div>
 

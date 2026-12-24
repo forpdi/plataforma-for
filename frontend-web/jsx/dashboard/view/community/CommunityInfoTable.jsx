@@ -6,7 +6,7 @@ import PlanStore from "forpdi/jsx/planning/store/Plan.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
 import TablePagination from "forpdi/jsx/core/widget/TablePagination.jsx"
 import moment from 'moment';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 
 export default React.createClass({

@@ -1,6 +1,5 @@
-
 import React from 'react';
-import Marked from "marked";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
 import {Link} from 'react-router';
 import _ from 'underscore';
 import moment from 'moment';
@@ -190,7 +189,7 @@ export default React.createClass({
 				{!this.context.router.isActive("forrisco/policy/"+this.props.params.policyId+"/edit") ?
 					<div className="media-body">
 						{this.state.archived ? <span className="fpdi-archived-label">{Messages.getEditable("label.planField","fpdi-nav-label")}</span> : ""}
-						<div className="markdown-container" dangerouslySetInnerHTML={{__html: Marked(this.context.policy.description)}} />
+						<div className="markdown-container" dangerouslySetInnerHTML={{__html: markdownToHtml(this.context.policy.description)}} />
 					</div>
 				: <PolicyEdit
 						params={{policyId:this.props.params.policyId}}

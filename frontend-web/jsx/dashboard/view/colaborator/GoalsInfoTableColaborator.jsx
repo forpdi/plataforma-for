@@ -1,7 +1,7 @@
 import React from "react";
 import _ from 'underscore';
 import moment from 'moment';
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 
 import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";

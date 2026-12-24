@@ -3,7 +3,7 @@ import ForPDIChart from "forpdi/jsx/core/widget/ForPDIChart.jsx"
 import DashboardStore from "forpdi/jsx/dashboard/store/Dashboard.jsx";
 import PlanStore from "forpdi/jsx/planning/store/Plan.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";

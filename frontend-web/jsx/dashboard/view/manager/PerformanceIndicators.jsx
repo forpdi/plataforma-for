@@ -1,4 +1,3 @@
-
 import React from "react";
 import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
@@ -7,7 +6,7 @@ import PlanStore from "forpdi/jsx/planning/store/Plan.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
 import ForPDIChart from "forpdi/jsx/core/widget/ForPDIChart.jsx"
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 
 var numeral = require('numeral');

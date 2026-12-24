@@ -1,9 +1,8 @@
-
 import _ from "underscore";
 import React from "react";
 import Backbone from "backbone";
 import {Dispatcher} from "flux";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import Toastr from 'toastr';
 
 var ReactToastr = require("react-toastr");

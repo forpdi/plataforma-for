@@ -1,5 +1,5 @@
 import React from "react";
-import string from 'string';
+import string from "forpdi/jsx/core/util/string.js";
 import UserSession from "forpdi/jsx/core/store/UserSession.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 

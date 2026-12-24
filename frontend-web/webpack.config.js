@@ -1,55 +1,61 @@
-
 const Webpack = require('webpack');
 const path = require('path');
+
+const sassLoader = {
+  loader: 'sass-loader',
+  options: {
+    sassOptions: {
+      // o SCSS do projeto e do bootstrap 3 ainda usa @import e divisão com "/"
+      silenceDeprecations: ['import', 'global-builtin', 'slash-div', 'color-functions', 'if-function'],
+    },
+  },
+};
 
 module.exports = {
   context: __dirname,
   mode: 'development',
 
-  devtool: '#eval-cheap-module-source-map',
-  entry: ["./favicon.ico", "./index.html", "./app.js"],
+  devtool: 'eval-cheap-module-source-map',
+  entry: ['./favicon.ico', './index.html', './app.js'],
   output: {
     path: path.join(__dirname, 'dist'),
     filename: 'bundle.js',
     publicPath: '/',
     pathinfo: true,
+    clean: true,
   },
 
   devServer: {
+    port: 8081,
+    compress: true,
     historyApiFallback: {
       disableDotRule: true,
     },
-    compress: true,
-    proxy: {
-      '/plataforma-for/**': {
-        target: 'http://localhost:8080',
-        secure: false,
-      },
-    },
+    proxy: [{
+      context: ['/plataforma-for'],
+      target: 'http://localhost:8080',
+      secure: false,
+    }],
   },
 
   resolve: {
     extensions: ['.js', '.jsx', '.json', '.scss', '.css'],
     alias: {
       '@': path.resolve(__dirname, 'jsx'),
-	  "forpdi": __dirname,
-	  "jquery.ui.widget": "./vendor/jquery.ui.widget.js",
-	  "jquery-ui/ui/widget": "./vendor/jquery.ui.widget.js"
-	},
-
+      'forpdi': __dirname,
+      'jquery.ui.widget': './vendor/jquery.ui.widget.js',
+      'jquery-ui/ui/widget': './vendor/jquery.ui.widget.js',
+    },
   },
 
   plugins: [
     new Webpack.DefinePlugin({
       PRODUCTION: JSON.stringify(false),
-      'process.env': {
-		'NODE_ENV': JSON.stringify('development')
-	  }
     }),
-	new Webpack.ProvidePlugin({
-		$: "jquery",
-		jQuery: "jquery"
-	}),
+    new Webpack.ProvidePlugin({
+      $: 'jquery',
+      jQuery: 'jquery',
+    }),
   ],
 
   module: {
@@ -57,37 +63,34 @@ module.exports = {
       {
         test: /\.(js|jsx)$/,
         exclude: /node_modules/,
-        loaders: ['babel-loader'],
+        use: ['babel-loader'],
       }, {
         test: /theme-[a-z]+\.scss$/,
-        loaders: [
-          'file-loader?name=[name].css',
-          'postcss-loader',
-          'sass-loader',
-        ],
+        type: 'asset/resource',
+        generator: { filename: '[name].css' },
+        use: ['postcss-loader', sassLoader],
       }, {
         test: /_[a-z\-]+\.scss$/,
-        loaders: [
-          'style-loader',
-          'css-loader',
-          'postcss-loader',
-          'sass-loader',
-        ],
+        use: ['style-loader', 'css-loader', 'postcss-loader', sassLoader],
       }, {
         test: /\.pdf$/,
-        loaders: ['file-loader?name=documents/[name].[ext]'],
+        type: 'asset/resource',
+        generator: { filename: 'documents/[name][ext]' },
       }, {
         test: /\.css$/,
-        loaders: ['style-loader', 'css-loader', 'postcss-loader'],
+        use: ['style-loader', 'css-loader', 'postcss-loader'],
       }, {
         test: /\.(html|ico)$/,
-        loader: 'file-loader?name=[name].[ext]',
+        type: 'asset/resource',
+        generator: { filename: '[name][ext]' },
       }, {
         test: /\.(jpg|jpeg|png|svg|gif)(\?v=[0-9].[0-9].[0-9])?$/,
-        loader: 'file-loader?name=images/[name].[ext]',
+        type: 'asset/resource',
+        generator: { filename: 'images/[name][ext]' },
       }, {
         test: /\.(woff|woff2|ttf|eot)(\?v=[0-9].[0-9].[0-9])?$/,
-        loader: 'file-loader?name=fonts/[name].[ext]',
+        type: 'asset/resource',
+        generator: { filename: 'fonts/[name][ext]' },
       },
     ],
   },

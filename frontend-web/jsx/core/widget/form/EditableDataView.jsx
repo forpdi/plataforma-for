@@ -2,7 +2,7 @@ import React from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import MaskedInput from 'react-maskedinput';
-import string from "string";
+import string from "forpdi/jsx/core/util/string.js";
 import moment from 'moment';
 //import Toastr from 'toastr';
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
