@@ -81,3 +81,11 @@ test("um nível com tabela ou plano de metas sem dados abre e pode ser salvo", a
 		{ id: 32, label: "Plano", type: TIPO + "SelectPlan" }, { id: 33, label: "Texto", type: TIPO + "TextField", attributeInstance: { value: "x" } });
 	assert.deepEqual(tela.salvo(), [[32, null], [33, "x"]]);
 });
+
+test("o aviso de campo obrigatório aparece no próprio campo", async () => {
+	const texto = (id, value) => ({ id, label: "Texto " + id, required: true, type: TIPO + "TextField", attributeInstance: { value } });
+	const tela = await editar({ id: 30, label: "Orçamento", type: TIPO + "BudgetField", budgets: [] }, texto(31, "x"), texto(32, ""), texto(33, "z"));
+	assert.equal(tela.salvo(), undefined);
+	const campos = tela.instancia.refs.levelForm.refs;
+	assert.deepEqual([1, 2, 3].map(posicao => campos["attribute" + posicao].refs.formAlertError.textContent !== ""), [false, true, false]);
+});

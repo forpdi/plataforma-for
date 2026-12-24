@@ -89,11 +89,8 @@ var Validate = {
 
 		for (var i=init; i<Object.keys(data).length; i++) {
 			
-			contadorAtributo = i-init;
-			
-			while(!levelForm.refs.hasOwnProperty("attribute"+(contadorAtributo))){
-				++contadorAtributo;
-			}
+			// Os campos que ficam fora do formulário, como o orçamento, também contam na numeração.
+			contadorAtributo = Object.keys(data)[i].replace("attribute", "");
 
 			//var tr = (data[Object.keys(data)[i]] ? data[Object.keys(data)[i]].trim() : "");
 			var tr = (levelForm.refs[Object.keys(data)[i]].getValue() == undefined ? data[Object.keys(data)[i]] :
