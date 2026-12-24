@@ -1,9 +1,9 @@
 package org.forpdi.planning.attribute.types;
 
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.LocalTime;
 import java.util.Date;
 
+import org.forpdi.core.utils.BrazilianDate;
 import org.forpdi.planning.attribute.AttributeType;
 import org.forpdi.planning.attribute.AttributeTypeWrapper;
 
@@ -36,21 +36,13 @@ public class DateField extends AttributeType {
 
 		@Override
 		public String fromDatabaseDate(Date databaseValue) {
-			String newDate = new SimpleDateFormat("dd/MM/yyyy").format(databaseValue);
-			return newDate;
+			return BrazilianDate.format(databaseValue);
 		}
 
+		/** A hora é a do momento, para que o prazo não se encerre no começo do próprio dia. */
 		@Override
 		public Date toDatabaseDate(String viewValue) {
-			String[] dateString = viewValue.split("/");
-			Calendar cal = Calendar.getInstance();
-			cal.set(Calendar.YEAR, Integer.parseInt(dateString[2]));
-			cal.set(Calendar.MONTH, Integer.parseInt(dateString[1]));
-			cal.set(Calendar.DAY_OF_MONTH, Integer.parseInt(dateString[0]));
-
-			Date date = cal.getTime();
-
-			return date;
+			return Date.from(BrazilianDate.parse(viewValue).toInstant().plusNanos(LocalTime.now().toNanoOfDay()));
 		}
 	}
 

@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
-import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -748,10 +747,7 @@ public class StructureBS extends HibernateBusiness {
 			if (attributeTypeWrapper.isNumerical())
 				attributeInstance.setValueAsNumber(attributeTypeWrapper.toDatabaseNumerical(value));
 			if (attributeTypeWrapper.isDate()) {
-				GregorianCalendar gc = new GregorianCalendar();
-				gc.setTime(attributeTypeWrapper.toDatabaseDate(value));
-				gc.add(Calendar.MONTH, -1);
-				attributeInstance.setValueAsDate(gc.getTime());
+				attributeInstance.setValueAsDate(attributeTypeWrapper.toDatabaseDate(value));
 			}
 		}
 		return attributeInstance;
