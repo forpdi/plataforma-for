@@ -313,7 +313,7 @@ public class PlanBS extends HibernateBusiness {
 				copies.put(plan.getId().toString(), clone);
 
 				if (!sbs.duplicatePlanLevelInstance(plan, clone, keepContent, levelCopies)) {
-					LOGGER.info("Não foi possível duplicar o plano "+plan.getName());
+					return false;
 				}
 			}
 			sbs.duplicateAggregateIndicators(levelCopies);

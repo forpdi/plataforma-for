@@ -1139,7 +1139,7 @@ public class StructureBS extends HibernateBusiness {
 				this.persist(instanceClone);
 				copies.put(instance.getId(), instanceClone);
 				if (keepContent && !this.duplicateAttributeInstance(instance, instanceClone)) {
-					LOGGER.info("Não foi possivel duplicar o conteúdo do nível " + instance.getName());
+					return false; // a cópia inteira é desfeita
 				}
 			}
 			return true;

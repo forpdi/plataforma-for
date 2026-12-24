@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -18,8 +19,10 @@ import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.DateField;
 import org.forpdi.planning.attribute.types.enums.CalculationType;
 import org.forpdi.planning.plan.Plan;
+import org.forpdi.planning.plan.PlanBS;
 import org.forpdi.planning.plan.PlanController;
 import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureController;
 import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -31,6 +34,7 @@ import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.Mockito;
 
 /** A cópia de um PDI não pode depender do original. */
 public class CopiaDePdiTest {
@@ -223,5 +227,16 @@ public class CopiaDePdiTest {
 		assertNull(semConteudo.getClosedDate());
 		assertNull(semConteudo.getLevelValue());
 		assertNull(semConteudo.getPlan().getPerformance());
+	}
+
+	/** Antes, o que não era copiado só aparecia no log, e a cópia ficava incompleta. */
+	@Test
+	public void copiaIncompletaEhRecusada() {
+		StructureBS niveis = Mockito.spy(cenario.executarBS(StructureBS.class));
+		PlanMacro copia = cenario.salvar(massa.novo(PlanMacro.class));
+		PlanBS planos = cenario.executarBS(PlanBS.class);
+		assertTrue(planos.duplicatePlanLevel(massa.um(PlanMacro.class), copia, niveis, true, new HashMap<>()));
+		Mockito.doReturn(false).when(niveis).duplicateAttributeInstance(Mockito.any(), Mockito.any());
+		assertFalse(planos.duplicatePlanLevel(massa.um(PlanMacro.class), copia, niveis, true, new HashMap<>()));
 	}
 }
