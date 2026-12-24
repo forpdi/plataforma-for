@@ -112,4 +112,17 @@ public class OnLevelInstanceUpdateTaskTest {
 		assertEquals("Sem valor na base, a média do agregado é zero", 0.0, valor(meio), 0.0001);
 		assertEquals(0.0, valor(topo), 0.0001);
 	}
+
+	/** As cópias de planos feitas por versões anteriores têm o desempenho, mas não os limites. */
+	@Test
+	public void componenteSemLimitesNaoImpedeOCalculo() {
+		StructureLevelInstance semLimites = nivel(true, 30.0, null);
+		StructureLevelInstance base = nivel(true, null, null);
+		StructureLevelInstance topo = nivel(true, 99.0, null);
+		agregar(topo, semLimites);
+		agregar(topo, base);
+		tarefa.add(base);
+		tarefa.process(cenario.factory());
+		assertEquals(15.0, valor(topo), 0.0001);
+	}
 }

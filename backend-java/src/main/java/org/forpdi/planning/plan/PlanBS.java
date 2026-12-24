@@ -2,6 +2,7 @@ package org.forpdi.planning.plan;
 
 import java.time.Year;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -286,6 +287,7 @@ public class PlanBS extends HibernateBusiness {
 			Map<String, Plan> copies) {
 		try {
 			PaginatedList<Plan> list = this.listPlans(macro, false, 0, null, null, 1);
+			Map<Long, StructureLevelInstance> levelCopies = new LinkedHashMap<>();
 			for (Plan plan : list.getList()) {
 				Plan clone = new Plan();
 				clone.setBegin(plan.getBegin());
@@ -305,12 +307,11 @@ public class PlanBS extends HibernateBusiness {
 				this.persist(clone);
 				copies.put(plan.getId().toString(), clone);
 
-				if(sbs.duplicatePlanLevelInstance(plan, clone, keepContent)){
-					LOGGER.info("Plano "+plan.getName()+" duplicado com sucesso");
-				} else {
+				if (!sbs.duplicatePlanLevelInstance(plan, clone, keepContent, levelCopies)) {
 					LOGGER.info("Não foi possível duplicar o plano "+plan.getName());
 				}
 			}
+			sbs.duplicateAggregateIndicators(levelCopies);
 			return true;
 		} catch (Exception e) {
 			LOGGER.error("Unexpected runtime error", e);

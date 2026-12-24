@@ -254,13 +254,22 @@ public class StructureHelper {
 	public List<AggregateIndicator> getAggregatedToIndicators(StructureLevelInstance aggregated) {
 		Criteria criteria = this.dao.newCriteria(AggregateIndicator.class);
 		criteria.createAlias("indicator", "indicator", JoinType.INNER_JOIN);
+		criteria.createAlias("indicator.plan", "plan", JoinType.INNER_JOIN);
+		criteria.createAlias("plan.parent", "macro", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("aggregate", aggregated));
 		criteria.add(Restrictions.eq("indicator.deleted", false));
+		criteria.add(Restrictions.eq("plan.deleted", false)); // a exclusão de um PDI não marca os níveis dele
+		criteria.add(Restrictions.eq("macro.deleted", false));
 		criteria.add(Restrictions.eq("deleted", false));
 
 		return this.dao.findByCriteria(criteria, AggregateIndicator.class);
 	}
 	
+	/** As cópias de planos feitas por versões anteriores têm o desempenho, mas não os limites. */
+	private static double orZero(Double value) {
+		return value == null ? 0 : value;
+	}
+
 	/** Realiza o cálculo e atualiza o valor de nível (valor agregado)
 	 * de acordo com o tipo de cálculo definido para o nível. */
 	public void updateAggregatedLevelValue(StructureLevelInstance levelInstance) {
@@ -271,8 +280,8 @@ public class StructureHelper {
 			for (AggregateIndicator aggregates : levelInstance.getIndicatorList()) {
 				if (aggregates.getAggregate().getLevelValue() != null) {
 					total += aggregates.getAggregate().getLevelValue();
-					totalMinimum += aggregates.getAggregate().getLevelMinimum();
-					totalMaximum += aggregates.getAggregate().getLevelMaximum();
+					totalMinimum += orZero(aggregates.getAggregate().getLevelMinimum());
+					totalMaximum += orZero(aggregates.getAggregate().getLevelMaximum());
 				}
 			}
 			if (levelInstance.getIndicatorList().size() > 0) {
@@ -288,8 +297,8 @@ public class StructureHelper {
 			for (AggregateIndicator aggregates : levelInstance.getIndicatorList()) {
 				if (aggregates.getAggregate().getLevelValue() != null) {
 					total += aggregates.getAggregate().getLevelValue() * aggregates.getPercentage();
-					totalMinimum += aggregates.getAggregate().getLevelMinimum() * aggregates.getPercentage();
-					totalMaximum += aggregates.getAggregate().getLevelMaximum() * aggregates.getPercentage();
+					totalMinimum += orZero(aggregates.getAggregate().getLevelMinimum()) * aggregates.getPercentage();
+					totalMaximum += orZero(aggregates.getAggregate().getLevelMaximum()) * aggregates.getPercentage();
 				}
 			}
 			if (levelInstance.getIndicatorList().size() > 0) {
@@ -305,8 +314,8 @@ public class StructureHelper {
 			for (AggregateIndicator aggregates : levelInstance.getIndicatorList()) {
 				if (aggregates.getAggregate().getLevelValue() != null) {
 					total += aggregates.getAggregate().getLevelValue();
-					totalMinimum += aggregates.getAggregate().getLevelMinimum();
-					totalMaximum += aggregates.getAggregate().getLevelMaximum();
+					totalMinimum += orZero(aggregates.getAggregate().getLevelMinimum());
+					totalMaximum += orZero(aggregates.getAggregate().getLevelMaximum());
 				}
 			}
 			levelInstance.setLevelValue(total);

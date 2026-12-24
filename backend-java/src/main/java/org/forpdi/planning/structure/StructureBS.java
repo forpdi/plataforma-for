@@ -1104,48 +1104,40 @@ public class StructureBS extends HibernateBusiness {
 	 *            Copia do plano de metas.
 	 * @param keepContent
 	 *            Indicação se é para manter o conteúdo do plano.
+	 * @param copies
+	 *            Recebe a cópia de cada nível, pelo id do original.
 	 * @return boolean Retorna verdadeiro se for duplicado.
 	 */
-	public boolean duplicatePlanLevelInstance(Plan plan, Plan clone, Boolean keepContent) {
+	public boolean duplicatePlanLevelInstance(Plan plan, Plan clone, Boolean keepContent,
+			Map<Long, StructureLevelInstance> copies) {
 		try {
 			List<StructureLevelInstance> levels = this.listLevelInstanceByPlan(plan);
-			Map<Long, Long> map = new HashMap<>(); // map para referenciar qual
-													// level original o
-													// duplicado representa
 			levels.sort(Comparator.comparing(instance -> instance.getLevel().getSequence()));
 			for (StructureLevelInstance instance : levels) {
-				if (instance.getParent() != null && !map.containsKey(instance.getParent())) {
+				if (instance.getParent() != null && !copies.containsKey(instance.getParent())) {
 					continue; // nas versões anteriores, o nível de cima podia ser excluído, e este não aparece mais nas telas
 				}
 				StructureLevelInstance instanceClone = new StructureLevelInstance();
 				instanceClone.setLevel(instance.getLevel());
 				instanceClone.setName(instance.getName());
 				instanceClone.setCreation(new Date());
-				instanceClone.setParent(map.get(instance.getParent()));
+				instanceClone.setParent(instance.getParent() == null ? null : copies.get(instance.getParent()).getId());
 				instanceClone.setPlan(clone);
 				instanceClone.setSons(instance.getSons());
 				instanceClone.setId(null);
 				instanceClone.setAggregate(instance.isAggregate());
 				instanceClone.setCalculation(instance.getCalculation());
 				
-				if (keepContent) // para não duplicar o levelValue caso não ative a opção manter conteúdo
-					instanceClone.setLevelValue(instance.getLevelValue());
-				
-				this.persist(instanceClone);
-				map.put(instance.getId(), instanceClone.getId());
 				if (keepContent) {
-					if (this.duplicateAttributeInstance(instance, instanceClone)) {
-						//LOGGER.info("Conteúdo do nível " + instance.getName() + " duplicado com sucesso");
-					} else {
-						LOGGER.info("Não foi possivel duplicar o conteúdo do nível " + instance.getName());
-					}
+					instanceClone.setLevelValue(instance.getLevelValue());
+					instanceClone.setLevelMinimum(instance.getLevelMinimum());
+					instanceClone.setLevelMaximum(instance.getLevelMaximum());
 				}
-				if (instanceClone.isAggregate()) {
-					if (this.duplicateAggregateIndicator(instance, instanceClone)) {
-						//LOGGER.info("Nível agregado " + instance.getName() + " duplicado com sucesso");
-					} else {
-						LOGGER.info("Não foi possível duplicar nível agregado " + instance.getName());
-					}
+
+				this.persist(instanceClone);
+				copies.put(instance.getId(), instanceClone);
+				if (keepContent && !this.duplicateAttributeInstance(instance, instanceClone)) {
+					LOGGER.info("Não foi possivel duplicar o conteúdo do nível " + instance.getName());
 				}
 			}
 			return true;
@@ -1156,29 +1148,24 @@ public class StructureBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Duplicar o indicador agregado.
+	 * Duplicar a composição dos indicadores agregados. Só pode ser feito depois de copiar todos os planos, porque
+	 * um indicador pode ser composto pelos de outro plano. O que era de outro PDI continua sendo.
 	 * 
-	 * @param instance
-	 *            Instância de um level indicador.
-	 * @param clone
-	 *            Copia da instância do level indicador.
-	 * @return boolean Retorna verdadeiro se o indicador agregado foi duplicado.
+	 * @param copies
+	 *            A cópia de cada nível, pelo id do original.
 	 */
-	public boolean duplicateAggregateIndicator(StructureLevelInstance instance, StructureLevelInstance clone) {
-		try {
-			List<AggregateIndicator> indicators = this.helper.listIndicators(instance);
-			for (AggregateIndicator indicator : indicators) {
-				AggregateIndicator indicatorCopy = new AggregateIndicator();
-				indicatorCopy.setIndicator(clone);
-				indicatorCopy.setDeleted(false);
-				indicatorCopy.setPercentage(indicator.getPercentage());
-				indicatorCopy.setAggregate(indicator.getAggregate());
-				this.persist(indicatorCopy);
+	public void duplicateAggregateIndicators(Map<Long, StructureLevelInstance> copies) {
+		for (Map.Entry<Long, StructureLevelInstance> copy : copies.entrySet()) {
+			if (!copy.getValue().isAggregate()) {
+				continue;
 			}
-			return true;
-		} catch (Exception e) {
-			LOGGER.error("Unexpected runtime error", e);
-			return false;
+			for (AggregateIndicator original : this.helper.listIndicators(this.exists(copy.getKey(), StructureLevelInstance.class))) {
+				AggregateIndicator component = new AggregateIndicator();
+				component.setIndicator(copy.getValue());
+				component.setPercentage(original.getPercentage());
+				component.setAggregate(copies.getOrDefault(original.getAggregate().getId(), original.getAggregate()));
+				this.persist(component);
+			}
 		}
 	}
 

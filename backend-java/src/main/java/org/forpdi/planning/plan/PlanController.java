@@ -677,7 +677,7 @@ public class PlanController extends AbstractController {
 						throw new BusinessRuleException("Não foi possível duplicar o plano.");
 					}
 					if (Boolean.TRUE.equals(keepPlanLevel)
-							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent, planCopies)) {
+							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, Boolean.TRUE.equals(keepPlanContent), planCopies)) {
 						throw new BusinessRuleException("Não foi possível duplicar os níveis do plano.");
 					}
 					this.budgetBS.settlePlan(copy[0]);

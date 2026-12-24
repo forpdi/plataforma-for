@@ -120,6 +120,7 @@ public class ApplicationSetup {
 		ownerless.assignArchives(); // depende da instituição dos processos
 		new LegacyPercentages(dao).upgrade();
 		BudgetBS.settleAll(dao);
+		new BorrowedIndicators(dao).report();
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();
