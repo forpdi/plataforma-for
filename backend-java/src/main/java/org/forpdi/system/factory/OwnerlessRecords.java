@@ -86,8 +86,9 @@ class OwnerlessRecords {
 				unassigned++;
 			}
 			archive.setOwnerSearched(true);
-			this.dao.persist(archive);
 		}
+		// Uma transação só: isto atrasa a inicialização, e pode haver milhares de anexos.
+		this.dao.execute(session -> archives.forEach(session::update));
 		if (unassigned > 0) {
 			LOG.warnf("%s anexos antigos ficaram sem instituição, por não serem usados por nenhuma ou por mais de"
 					+ " uma, e não serão entregues. Defina company_id em fpdi_archive para liberá-los.", unassigned);
