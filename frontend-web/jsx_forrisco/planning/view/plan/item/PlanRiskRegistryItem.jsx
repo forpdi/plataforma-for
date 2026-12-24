@@ -28,8 +28,18 @@ export default React.createClass({
 		}
 	},
 
+	componentWillUnmount() {
+		PlanRiskItemStore.off(null, null, this);
+	},
+
+	onSaved(response) {
+		this.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
+		this.context.router.push("/forrisco/plan-risk/" + this.props.params.planRiskId + "/item/" + response.data.id);
+	},
+
 	componentDidMount() {
 		this.getFields();
+		PlanRiskItemStore.on('itemSaved', this.onSaved, this);
 
 		_.defer(() => {
 			this.context.tabPanel.addTab(this.props.location.pathname, 'Novo Item');
@@ -153,11 +163,6 @@ export default React.createClass({
 				},
 				planRiskItemField: submitFields
 			}
-		});
-
-		PlanRiskItemStore.on('itemSaved', response => {
-			this.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
-			this.context.router.push("/forrisco/plan-risk/" + this.props.params.planRiskId + "/item/" + response.data.id);
 		});
 	},
 

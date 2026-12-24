@@ -35,6 +35,22 @@ export default React.createClass({
 
 	componentDidMount() {
 		this.getFields();
+		PlanRiskItemStore.on('subitemUpdated', this.onUpdated, this);
+	},
+
+	componentWillUnmount() {
+		PlanRiskItemStore.off(null, null, this);
+	},
+
+	onUpdated(response) {
+		PlanRiskItemStore.dispatch({
+			action: PlanRiskItemStore.ACTION_DETAIL_SUBITEM,
+			data: {
+				id: response.data.id
+			},
+		});
+		this.context.toastr.addAlertSuccess('Informações Atualizadas com Sucesso');
+		this.props.offEdit();
 	},
 
 	getFields() {
@@ -187,20 +203,6 @@ export default React.createClass({
 
 			}
 		});
-
-		PlanRiskItemStore.on('subitemUpdated', response => {
-			PlanRiskItemStore.dispatch({
-				action: PlanRiskItemStore.ACTION_DETAIL_SUBITEM,
-				data: {
-					id: response.data.id
-				},
-			});
-
-			this.props.offEdit();
-			this.context.toastr.addAlertSuccess('Informações Atualizadas com Sucesso');
-
-			this.setState({isLoading: false});
-		}, this);
 	},
 
 	onCancel() {

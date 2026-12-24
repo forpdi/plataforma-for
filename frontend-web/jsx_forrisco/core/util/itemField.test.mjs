@@ -20,6 +20,7 @@ const TELAS = {
 	"item da política": async () => {
 		const tela = await abrir(VISOES + "policy/item/ItemRegister.jsx", { ...local, params: { policyId: 1, itemId: 5 } });
 		tela.store("Item").responder("retrieveItem", { attributes: { id: 5, name: "Item", fieldItem: copia(), policy: { name: "Política" } } });
+		tela.aceitar = () => tela.store("Item").responder("itemUpdated", { data: { id: 5, name: "Outro", fieldItem: copia() } });
 		tela.alterar = () => tela.instancia.changeVizualization();
 		tela.cancelar = () => tela.instancia.onCancel();
 		tela.salvar = () => {
@@ -31,6 +32,7 @@ const TELAS = {
 	"subitem da política": async () => {
 		const tela = await abrir(VISOES + "policy/item/SubItemRegister.jsx", { ...local, params: { policyId: 1, itemId: 5, subitemId: 6 } });
 		tela.store("Item").responder("retrieveItem", { attributes: { id: 5, name: "Item", policy: { name: "Política" } } });
+		tela.aceitar = () => tela.store("Item").responder("subitemUpdated", { data: { id: 6, name: "Outro" } });
 		tela.store("Item").responder("retrieveSubitem", { data: { id: 6, name: "Subitem", fieldSubItem: copia() } });
 		tela.alterar = () => tela.instancia.changeVizualization();
 		tela.cancelar = () => tela.instancia.onCancel();
@@ -40,16 +42,24 @@ const TELAS = {
 		};
 		return tela;
 	},
-	"item do plano de risco": () => doPlano("DetailPlanRiskItem", "detailItem", "planRiskItem", "planRiskItemField"),
-	"subitem do plano de risco": () => doPlano("subitem/DetailPlanRiskSubItem", "detailSubItem", "planRiskSubItem", "planRiskSubItemField")
+	"item do plano de risco": () => doPlano("DetailPlanRiskItem", "detailItem", "itemUpdated", "planRiskItem", "planRiskItemField"),
+	"subitem do plano de risco": () => doPlano("subitem/DetailPlanRiskSubItem", "detailSubItem", "subitemUpdated", "planRiskSubItem", "planRiskSubItemField")
 };
 
-async function doPlano(arquivo, evento, item, lista) {
+async function doPlano(arquivo, evento, salvo, item, lista) {
 	const tela = await abrir(VISOES + "plan/item/" + arquivo + ".jsx", { ...local, params: { planRiskId: 1, itemId: 5, subItemId: 6 } });
 	tela.store("PlanRiskItem").responder("detailItem", { data: { id: 5, name: "Item", planRiskItemField: [] } });
 	tela.store("PlanRiskItem").responder(evento, { data: { id: 5, name: "Item", [lista]: copia() } });
 	tela.alterar = () => tela.instancia.onEdit();
 	tela.cancelar = () => tela.instancia.offEdit();
+	const store = tela.store("PlanRiskItem");
+	tela.aceitar = () => {
+		store.enviados.splice(0);
+		store.responder(salvo, { data: { id: 5 } });
+		assert.equal(store.enviados.length, 1, "Consulta o item salvo uma só vez");
+		assert.equal(tela.textoDoLink(A.fileLink), A.description, "Volta para a visualização sem esperar a consulta");
+		store.responder(evento, { data: { id: 5, name: "Outro", [lista]: copia() } });
+	};
 	const clicarEmSalvar = tela.salvar;
 	tela.salvar = () => {
 		clicarEmSalvar();
@@ -164,6 +174,17 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 			assert.equal(tela.textoDoLink(A.fileLink), "A");
 		} finally {
 			campos = CAMPOS;
+		}
+	});
+
+	test(nome + ": salvar várias vezes avisa uma vez em cada", async () => {
+		const tela = await naEdicao();
+		for (let vez = 1; vez <= 3; vez++) {
+			assert.deepEqual(resumo(tela.salvar()), CAMPOS);
+			tela.aceitar();
+			assert.equal(tela.sucessos.length, vez);
+			assert.equal(tela.elemento.querySelector("form"), null, "Volta para a visualização");
+			tela.alterar();
 		}
 	});
 

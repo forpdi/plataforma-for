@@ -26,7 +26,7 @@ function criarStore() {
 	const store = {
 		enviados: [],
 		on: (evento, funcao, dono) => ouvintes.push({ evento, funcao, dono }),
-		off: () => ouvintes.splice(0),
+		off: (evento, funcao, dono) => ouvintes.splice(0, ouvintes.length, ...ouvintes.filter(o => o.dono !== dono)),
 		dispatch: pedido => store.enviados.push(pedido),
 		responder: (evento, dados) => ouvintes.filter(o => o.evento === evento).forEach(o => o.funcao.call(o.dono, dados))
 	};
@@ -87,10 +87,11 @@ export async function abrir(arquivo, propriedades = {}) {
 
 	const Tela = carregar(path.join(raiz, arquivo)).default;
 	const avisos = [];
+	const sucessos = [];
 	const contexto = {
 		roles: { ADMIN: true, MANAGER: true, COLABORATOR: true }, permissions: [], accessLevel: 100, policy: { id: 1, name: "Política" }, planRisk: { id: 1, name: "Plano", attributes: { id: 1, name: "Plano" } },
 		router: { push() {}, isActive: () => false, createHref: destino => "#" + destino }, tabPanel: { addTab() {}, removeTabByPath() {}, state: { tabs: [] } },
-		toastr: { addAlertError: texto => avisos.push(texto), addAlertSuccess() {} }
+		toastr: { addAlertError: texto => avisos.push(texto), addAlertSuccess: texto => sucessos.push(texto) }
 	};
 	const Contexto = React.createClass({
 		childContextTypes: Object.fromEntries(Object.keys(contexto).map(nome => [nome, React.PropTypes.any])),
@@ -108,7 +109,7 @@ export async function abrir(arquivo, propriedades = {}) {
 			|| [...no.querySelectorAll("input[type=text]")].some(i => i.defaultValue === titulo));
 	const clicar = (titulo, seletor) => Simulate.click(campo(titulo).querySelector(seletor));
 	return {
-		instancia, avisos, elemento,
+		instancia, avisos, sucessos, elemento,
 		store: nome => [...stores].find(([caminho]) => caminho.endsWith("/" + nome + ".jsx"))[1],
 		editar: titulo => clicar(titulo, ".mdi-pencil"),
 		excluir: titulo => clicar(titulo, ".mdi-delete"),
