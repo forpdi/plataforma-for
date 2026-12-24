@@ -138,6 +138,24 @@ public class UnitControllerTest {
 		assertTrue(vinculos(processo).isEmpty());
 	}
 
+	/** A cópia de uma unidade em outro plano usa os mesmos processos, que sumiam dela com a exclusão da original. */
+	@Test
+	public void processoUsadoPorOutraUnidadePassaParaEla() {
+		Unit excluida = unidade("excluida");
+		Unit criadora = unidade("criadora");
+		Unit copia = unidade("copia");
+		Process processo = processo(criadora, excluida, criadora, copia);
+		excluida.setDeleted(true); // o vínculo ficou de uma versão anterior
+		cenario.salvar(excluida);
+		cenario.como(chefe);
+		assertTrue(cenario.executar(UnitController.class, "deleteUnit", criadora.getId()).sucesso());
+		assertFalse(ler(processo).isDeleted());
+		assertEquals("Quem pode editar", copia.getId(), ler(processo).getUnitCreator().getId());
+		assertTrue(cenario.executar(UnitController.class, "deleteUnit", copia.getId()).sucesso());
+		assertTrue(ler(processo).isDeleted());
+		assertTrue(vinculos(processo).isEmpty());
+	}
+
 	@Test
 	@SuppressWarnings("unchecked")
 	public void duplicarUnidadeCopiaCadaIncidenteParaOSeuRisco() {

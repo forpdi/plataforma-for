@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.LinkedList;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -199,20 +200,28 @@ public class ProcessBS extends HibernateBusiness {
 	
 
 	/**
-	 * Desfaz os vínculos de uma unidade que será excluída. Só os processos criados
-	 * por ela são excluídos; os demais pertencem a outras unidades.
+	 * Desfaz os vínculos de uma unidade que será excluída. Um processo criado por ela passa para
+	 * outra unidade que o use, como a cópia dela em outro plano, e só é excluído se não houver nenhuma.
 	 */
 	public void removeUnit(Unit unit) {
 		Criteria criteria = this.dao.newCriteria(ProcessUnit.class)
 				.add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("unit", unit));
 		for (ProcessUnit processUnit : this.dao.findByCriteria(criteria, ProcessUnit.class)) {
-			Unit creator = processUnit.getProcess().getUnitCreator();
-			if (creator != null && creator.getId().equals(unit.getId())) {
-				this.deleteProcess(processUnit.getProcess());
+			Process process = processUnit.getProcess();
+			processUnit.setDeleted(true);
+			this.persist(processUnit);
+			if (process.getUnitCreator() == null || !process.getUnitCreator().getId().equals(unit.getId())) {
+				continue;
+			}
+			Unit heir = this.getProcessUnitsByProcess(process).stream().map(ProcessUnit::getUnit)
+					.filter(other -> !other.isDeleted() && !other.getId().equals(unit.getId()))
+					.min(Comparator.comparing(Unit::getId)).orElse(null);
+			if (heir == null) {
+				this.deleteProcess(process);
 			} else {
-				processUnit.setDeleted(true);
-				this.persist(processUnit);
+				process.setUnitCreator(heir);
+				this.persist(process);
 			}
 		}
 	}
