@@ -52,6 +52,7 @@ export default React.createClass({
 			loading: false,
 			totalField: null,
 			totalCountFields: [],
+			typed: {}, // as datas e os totais, que não ficam nos campos
 			users: []
 		};
 	},
@@ -59,8 +60,10 @@ export default React.createClass({
 	newTable(evt){
     	this.setState({
     		adding: true,
-    		hide: false
-    	});    	
+    		hide: false,
+    		editingId: undefined,
+    		typed: {}
+    	});
 	},
 
 	onKeyUp(evt){		
@@ -75,41 +78,9 @@ export default React.createClass({
 		this.setState({
     		adding: false,
     	});
-    	TableStore.on('tableSaved', model => {
-    		if (!model.responseText) {
-	    		var tableInstance = model.data;
-	    		if (this.state.tableFields.id == tableInstance.tableFieldsId){
-					this.state.tableFields.tableInstances.push(tableInstance);
-					this.setState({
-						adding: false
-					});
-	    		}				
-				
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.informationSaved"));
-			}
-		}, this);
-		TableStore.on("tableUpdated", model => {
-			if (!model.responseText) {
-				this.state.tableFields.tableInstances[this.state.idx] = model.data;
-				this.setState({
-					loading: false
-				});
-
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.edited"));
-			}
-		},this);
-		TableStore.on("tableDeleted", model => {			
-			if (!model.responseText) {
-				var tableInstance = model.data;
-				if (this.state.tableFields.id == tableInstance.tableFieldsId)
-	    			this.state.tableFields.tableInstances.splice(this.state.idx,1);
-				this.setState({
-					loading: false
-				});
-				
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.deletion"));
-			}
-		},this);
+    	TableStore.on('tableSaved', this.onResponse.bind(this, "label.success.informationSaved"), this);
+    	TableStore.on("tableUpdated", this.onResponse.bind(this, "label.success.edited"), this);
+    	TableStore.on("tableDeleted", this.onResponse.bind(this, "label.success.deletion"), this);
 
 		UserStore.on("retrieve-user", (model) => {
 			this.setState({
@@ -128,9 +99,51 @@ export default React.createClass({
 		});
 	},
 
+	/** A resposta chega a todas as tabelas da tela. */
+	onResponse(message, response) {
+		if (!response.data) {
+			if (this.waiting) {
+				this.waiting = false;
+				this.setState({ loading: false });
+				this.context.toastr.addAlertError((response.responseJSON || {}).message || Messages.get("label.form.error"));
+			}
+			return;
+		}
+		const row = response.data;
+		if (row.tableFieldsId != this.state.tableFields.id) {
+			return;
+		}
+		this.waiting = false;
+		const rows = this.state.tableFields.tableInstances;
+		const position = _.findIndex(rows, ({ id }) => id == row.id);
+		if (row.deleted) {
+			position >= 0 && rows.splice(position, 1);
+		} else {
+			rows.splice(position >= 0 ? position : rows.length, 1, row);
+		}
+		this.setState({ loading: false });
+		this.cancelNewTable();
+		this.context.toastr.addAlertSuccess(Messages.get(message));
+	},
+
+	send(dispatch) {
+		if (!this.waiting) {
+			dispatch();
+			this.waiting = true;
+		}
+	},
+
+	/** O valor da linha nesta coluna. As colunas excluídas deixam valores, por isso a posição não serve. */
+	valueOf(row, structure) {
+		const found = _.find(row.tableValues, ({ tableStructure }) => tableStructure.id == structure.id);
+		return found && found.value;
+	},
+
 	cancelNewTable(){
 		this.setState({
-    		adding: false
+    		adding: false,
+    		editingId: undefined,
+    		typed: {}
     	});
 	},
 
@@ -139,34 +152,37 @@ export default React.createClass({
 		UserStore.off(null, null, this);
 	},
 
+	/** O que foi preenchido em cada coluna. O seletor de data só guarda o valor em "typed". */
+	readValues(prefix) {
+		return this.state.tableFields.tableStructures.map((model, idx) => {
+			const field = this.refs[prefix + idx];
+			const value = typeof field.getValue == 'function' ? field.getValue() : field.value;
+			return {
+				value: value === undefined ? field.props.fieldDef.value : value,
+				tableStructure: {
+					id: model.id,
+					optionsField: model.optionsField && model.optionsField.length>0 ? 
+								  model.optionsField : undefined, //insere as opções do selectBox no campo a ser salvo. Se remover isto o selectbox vira input
+					type: model.type
+				}
+			};
+		});
+	},
+
 	acceptNewTable(){
-		var tableValues = [];		
-		if (this.state.tableFields.tableStructures.length > 0) {
-			this.state.tableFields.tableStructures.map((model, idx) => {				
-				tableValues.push({
-					value: this.refs['tabValue' + idx].value || this.refs['tabValue'+idx].getValue() || this.refs['tabValue'+idx].props.fieldDef.value,
-					tableStructure: {
-						id: this.state.tableFields.tableStructures[idx].id,
-						optionsField: model.optionsField && model.optionsField.length>0 ? 
-									  model.optionsField : undefined, //insere as opções do selectBox no campo a ser salvo. Se remover isto o selectbox vira input
-						type: model.type
-					}
-				});
-			});
-		}
-		
+		const tableValues = this.readValues("tabValue").map(item => _.extend(item, { value: item.value || undefined }));
+
 		if(NewFieldValidation.tableNewInstanceValidate(tableValues)) { 
 			var tableInstance = {
 				tableValues: tableValues,
 				tableFieldsId: this.state.tableFields.id
 			};			
-			this.props.newFunc(tableInstance);
+			this.send(() => this.props.newFunc(tableInstance));
 		} else {
-			this.state.tableFields.tableStructures.map((model, idx) => { 
-				if(document.getElementById("field-" + model.label).value == ""){
-					document.getElementById("field-" + model.label).className = "form-control borderError";
-				} else{
-					document.getElementById("field-" + model.label).className = "form-control";
+			this.state.tableFields.tableStructures.forEach((model, idx) => {
+				const field = document.getElementById("field-" + model.label);
+				if (field) { // as colunas de opção não têm esse campo
+					field.className = field.value == "" ? "form-control borderError" : "form-control";
 				}
 			});
 
@@ -174,54 +190,38 @@ export default React.createClass({
 		}
 	},
 
-	deleteTable(id, idx,evt){
+	deleteTable(id){
 		var msg = Messages.get("label.generalDeleteConfirmation");
 		
 		Modal.confirmCancelCustom(() => {
 			Modal.hide();
-			this.setState({
-				loading: true,
-				idx: idx //index a ser deletado
-			});
-			TableStore.dispatch({
-				action: TableStore.ACTION_DELETE,
-				data: {
-					id: id
-				}
+			this.send(() => {
+				this.setState({
+					loading: true
+				});
+				TableStore.dispatch({
+					action: TableStore.ACTION_DELETE,
+					data: {
+						id: id
+					}
+				});
 			});
 		},msg,()=>{Modal.hide()});
 	},
 
-	acceptedEditTable(id,idx){
-		const editValue = idx => {
-			const field = this.refs['edit-tabValue'+idx];
-			const value = typeof field.getValue == 'function' ? field.getValue() : field.value;
-			return value === undefined ? field.props.fieldDef.value : value; // o seletor de data só guarda o valor no fieldDef
-		};
-		const tableValues = this.state.tableFields.tableStructures.map((model, idx) => ({
-			value: editValue(idx),
-			tableStructure: {
-				id: model.id,
-				optionsField: model.optionsField && model.optionsField.length>0 ? 
-							  model.optionsField : undefined, //insere as opções do selectBox no campo a ser salvo. Se remover isto o selectbox vira input
-				type: model.type
-			}
-		}));
+	acceptedEditTable(){
+		const tableValues = this.readValues("edit-tabValue");
 		if(!NewFieldValidation.tableNewInstanceValidate(tableValues)){
 			this.context.toastr.addAlertError(Messages.get("label.error.completeAllFields"));
 			return;
 		}
-		tableValues.forEach(({ value }, idx) => {
-			this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value = value;
-		});
 		var tableInstance = {
-			id: this.state.tableFields.tableInstances[this.state.editingIdx].id,
+			id: this.state.editingId,
 			tableValues: tableValues,
 			tableFieldsId: this.state.tableFields.id
 		};
 		
-		this.props.newFunc(tableInstance);
-		this.rejectedEditTable();
+		this.send(() => this.props.newFunc(tableInstance));
 	},
 
 	hideFields() {
@@ -230,24 +230,23 @@ export default React.createClass({
 		})
 	},
 
-	rejectedEditTable(oldTableFields,idx, id){
+	editTable(id){
 		this.setState({
-			editingIdx: undefined
+			adding: false,
+			editingId: id,
+			typed: {}
 		});
 	},
 
-	editTable(id, idx, evt){
-		this.setState({
-			editingIdx: idx
-		});
+	onChangeDateField(ref, data){
+		this.keepTyped(ref, data ? data.format('DD/MM/YYYY') : "");
 	},
 
-	onChangeDateField(ref, data){		
-		this.refs[ref].props.fieldDef.value = data.format('DD/MM/YYYY');
-		this.refs[ref].forceUpdate();
+	keepTyped(ref, value) {
+		this.setState({ typed: _.extend({}, this.state.typed, { [ref]: value }) });
 	},
 
-	renderEditing(){
+	renderEditing(row){
 		this.state.totalCountFields = [];		
 		return(			
 			<tr key='new-table'>
@@ -259,6 +258,8 @@ export default React.createClass({
 						if(model.type == AttributeTypes.TOTAL_FIELD){
 							this.state.editTotalField = idx;
 						}
+						const stored = this.valueOf(row, model);
+						const typed = this.state.typed["edit-tabValue"+idx];
 						var field = {
 							id: model.id,
 							label: "",
@@ -271,8 +272,8 @@ export default React.createClass({
 											this.onChangeDateField.bind(this,"edit-tabValue"+idx) :
 											model.isInTotal ? this.onEditTotalChange:
 											 _.noop),
-							value: this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value,
-							editModeValue: withComma(this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value)
+							value: typed === undefined ? stored : typed,
+							editModeValue: withComma(stored)
 						};
 						
 						return(
@@ -283,9 +284,9 @@ export default React.createClass({
 										name={"edit-tabValue"+idx}
 										id={"edit-tabValue"+idx}
 										ref={"edit-tabValue"+idx}
-										defaultValue={this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value}>
+										defaultValue={stored}>
 											<option key={'field-opt-'}/>
-											{currentOption(this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value,
+											{currentOption(stored,
 												model.optionsField.map(option => option.label))}
 											{model.optionsField.map((opt,id) => {
 												return (
@@ -318,7 +319,7 @@ export default React.createClass({
 				<td className="edit-budget-col cursorDefault">				
                     <div className='tableFieldIcons'>
                        		<span className='mdi mdi-check accepted-budget' onClick={this.acceptedEditTable} title={Messages.get("label.submitLabel")}></span>
-                      		<span className='mdi mdi-close reject-budget' onClick={this.rejectedEditTable} title={Messages.get("label.cancel")}></span>
+                      		<span className='mdi mdi-close reject-budget' onClick={this.cancelNewTable} title={Messages.get("label.cancel")}></span>
                    	</div>
 	            </td>
 			</tr>
@@ -334,8 +335,7 @@ export default React.createClass({
 				total += Number(value);
 			}
 		});		
-		this.refs['tabValue'+this.state.totalField].props.fieldDef.value = total;
-		this.refs['tabValue'+this.state.totalField].forceUpdate();
+		this.keepTyped('tabValue'+this.state.totalField, total);
 	},
 	onEditTotalChange(id,i){
 		var total = 0;
@@ -346,8 +346,7 @@ export default React.createClass({
 				total += Number(value);
 			}
 		});
-		this.refs['edit-tabValue'+this.state.editTotalField].props.fieldDef.value = total;	
-		this.refs['edit-tabValue'+this.state.editTotalField].forceUpdate();
+		this.keepTyped('edit-tabValue'+this.state.editTotalField, total);
 	},
 	onlyNumber(evt){
  		var key = evt.which;
@@ -386,7 +385,8 @@ export default React.createClass({
 							onChange: (model.type == AttributeTypes.DATE_FIELD ? 
 											this.onChangeDateField.bind(this,"tabValue"+idx) :
 											model.isInTotal ? this.onTotalChange :
-											 _.noop)
+											 _.noop),
+							value: this.state.typed["tabValue"+idx]
 						};
 						return(
 							<td key={"value-"+idx}>
@@ -524,13 +524,14 @@ export default React.createClass({
 					<tbody>
 						{this.state.adding ? this.renderNewTable() : undefined}
 						{!this.state.hide ? this.state.tableFields.tableInstances.map((model, idx) => {
-							if(idx == this.state.editingIdx){
-								return(this.renderEditing());
+							if(model.id == this.state.editingId){
+								return(this.renderEditing(model));
 							} else {								
 								return(
-									<tr key={"tableField-"+idx}>
-										{model.tableValues.length >0 ?
-											model.tableValues.map((mod, id) => {
+									<tr key={"tableField-"+model.id}>
+										{this.state.tableFields.tableStructures.length >0 ?
+											this.state.tableFields.tableStructures.map((tableStructure, id) => {
+												const mod = { tableStructure, value: this.valueOf(model, tableStructure) };
 												if(mod.tableStructure.type == AttributeTypes.RESPONSIBLE_FIELD){
 													const user = _.find(this.state.users, user => user.id == mod.value);
 													return (
@@ -559,8 +560,8 @@ export default React.createClass({
 										{(this.context.roles.MANAGER || _.contains(this.context.permissions, 
 											PermissionsTypes.MANAGE_DOCUMENT_PERMISSION)) && !this.context.planMacro.get("archived") ?
 											<td id={'optionsTable'+model.id} ref={'optionsTable'+model.id} className=" tableFieldIcons edit-budget-col cursorDefault floatRight">
-												<span className='mdi mdi-pencil cursorPointer' id={'edit-table-button-'+model.id} ref={'edit-table-button-'+model.id} onClick={this.editTable.bind(this,model.id,idx)} />
-												<span className='mdi mdi-delete cursorPointer' id={'delete-table-button-'+model.id} ref={'delete-table-button-'+model.id} onClick={this.deleteTable.bind(this,model.id,idx)} />
+												<span className='mdi mdi-pencil cursorPointer' id={'edit-table-button-'+model.id} ref={'edit-table-button-'+model.id} onClick={this.editTable.bind(this,model.id)} />
+												<span className='mdi mdi-delete cursorPointer' id={'delete-table-button-'+model.id} ref={'delete-table-button-'+model.id} onClick={this.deleteTable.bind(this,model.id)} />
 											</td>
 										:""}
 									</tr>
