@@ -164,20 +164,22 @@ public class SecurityFilter implements Filter {
 			super(response);
 		}
 
-		private static boolean isBlocked(String name) {
-			return name.toLowerCase(Locale.ROOT).startsWith("access-control-") || "P3P".equalsIgnoreCase(name);
+		/** A anotação NoCache deixaria o navegador guardar a resposta em disco: vale o no-store deste filtro. */
+		private static boolean isBlocked(String name, String value) {
+			return name.toLowerCase(Locale.ROOT).startsWith("access-control-") || "P3P".equalsIgnoreCase(name)
+					|| "Cache-Control".equalsIgnoreCase(name) && value.contains("no-cache");
 		}
 
 		@Override
 		public void setHeader(String name, String value) {
-			if (!isBlocked(name)) {
+			if (!isBlocked(name, value)) {
 				super.setHeader(name, value);
 			}
 		}
 
 		@Override
 		public void addHeader(String name, String value) {
-			if (!isBlocked(name)) {
+			if (!isBlocked(name, value)) {
 				super.addHeader(name, value);
 			}
 		}

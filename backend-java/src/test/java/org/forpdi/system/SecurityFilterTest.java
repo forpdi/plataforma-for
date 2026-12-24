@@ -100,11 +100,14 @@ public class SecurityFilterTest {
 			((HttpServletResponse) resposta).setHeader("Access-Control-Allow-Origin", "*");
 			((HttpServletResponse) resposta).addHeader("access-control-allow-credentials", "true");
 			((HttpServletResponse) resposta).setHeader("X-Outro", "1");
+			((HttpServletResponse) resposta).setHeader("Cache-Control", "private, no-cache, must-revalidate");
 		};
 		new SecurityFilter().doFilter(requisicao("GET"), response, aplicacao);
 		Mockito.verify(response).setHeader("X-Content-Type-Options", "nosniff");
 		Mockito.verify(response).setHeader("X-Frame-Options", "DENY");
 		Mockito.verify(response).setHeader("X-Outro", "1");
+		Mockito.verify(response).setHeader("Cache-Control", "no-store");
+		Mockito.verify(response, Mockito.never()).setHeader("Cache-Control", "private, no-cache, must-revalidate");
 		Mockito.verify(response, Mockito.never()).setHeader(Mockito.startsWith("Access-Control"), Mockito.any());
 		Mockito.verify(response, Mockito.never()).addHeader(Mockito.startsWith("access-control"), Mockito.any());
 	}
