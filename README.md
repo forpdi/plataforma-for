@@ -183,10 +183,13 @@ docker compose up -d --wait forpdi-database
 docker compose exec -T forpdi-database sh -c \
   'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco-utf8.sql
 
-docker compose up -d --build
+docker compose build
+# Restaure os arquivos antes de iniciar o sistema, que tira os anexos antigos da pasta pública.
 # Um arquivo vazio indica que a pasta não existia.
-[ ! -s ../imagens.tar ] || docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
-[ ! -s ../arquivos.tar ] || docker compose exec -T forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
+[ ! -s ../imagens.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
+[ ! -s ../arquivos.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
+
+docker compose up -d
 ```
 
 Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
@@ -196,7 +199,7 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
 2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
-4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono.
+4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
 5. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima e feche as portas 8009, 8080, 9990 e 3306 para a rede.
 6. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
 
@@ -208,6 +211,7 @@ Na primeira inicialização:
 - Todos precisam entrar de novo. As senhas continuam valendo e são regravadas com um algoritmo mais forte no próximo acesso.
 - A senha padrão `12345` do administrador é trocada pela de `ADMIN_INITIAL_PASSWORD` ou por uma aleatória, escrita no log. As contas `gustavo@`, `everton@` e `guilherme@forpdi.org` perdem o acesso se ainda usarem essa senha.
 - A senha de quem participa de uma só instituição passa a valer apenas nela. Se a pessoa for vinculada a outra, precisa criar uma nova senha em "Esqueceu sua senha?" para entrar nela, porque não há como saber se foi um administrador que definiu a atual.
+- Os anexos antigos saem da pasta pública, onde abriam sem login e com nomes previsíveis. Se os arquivos forem copiados depois, reinicie o sistema.
 - Processos, estruturas e anexos sem instituição são associados à única instituição que os utiliza. O log avisa quando não é possível definir. **Um anexo sem instituição deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 
 Confira também:
@@ -215,8 +219,9 @@ Confira também:
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
 - O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e `fbkupload` no código.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
-- As imagens (fotos, logotipos e as dos textos) e os anexos antigos dos planos ficam na pasta `/upload` e abrem para quem souber o endereço. Os anexos novos ficam em `STORE_FILES` e só abrem para quem entra na instituição.
-- A exportação de planos não leva os arquivos anexados. Ao importar em outra instituição, os anexos novos são ignorados, com um aviso no log.
+- As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
+- A exportação de planos não leva os arquivos anexados. Os anexos de outra instituição ou exportados por uma versão anterior são ignorados na importação, com um aviso no log.
+- Datas de metas, indicadores e documentos salvas no fim do mês podiam ser gravadas com outro dia. Confira as que caem nos primeiros dias de um mês.
 
 ## Licença
 

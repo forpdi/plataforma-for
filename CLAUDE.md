@@ -170,7 +170,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 
 ### Arquivos, backup e PDF
 
-- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição.
+- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, a cada inicialização, os anexos das versões anteriores.
 - Datas digitadas ou exibidas usam `BrazilianDate`. `GeneralUtils.DATE_FORMAT` mudou de formato nas versões novas do Java.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
 - `BackupAndRestoreHelper` exporta e importa **somente dados do ForPDI**, entidade por entidade. Uma entidade nova ligada a `PlanMacro` precisa ser incluída à mão na exportação e na importação.
