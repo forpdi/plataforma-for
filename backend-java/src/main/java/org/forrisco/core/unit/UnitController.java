@@ -131,6 +131,10 @@ public class UnitController extends AbstractController {
 				this.fail("O plano de risco ou a unidade pai não foi encontrada.");
 				return;
 			}
+			if (!planRisk.getId().equals(parent.getPlanRisk().getId())) {
+				this.fail("A subunidade precisa ser do mesmo plano de risco da unidade pai.");
+				return;
+			}
 
 			this.transactions.runExclusively(planRisk, parent, () -> {
 				unit.setId(null);

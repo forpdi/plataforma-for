@@ -421,6 +421,15 @@ public class ItensTest {
 		assertEquals("Só ficam os graus de quem salvou por último", 1, ativos(RiskLevel.class));
 	}
 
+	@Test
+	public void subunidadeFicaNoPlanoDaUnidadePai() {
+		Unit subunidade = massa.novo(Unit.class);
+		subunidade.setParent(massa.um(Unit.class));
+		subunidade.setPlanRisk(cenario.salvar(massa.novo(PlanRisk.class)));
+		assertEquals(400, cenario.executar(UnitController.class, "saveSub", subunidade).status());
+		assertEquals(1, ativos(Unit.class));
+	}
+
 	/** A tela de quem edita ainda mostra o registro que outra pessoa acabou de excluir. */
 	@Test
 	public void editarNaoReativaOQueFoiExcluido() throws Exception {
