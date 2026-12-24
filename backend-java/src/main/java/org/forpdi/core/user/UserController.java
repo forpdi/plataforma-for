@@ -1,6 +1,8 @@
 package org.forpdi.core.user;
 
 import java.net.UnknownHostException;
+import org.apache.commons.fileupload.FileUploadException;
+
 import com.controladora.base.Controladora;
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletRequest;
@@ -35,7 +37,6 @@ import br.com.caelum.vraptor.boilerplate.NoCache;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 import br.com.caelum.vraptor.boilerplate.util.CryptManager;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
-import br.com.caelum.vraptor.boilerplate.util.StoragerUtils;
 
 /**
  * @author Renato R. R. de Oliveira
@@ -1133,29 +1134,17 @@ public class UserController extends AbstractController {
 	 */
 	@Post("api/file/upload")
 	@NoCache
+	@Permissioned
 	public void uploadFile() {
-
-		try {			
-			Controladora control = new Controladora(this.request.getServletContext());
-			String fileUrl = control.enviaArquivo(this.request,this.response);
-			this.success(fileUrl);
-		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			 this.fail(ex.getMessage());
-		} finally {
-			this.result.nothing(); 
-		}
-		/**
 		try {
-			String fileUrl = StoragerUtils.pipeMultipartFile(this.request.getInputStream(),
-					this.request.getContentType(), this.response);
-			this.success(fileUrl);
+			this.success(new Controladora(this.request.getServletContext()).enviaArquivo(this.request));
+		} catch (IllegalArgumentException | FileUploadException ex) {
+			LOGGER.warn("Upload recusado: " + ex.getMessage());
+			this.fail("O arquivo não foi aceito. Verifique o tipo e o tamanho.");
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			// this.fail(ex.getMessage());
-		} finally {
-			this.result.nothing();
-		}**/
+			LOGGER.error("Erro ao gravar o arquivo enviado.", ex);
+			this.fail("Não foi possível gravar o arquivo.");
+		}
 	}
 
 	/**
