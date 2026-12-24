@@ -34,8 +34,8 @@ import org.w3c.dom.Element;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
-import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.BeforeDestroyed;
 import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
@@ -160,15 +160,14 @@ public class ApplicationSetupTest {
 				return null;
 			}).when(contexto).removeAttribute(SecurityFilter.UPDATING);
 			ApplicationSetup setup = new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
-			setup.stopAtShutdown(); // antes de iniciar, não há o que esperar
+			setup.stopAtShutdown(contexto); // antes de iniciar, não há o que esperar
 			setup.initializeAtStartup(contexto);
-			setup.stopAtShutdown();
+			setup.stopAtShutdown(contexto);
 			Assert.assertFalse(setup.mover.isAlive());
 			Assert.assertTrue("O resto fica para a próxima inicialização", publica.list().length > 0);
 		} finally {
 			System.clearProperty("store.files");
 		}
-		Assert.assertNotNull(ApplicationSetup.class.getMethod("stopAtShutdown").getAnnotation(PreDestroy.class));
 	}
 
 	/** Sem o qualificador, o método também rodaria no desligamento. */
@@ -177,6 +176,9 @@ public class ApplicationSetupTest {
 		Initialized evento = ApplicationSetup.class.getMethod("initializeAtStartup", ServletContext.class)
 				.getParameters()[0].getAnnotation(Initialized.class);
 		Assert.assertEquals(ApplicationScoped.class, evento.value());
+		BeforeDestroyed fim = ApplicationSetup.class.getMethod("stopAtShutdown", ServletContext.class)
+				.getParameters()[0].getAnnotation(BeforeDestroyed.class);
+		Assert.assertEquals("Antes que o SessionFactory feche", ApplicationScoped.class, fim.value());
 	}
 
 	private static ServiceRegistryImplementor servicosCom(EventListenerRegistry registro) {

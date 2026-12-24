@@ -2,9 +2,9 @@ package org.forpdi.system.factory;
 
 import java.util.concurrent.TimeUnit;
 
-import jakarta.annotation.PreDestroy;
 import jakarta.ejb.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.BeforeDestroyed;
 import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.spi.BeanManager;
@@ -82,9 +82,11 @@ public class ApplicationSetup {
 		this.mover.start();
 	}
 
-	/** Sem isto, uma nova implantação começaria com a mudança anterior ainda em andamento. */
-	@PreDestroy
-	public void stopAtShutdown() {
+	/**
+	 * Sem isto, uma nova implantação começaria com a mudança anterior ainda em andamento. Um
+	 * PreDestroy não serve: o SessionFactory já poderia estar fechado.
+	 */
+	public void stopAtShutdown(@Observes @BeforeDestroyed(ApplicationScoped.class) ServletContext context) {
 		if (this.mover == null) {
 			return;
 		}
