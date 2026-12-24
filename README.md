@@ -45,6 +45,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
 - No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
 - Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
+- Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly.
 - Faça backup dos volumes `banco`, `arquivos` e `imagens`.
 - As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`.
@@ -173,7 +174,7 @@ docker compose exec -T forpdi-backend tar -C /var/forpdi/files -cf - . > ../arqu
 docker compose stop
 ```
 
-Atualize o código, crie o `.env` como em [Instalação com Docker](#instalação-com-docker) e restaure:
+Atualize o código, crie o `.env` como em [Instalação com Docker](#instalação-com-docker), com os dados do servidor de e-mail (`SMTP_*`), e restaure:
 
 ```shell
 # As tabelas antigas eram latin1, que não aceita símbolos como ≥ e →.
