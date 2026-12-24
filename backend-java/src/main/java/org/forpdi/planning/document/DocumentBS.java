@@ -1408,7 +1408,7 @@ public class DocumentBS extends HibernateBusiness {
 							table.addCell(new Paragraph(FormatValue.NUMERIC.format(tv.getValue()), textoTabela));
 						}
 					} else if (tv.getTableStructure().getType().equals(ResponsibleField.class.getCanonicalName())) {
-						table.addCell(new Paragraph(this.userBS.existsByUser(Long.valueOf(tv.getValue())).getName(),
+						table.addCell(new Paragraph(this.userBS.nameOf(tv.getValue()),
 								textoTabela));
 					} else {
 						table.addCell(new Paragraph(tv.getValue(), textoTabela));
@@ -1432,7 +1432,7 @@ public class DocumentBS extends HibernateBusiness {
 					} else if (tv.getTableStructure().getType().equals(Percentage.class.getCanonicalName())) {
 						cellContent = new Paragraph(FormatValue.PERCENTAGE.format(tv.getValue()), textoTabela);
 					} else if (tv.getTableStructure().getType().equals(ResponsibleField.class.getCanonicalName())) {
-						cellContent = new Paragraph(this.userBS.existsByUser(Long.valueOf(tv.getValue())).getName(),
+						cellContent = new Paragraph(this.userBS.nameOf(tv.getValue()),
 								textoTabela);
 					} else {
 						cellContent = new Paragraph(tv.getValue(), textoTabela);

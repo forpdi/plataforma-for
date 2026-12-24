@@ -132,10 +132,12 @@ public class StructureController extends AbstractController {
 					FileOutputStream copyStream = new FileOutputStream(temp);
 					GeneralUtils.streamingPipe(file.getFile(), copyStream);
 					copyStream.close();
-					Structure structure = this.bs.importStructure(temp);
-					temp.delete();
-					structure.setCompany(this.domain.getCompany());
-					this.bs.persist(structure);
+					Structure structure;
+					try {
+						structure = this.bs.importStructure(temp);
+					} finally {
+						temp.delete();
+					}
 					this.success(structure);
 				}
 			}
@@ -587,7 +589,9 @@ public class StructureController extends AbstractController {
 					urlAux = domain.getBaseUrl() + "/" + url;
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
+					if (companyUser == null) {
+						LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", userId);
+					} else if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.ATTRIBUTED_RESPONSIBLE,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
@@ -607,7 +611,9 @@ public class StructureController extends AbstractController {
 					urlAux = domain.getBaseUrl() + "/" + url;
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
+					if (companyUser == null) {
+						LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", userId);
+					} else if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.DATE_ATTRIBUTE_UPDATED,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
@@ -781,7 +787,9 @@ public class StructureController extends AbstractController {
 					url = domain.getBaseUrl() + "/" + aux;
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(
 							this.userBS.existsByUser(Long.parseLong(userId)), this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
+					if (companyUser == null) {
+						LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", userId);
+					} else if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 							.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.GOAL_CLOSED, levelInstance.getName(),
 								null, Long.parseLong(userId), url);
@@ -809,7 +817,9 @@ public class StructureController extends AbstractController {
 					url = domain.getBaseUrl() + "/" + aux;
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(
 							this.userBS.existsByUser(Long.parseLong(userId)), this.domain.getCompany());
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
+					if (companyUser == null) {
+						LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", userId);
+					} else if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 							.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.GOAL_OPENED, levelInstance.getName(),
 								null, Long.parseLong(userId), url);

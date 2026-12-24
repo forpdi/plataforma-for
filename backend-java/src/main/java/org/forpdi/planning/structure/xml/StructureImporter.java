@@ -16,6 +16,7 @@ import org.dom4j.Element;
 import org.dom4j.Node;
 import org.dom4j.io.SAXReader;
 import org.dom4j.tree.AbstractAttribute;
+import org.forpdi.core.company.Company;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.schedule.Schedule;
@@ -39,6 +40,7 @@ public class StructureImporter implements TransactionalOperation {
 
 	protected StructureBeans.Structure readedStructure;
 	private Structure savedStructure;
+	private final Company company;
 
 	/**
 	 * Importa estrutura do plano (arquivo xml)
@@ -46,9 +48,12 @@ public class StructureImporter implements TransactionalOperation {
 	 * 		Arquivo que contem a estrutura
 	 * @param schema
 	 * 			Schema para validação
+	 * @param company
+	 * 			Instituição dona da estrutura
 	 * @throws Exception
 	 */
-	public StructureImporter(InputStream xmlIS, String schema) throws Exception {
+	public StructureImporter(InputStream xmlIS, String schema, Company company) throws Exception {
+		this.company = company;
 		StringBuffer xmlFile = new StringBuffer();
 		BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(xmlIS, Charset.forName("UTF-8")));
 		String line = null;
@@ -98,6 +103,7 @@ public class StructureImporter implements TransactionalOperation {
 	public void execute(Session session) throws HibernateException {
 		AttributeTypeMap types = new AttributeTypeMap();
 		Structure structure = new Structure();
+		structure.setCompany(this.company);
 		structure.setDeleted(false);
 		structure.setDescription(this.readedStructure.description);
 		structure.setName(this.readedStructure.name);

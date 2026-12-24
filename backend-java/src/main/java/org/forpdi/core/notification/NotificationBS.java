@@ -71,6 +71,10 @@ public class NotificationBS extends HibernateBusiness {
 		users.setList(new ArrayList<User>());
 		if (userId != null) {
 			User user = this.userBS.existsByUser(userId);
+			if (user == null) {
+				LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", userId);
+				return;
+			}
 			users.getList().add(user);
 		} else {
 			users = this.userBS.listUsersByCompany();

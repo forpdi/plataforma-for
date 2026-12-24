@@ -1,9 +1,13 @@
 package org.forpdi.core.tenancy;
 
 import java.io.Serializable;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import javax.annotation.PreDestroy;
 import javax.enterprise.context.RequestScoped;
@@ -19,6 +23,7 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
+import org.hibernate.Transaction;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 import org.hibernate.engine.spi.EntityEntry;
@@ -45,6 +50,8 @@ import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
 public class TenantAwareDAO extends HibernateDAO {
 
 	private static final Logger LOG = Logger.getLogger(TenantAwareDAO.class);
+	private static final Set<String> WRITE_METHODS = new HashSet<String>(
+			Arrays.asList("persist", "save", "update", "saveOrUpdate", "merge", "replicate", "delete"));
 	private static final ThreadLocal<TenantAwareDAO> CURRENT = new ThreadLocal<TenantAwareDAO>();
 
 	@Inject private CurrentDomainProducer domains;
@@ -142,26 +149,78 @@ public class TenantAwareDAO extends HibernateDAO {
 
 	@Override
 	public void persist(Serializable entity) {
-		this.checkWrite(entity);
-		super.persist(entity);
+		this.write(() -> {
+			this.checkWrite(entity);
+			super.persist(entity);
+			return null;
+		});
 	}
 
 	@Override
 	public Serializable save(Serializable entity) {
-		this.checkWrite(entity);
-		return super.save(entity);
+		return this.write(() -> {
+			this.checkWrite(entity);
+			return super.save(entity);
+		});
 	}
 
 	@Override
 	public void update(Serializable entity) {
-		this.checkWrite(entity);
-		super.update(entity);
+		this.write(() -> {
+			this.checkWrite(entity);
+			super.update(entity);
+			return null;
+		});
 	}
 
 	@Override
 	public void delete(Serializable entity) {
-		this.checkWrite(entity);
-		super.delete(entity);
+		this.write(() -> {
+			this.checkWrite(entity);
+			super.delete(entity);
+			return null;
+		});
+	}
+
+	/** A operação recebe uma sessão que confere cada gravação, como os demais métodos deste DAO. */
+	@Override
+	public void execute(TransactionalOperation operation) {
+		this.write(() -> {
+			super.execute(session -> {
+				operation.execute(this.guarded((SessionImplementor) session));
+				this.checkManaged((SessionImplementor) session);
+			});
+			return null;
+		});
+	}
+
+	/** O DAO base só desfaz a transação em falhas de conexão. Aqui, qualquer erro desfaz tudo. */
+	private <T> T write(Supplier<T> operation) {
+		try {
+			return operation.get();
+		} catch (RuntimeException ex) {
+			Transaction transaction = this.getSession().getTransaction();
+			if (transaction.isActive()) {
+				transaction.rollback();
+			}
+			this.closeSession();
+			throw ex;
+		}
+	}
+
+	private Session guarded(SessionImplementor session) {
+		return (Session) Proxy.newProxyInstance(Session.class.getClassLoader(), new Class<?>[] { Session.class },
+				(proxy, method, args) -> {
+					if (WRITE_METHODS.contains(method.getName())) {
+						Object entity = args[args[0] instanceof String ? 1 : 0];
+						this.checkOwnership(session, (Serializable) entity);
+					}
+					try {
+						return method.invoke(session, args);
+					} catch (InvocationTargetException ex) {
+						throw ex.getCause();
+					}
+				});
 	}
 
 	/**
@@ -171,6 +230,10 @@ public class TenantAwareDAO extends HibernateDAO {
 	private void checkWrite(Serializable entity) {
 		SessionImplementor session = (SessionImplementor) this.getSession();
 		this.checkOwnership(session, entity);
+		this.checkManaged(session);
+	}
+
+	private void checkManaged(SessionImplementor session) {
 		for (Map.Entry<Object, EntityEntry> managed : session.getPersistenceContext().reentrantSafeEntityEntries()) {
 			this.checkReferences(session, managed.getKey(), managed.getValue());
 		}

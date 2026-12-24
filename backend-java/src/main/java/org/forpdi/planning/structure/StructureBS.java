@@ -134,7 +134,7 @@ public class StructureBS extends HibernateBusiness {
 	 */
 	public Structure importStructure(File xmlFile) throws Exception {
 		InputStream xml = new FileInputStream(xmlFile);
-		StructureImporter importer = new StructureImporter(xml, SCHEMA);
+		StructureImporter importer = new StructureImporter(xml, SCHEMA, this.domain.getCompany());
 		xml.close();
 		this.dao.execute(importer);
 		return importer.getImportedStructure();

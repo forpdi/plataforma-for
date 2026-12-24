@@ -13,6 +13,7 @@ import java.util.List;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserBS;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.plan.Plan;
@@ -22,6 +23,7 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.risk.Risk;
+import org.hibernate.criterion.Restrictions;
 import org.hibernate.metadata.ClassMetadata;
 import org.junit.Before;
 import org.junit.Rule;
@@ -169,6 +171,33 @@ public class TenantAwareDAOTest {
 			return;
 		}
 		fail("O risco foi movido para uma unidade de outra instituição");
+	}
+
+	@Test
+	public void transacaoCompostaTambemEhConferidaEDesfeita() {
+		Unit alheia = referencia(new Unit(), massaB.um(Unit.class).getId());
+		PlanMacro valido = massaA.novo(PlanMacro.class);
+		valido.setName("não deve ficar gravado");
+		Risk invalido = massaA.com("Risk.unit", alheia).novo(Risk.class);
+		try {
+			daoDeA().execute(session -> {
+				session.persist(valido);
+				session.persist(invalido);
+			});
+			fail("Gravou um risco em unidade de outra instituição");
+		} catch (TenantViolationException ex) {
+			cenario.novaRequisicao();
+			assertTrue("A transação foi desfeita", cenario.dao().newCriteria(PlanMacro.class)
+					.add(Restrictions.eq("name", "não deve ficar gravado")).list().isEmpty());
+		}
+	}
+
+	@Test
+	public void responsavelDeOutraInstituicaoNaoEhExposto() {
+		UserBS users = cenario.em(dominioA).executarBS(UserBS.class);
+		assertNull(users.existsByUser(bia.getId()));
+		assertEquals("-", users.nameOf(bia.getId().toString()));
+		assertEquals(ana.getName(), users.nameOf(ana.getId().toString()));
 	}
 
 	@Test

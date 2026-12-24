@@ -325,9 +325,27 @@ public class UserBS extends HibernateBusiness {
 	 *            Id do usuário.
 	 * @return User Usuário que contém o id.
 	 */
+	/**
+	 * Busca um usuário pelo id, se ele participar da instituição atual. Os ids vêm
+	 * de campos preenchidos livremente, como o responsável por uma meta.
+	 * 
+	 * @param idUser
+	 *            Id do usuário para a busca.
+	 * @return User Usuário encontrado, ou null.
+	 */
 	public User existsByUser(Long idUser) {
-		Criteria criteria = this.dao.newCriteria(User.class).add(Restrictions.eq("id", idUser));
-		return (User) criteria.uniqueResult();
+		User user = this.dao.exists(idUser, User.class);
+		if (user == null || user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()) {
+			return user;
+		}
+		boolean member = this.domain != null && this.retrieveCompanyUser(user, this.domain.getCompany()) != null;
+		return member ? user : null;
+	}
+
+	/** Nome do usuário indicado em um campo de responsável, ou "-" se ele não for encontrado. */
+	public String nameOf(String idUser) {
+		User user = GeneralUtils.isEmpty(idUser) ? null : this.existsByUser(Long.valueOf(idUser));
+		return user == null ? "-" : user.getName();
 	}
 
 	/**
