@@ -192,6 +192,10 @@ export default React.createClass({
 
 
 		ItemStore.on("newSubItem", (itemModel) => {
+			if (!itemModel || !itemModel.data) {
+				me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
+				return;
+			}
 			if (this.state.fields.length === 0) {
 				this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
 			} else {

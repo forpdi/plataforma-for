@@ -28,3 +28,11 @@ export function editedField(field, edited, uploaded) {
 		? { isText: false, description: file.description || edited.name, fileLink: file.fileLink }
 		: null;
 }
+
+/** As stores disparam o mesmo evento no sucesso e no erro: devolve a mensagem de erro, ou null. */
+export function saveError(response, fallback) {
+	if (response && response.data && response.data.id) {
+		return null;
+	}
+	return (response && response.responseJSON && response.responseJSON.message) || fallback;
+}

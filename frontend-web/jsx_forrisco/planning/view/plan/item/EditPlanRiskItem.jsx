@@ -1,5 +1,5 @@
 import React from "react";
-import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
+import { fieldKey, saveError } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import PlanRiskItemField from "forpdi/jsx_forrisco/planning/widget/planrisk/item/PlanRiskItemField.jsx";
 import PlanRiskItemStore from "forpdi/jsx_forrisco/planning/store/PlanRiskItem.jsx"
 import AttributeTypes from "forpdi/jsx/planning/enum/AttributeTypes";
@@ -35,19 +35,24 @@ export default React.createClass({
 
 	componentDidMount() {
 		this.getFields();
+		PlanRiskItemStore.on('itemUpdated', this.onUpdated, this);
+	},
 
-		PlanRiskItemStore.on('itemUpdated', response => {
-			PlanRiskItemStore.dispatch({
-				action: PlanRiskItemStore.ACTION_DETAIL_ITEM,
-				data: {
-					id: response.data.id
-				},
-			});
-
-			this.props.offEdit();
-			this.context.toastr.addAlertSuccess('Informações Atualizadas com Sucesso');
-			this.setState({isLoading: false});
-		}, this);
+	onUpdated(response) {
+		const error = saveError(response, Messages.get("label.errorUpdatedItem"));
+		if (error) {
+			this.context.toastr.addAlertError(error);
+			this.setState({isLoading: false}); // volta ao formulário, com o que foi digitado
+			return;
+		}
+		PlanRiskItemStore.dispatch({
+			action: PlanRiskItemStore.ACTION_DETAIL_ITEM,
+			data: {
+				id: response.data.id
+			},
+		});
+		this.context.toastr.addAlertSuccess('Informações Atualizadas com Sucesso');
+		this.props.offEdit();
 	},
 
 	componentWillUnmount() {
@@ -168,14 +173,10 @@ export default React.createClass({
 		}
 
 		this.setState({isLoading: true});
-		this.state.formFields.shift(); 		 //Remove o Título da lista de Campos
-
-		this.setState({
-			formFields: this.state.formFields
-		});
+		this.state.formFields[0].value = this.state.itemTitle;
 
 		var submitFields = [];
-		this.state.formFields.map( (field, index) => {
+		this.state.formFields.slice(1).map( (field, index) => { // o primeiro é o título
 			delete field.editInstance;
 
 			submitFields.push({
@@ -285,7 +286,6 @@ export default React.createClass({
 									)
 								}*/
 							//}
-
 
 						})
 					}

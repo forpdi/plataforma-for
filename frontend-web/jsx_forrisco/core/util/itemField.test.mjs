@@ -20,6 +20,7 @@ const TELAS = {
 	"item da política": async () => {
 		const tela = await abrir(VISOES + "policy/item/ItemRegister.jsx", { ...local, params: { policyId: 1, itemId: 5 } });
 		tela.store("Item").responder("retrieveItem", { attributes: { id: 5, name: "Item", fieldItem: copia(), policy: { name: "Política" } } });
+		tela.recusar = () => tela.store("Item").responder("itemUpdated", null);
 		tela.aceitar = () => tela.store("Item").responder("itemUpdated", { data: { id: 5, name: "Outro", fieldItem: copia() } });
 		tela.alterar = () => tela.instancia.changeVizualization();
 		tela.cancelar = () => tela.instancia.onCancel();
@@ -32,6 +33,7 @@ const TELAS = {
 	"subitem da política": async () => {
 		const tela = await abrir(VISOES + "policy/item/SubItemRegister.jsx", { ...local, params: { policyId: 1, itemId: 5, subitemId: 6 } });
 		tela.store("Item").responder("retrieveItem", { attributes: { id: 5, name: "Item", policy: { name: "Política" } } });
+		tela.recusar = () => tela.store("Item").responder("subitemUpdated", null);
 		tela.aceitar = () => tela.store("Item").responder("subitemUpdated", { data: { id: 6, name: "Outro" } });
 		tela.store("Item").responder("retrieveSubitem", { data: { id: 6, name: "Subitem", fieldSubItem: copia() } });
 		tela.alterar = () => tela.instancia.changeVizualization();
@@ -53,6 +55,7 @@ async function doPlano(arquivo, evento, salvo, item, lista) {
 	tela.alterar = () => tela.instancia.onEdit();
 	tela.cancelar = () => tela.instancia.offEdit();
 	const store = tela.store("PlanRiskItem");
+	tela.recusar = () => store.responder(salvo, { responseJSON: { message: "recusado" } });
 	tela.aceitar = () => {
 		store.enviados.splice(0);
 		store.responder(salvo, { data: { id: 5 } });
@@ -177,6 +180,20 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		}
 	});
 
+	test(nome + ": erro do servidor ao salvar avisa e mantém o que foi digitado", async () => {
+		const tela = await naEdicao();
+		tela.intitular("Outro");
+		tela.editar("B");
+		tela.renomear("B", "Novo");
+		tela.confirmar("B");
+		tela.salvar();
+		tela.recusar();
+		assert.equal(tela.avisos.length, 1);
+		assert.deepEqual(tela.sucessos, []);
+		assert.equal(tela.elemento.querySelector("#field-description").value, "Outro");
+		assert.deepEqual(resumo(tela.salvar()), [TEXTO, A, { ...B, name: "Novo" }]);
+	});
+
 	test(nome + ": salvar várias vezes avisa uma vez em cada", async () => {
 		const tela = await naEdicao();
 		for (let vez = 1; vez <= 3; vez++) {
@@ -201,8 +218,8 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 const CADASTROS = {
 	"item da política": () => cadastroDaPolitica("ItemRegister", { policyId: 1 }, "newItem"),
 	"subitem da política": () => cadastroDaPolitica("SubItemRegister", { policyId: 1, itemId: 5 }, "newSubItem"),
-	"item do plano de risco": () => cadastroDoPlano("PlanRiskRegistryItem", "planRiskItemField"),
-	"subitem do plano de risco": () => cadastroDoPlano("subitem/PlanRiskRegistrySubItem", "planRiskSubItemField")
+	"item do plano de risco": () => cadastroDoPlano("PlanRiskRegistryItem", "itemSaved", "planRiskItemField"),
+	"subitem do plano de risco": () => cadastroDoPlano("subitem/PlanRiskRegistrySubItem", "subItemSaved", "planRiskSubItemField")
 };
 
 async function cadastroDaPolitica(arquivo, params, evento) {
@@ -212,6 +229,7 @@ async function cadastroDaPolitica(arquivo, params, evento) {
 	if (arquivo === "ItemRegister") { // no cadastro, não há item carregado
 		tela.instancia.setState({ itemModel: null, vizualization: false });
 	}
+	tela.recusar = () => store.responder(evento, { responseJSON: { message: "recusado" } });
 	tela.novoCampo = () => tela.instancia.tweakNewField();
 	tela.salvar = () => {
 		tela.elemento.querySelector("#field-description").value = "Novo";
@@ -223,8 +241,10 @@ async function cadastroDaPolitica(arquivo, params, evento) {
 	return tela;
 }
 
-async function cadastroDoPlano(arquivo, lista) {
+async function cadastroDoPlano(arquivo, evento, lista) {
 	const tela = await abrir(VISOES + "plan/item/" + arquivo + ".jsx", { ...local, params: { planRiskId: 1, itemId: 5 } });
+	tela.recusar = () => tela.store("PlanRiskItem").responder(evento, { responseJSON: { message: "recusado" } });
+	tela.aceitar = () => tela.store("PlanRiskItem").responder(evento, { data: { id: 9 } });
 	tela.novoCampo = () => tela.instancia.toggleFields();
 	tela.salvar = () => {
 		tela.elemento.querySelector("#field-description").value = "Novo";
@@ -269,6 +289,21 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 		tela.editar("B");
 		tela.confirmar("B");
 		assert.deepEqual(resumo(tela.salvar()), [TEXTO, B]);
+	});
+
+	test("cadastro de " + nome + ": erro do servidor ao salvar avisa e mantém os campos", async () => {
+		const tela = await comCampos();
+		const enviados = tela.sucessos.length; // avisos de arquivo enviado
+		tela.salvar();
+		tela.recusar();
+		assert.equal(tela.avisos.length, 1);
+		assert.equal(tela.sucessos.length, enviados);
+		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
+		if (tela.aceitar) {
+			tela.salvar();
+			tela.aceitar();
+			assert.equal(tela.sucessos.length, enviados + 1);
+		}
 	});
 
 	test("cadastro de " + nome + ": campo de anexo sem arquivo é recusado", async () => {

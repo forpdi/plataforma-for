@@ -182,7 +182,7 @@ export default React.createClass({
 		}, me);
 
 		ItemStore.on("newItem", (itemModel) => {
-			if (itemModel != null) {
+			if (itemModel && itemModel.data) {
 				if (this.state.fields.length === 0) {
 					me.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
 					this.context.router.push(`/forrisco/policy/${this.context.policy.id}/item/${itemModel.data.id}`);

@@ -46,7 +46,8 @@ const EditorDeTexto = React.createClass({
 		return React.createElement("textarea", { value: this.state.value || "", onChange: e => this.setState({ value: e.target.value }) });
 	}
 });
-const Titulo = ({ fieldDef }) => React.createElement("input", { id: "field-" + fieldDef.name, name: fieldDef.name, defaultValue: fieldDef.value });
+const Titulo = ({ fieldDef }) => React.createElement("input", { id: "field-" + fieldDef.name, name: fieldDef.name, defaultValue: fieldDef.value,
+	onChange: fieldDef.onChange });
 const mensagem = chave => chave;
 
 export async function abrir(arquivo, propriedades = {}) {
@@ -116,6 +117,11 @@ export async function abrir(arquivo, propriedades = {}) {
 		confirmar: titulo => clicar(titulo, ".mdi-check"),
 		desistir: titulo => clicar(titulo, ".mdi-close"),
 		salvar: () => Simulate.click(elemento.querySelector("button[type=submit]")),
+		intitular(titulo) {
+			const campoDoTitulo = elemento.querySelector("#field-description");
+			campoDoTitulo.value = titulo;
+			Simulate.change(campoDoTitulo);
+		},
 		enviar: () => Simulate.submit(elemento.querySelector("form")),
 		textoDoLink: link => elemento.querySelector("a[href='" + link + "']").textContent.trim(),
 		renomear: (titulo, novo) => { campo(titulo).querySelector("input[type=text]").value = novo; },

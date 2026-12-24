@@ -1,5 +1,5 @@
 import React from 'react';
-import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
+import { fieldKey, saveError } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
 import VerticalInput from "forpdi/jsx/core/widget/form/VerticalInput.jsx";
 import PlanRiskItemStore from "forpdi/jsx_forrisco/planning/store/PlanRiskItem.jsx"
@@ -7,7 +7,6 @@ import PlanRiskItemField from "forpdi/jsx_forrisco/planning/widget/planrisk/item
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import _ from "underscore";
-
 
 export default React.createClass({
 	contextTypes: {
@@ -33,6 +32,11 @@ export default React.createClass({
 	},
 
 	onSaved(response) {
+		const error = saveError(response, Messages.get("label.errorNewItem"));
+		if (error) {
+			this.context.toastr.addAlertError(error);
+			return;
+		}
 		this.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
 		this.context.router.push("/forrisco/plan-risk/" + this.props.params.planRiskId + "/item/" + response.data.id);
 	},
@@ -135,13 +139,7 @@ export default React.createClass({
 			return false;
 		}
 
-		this.state.formFields.shift(); 		 //Remove o Título da lista de Campos
-
-		this.setState({
-			formFields: this.state.formFields
-		});
-
-		this.state.formFields.map( (field, index) => {
+		this.state.formFields.slice(1).map( (field, index) => { // o primeiro é o título
 			delete field.editInstance;
 
 			submitFields.push({
