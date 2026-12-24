@@ -13,6 +13,7 @@ import javax.validation.constraints.NotNull;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyBS;
+import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
 import org.forpdi.dashboard.admin.GeneralBudgets;
 import org.forpdi.planning.attribute.Attribute;
@@ -28,6 +29,8 @@ import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.table.TableFields;
 import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.fields.table.TableStructure;
+import org.forpdi.planning.permissions.ManageDocumentPermission;
+import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.structure.LevelAccessPolicy;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -71,7 +74,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/budget")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void save(@NotNull Long subAction, @NotEmpty String name, String committed, String realized,
 			@NotNull Long instanceId) {
 		Double committedD = 0d;
@@ -169,7 +172,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/budget/update")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void update(@NotEmpty String name, @NotEmpty String subAction, @NotNull Long id, Double committed,
 			Double realized, @NotNull Long idBudgetElement) {
 		try {
@@ -260,7 +263,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/budget/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void deleteBudget(@NotNull Long id, @NotNull Long idBudgetElement, Double committed) {
 		try {
 			Budget budget = this.bs.budgetExistsById(id);
@@ -298,7 +301,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/schedule")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void saveSchedule(ScheduleInstance scheduleInstance, Long scheduleId, String beginDate, String endDate) {
 		try {
 			if (beginDate != null && endDate != null) {
@@ -307,6 +311,7 @@ public class FieldsController extends AbstractController {
 				scheduleInstance.setEnd((Date) formatter.parse(endDate));
 			} else {
 				this.fail("As datas devem ser preenchidas!");
+				return;
 			}
 			Schedule schedule = this.bs.retrieveSchedule(scheduleId);
 			if (schedule == null) {
@@ -347,7 +352,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/schedule/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void deleteScheduleInstance(@NotNull Long id) {
 		try {
 			ScheduleInstance scheduleInstance = this.bs.retrieveScheduleInstance(id);
@@ -372,7 +378,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/tableFields")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void saveTableFields(TableInstance tableInstance, Long tableFieldsId) {
 		try {
 			TableFields tableFields = this.bs.retrieveTableFields(tableFieldsId);
@@ -405,7 +412,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/tableFields/structures")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void saveTableColumns(TableFields tableFields) {
 		try {
 			if (tableFields == null) {
@@ -439,7 +447,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/tableFields/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void deleteTableInstance(@NotNull Long id) {
 		try {
 			TableInstance tableInstance = this.bs.retrieveTableInstance(id);
@@ -468,7 +477,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/actionplan")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void saveAction(ActionPlan actionPlan, Long levelInstanceId, String begin, String end, String url) {
 		SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd");
 		try {
@@ -510,7 +519,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/actionplan/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void deleteActionPlan(@NotNull Long id) {
 		try {
 			ActionPlan actionPlan = this.bs.actionPlanExistsById(id);
@@ -551,7 +560,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/actionplan/update")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void updateActionPlan(@NotNull Long id, @NotNull String begin, @NotNull String end, @NotNull Boolean checked,
 			@NotNull String responsible, @NotNull String description) {
 		SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy");
@@ -591,7 +600,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/actionplan/update/checkbox")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void checkboxUpdate(@NotNull Long id, @NotNull Boolean checked, String url) {
 		try {
 			ActionPlan exist = this.bs.actionPlanExistsById(id);
@@ -671,7 +680,8 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/field/schedule/structures")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
+			ManageDocumentPermission.class })
 	public void saveScheduleStructures(@NotNull Schedule schedule) {
 		try {
 			if (schedule == null) {
@@ -755,7 +765,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/attachment")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void saveAttachment(@NotNull Attachment attachment) {
 		try {
 			StructureLevelInstance levelInstance = attachment.getLevelInstance() == null ? null
@@ -806,7 +816,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/attachment/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void deleteAttachment(@NotNull Long id) {
 		try {
 			Attachment attachment = this.bs.retrieveById(id);
@@ -847,7 +857,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/attachment/update")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void updateAttachment(@NotNull Attachment attachment) {
 		try {
 			Attachment existent = this.bs.retrieveById(attachment.getId());
@@ -874,7 +884,7 @@ public class FieldsController extends AbstractController {
 	@Post(BASEPATH + "/attachment/deleteList")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void deleteListOfAttachment(@NotNull PaginatedList<Double> attachmentList) {
 		try {
 			List<Attachment> list = new ArrayList<>();

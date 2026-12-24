@@ -1107,7 +1107,7 @@ public class StructureController extends AbstractController {
 	@Post(BASEPATH + "/structure/levelinstance/goalsgenerate")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void goalsGenerate(Long indicatorId, String name, String responsible, String description, double expected,
 			double minimum, double maximum) {
 		try {

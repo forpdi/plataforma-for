@@ -6,7 +6,9 @@ import javax.validation.constraints.NotNull;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyBS;
+import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
+import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.hibernate.validator.constraints.NotEmpty;
 
 import br.com.caelum.vraptor.Consumes;
@@ -37,7 +39,7 @@ public class BudgetController extends AbstractController {
 	@Post(BASEPATH + "/budget/element/create")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void save(@NotEmpty String subAction, @NotEmpty String budgetLoa, @NotNull Long companyId) {
 
 		try {
@@ -116,7 +118,7 @@ public class BudgetController extends AbstractController {
 	@Post(BASEPATH + "/budget/element/update")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void update(@NotNull Long idBudgetElement, @NotEmpty String subAction, @NotNull Double budgetLoa) {
 		try {
 			BudgetElement budgetElement = this.bs.budgetElementExistsById(idBudgetElement);
@@ -179,7 +181,7 @@ public class BudgetController extends AbstractController {
 	@Post(BASEPATH + "/budget/element/delete")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void deleteBdget(@NotNull Long id) {
 		try {
 			BudgetElement budgetElement = this.bs.budgetElementExistsById(id);

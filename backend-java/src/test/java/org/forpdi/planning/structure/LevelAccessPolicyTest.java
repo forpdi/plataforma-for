@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Method;
+
 import org.forpdi.core.company.Company;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.user.User;
@@ -15,15 +17,19 @@ import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.TextField;
 import org.forpdi.planning.fields.FieldsController;
 import org.forpdi.planning.fields.actionplan.ActionPlan;
+import org.forpdi.planning.fields.budget.BudgetController;
 import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.permissions.UpdateGoalPermission;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.forpdi.testes.Rotas;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.Mockito;
+
+import br.com.caelum.vraptor.Post;
 
 public class LevelAccessPolicyTest {
 
@@ -33,6 +39,7 @@ public class LevelAccessPolicyTest {
 	private Company a;
 	private User responsavel;
 	private User colega;
+	private User auditor;
 	private User gerente;
 	private StructureLevelInstance meta;
 	private Attribute alcancado;
@@ -46,6 +53,7 @@ public class LevelAccessPolicyTest {
 		cenario.em(cenario.dominio(a, "a.edu.br"));
 		responsavel = cenario.membro("responsavel@a.edu.br", a, AccessLevels.COLABORATOR);
 		colega = cenario.membro("colega@a.edu.br", a, AccessLevels.COLABORATOR);
+		auditor = cenario.membro("auditor@a.edu.br", a, AccessLevels.AUDITOR);
 		gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
 
 		Massa massa = new Massa(cenario, a, gerente).com("StructureLevel.goal", true);
@@ -99,6 +107,23 @@ public class LevelAccessPolicyTest {
 		acao.setResponsible("Alguém");
 		return cenario.executar(FieldsController.class, "saveAction", acao, meta.getId(), "2026-01-01", "2026-02-01",
 				"#/plan");
+	}
+
+	@Test
+	public void auditorNaoAlteraNada() {
+		cenario.como(auditor);
+		int conferidos = 0;
+		for (Method rota : Rotas.todas()) {
+			Class<?> controller = rota.getDeclaringClass();
+			if ((controller == FieldsController.class || controller == BudgetController.class)
+					&& rota.isAnnotationPresent(Post.class)) {
+				assertEquals(rota.getName(), 401,
+						cenario.executar(rota, new Object[rota.getParameterTypes().length]).status());
+				conferidos++;
+			}
+		}
+		assertTrue("Conferidos: " + conferidos, conferidos >= 20);
+		assertEquals(401, editarMeta().status());
 	}
 
 	@Test
