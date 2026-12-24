@@ -1,4 +1,5 @@
 import React from 'react';
+import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
 import VerticalInput from "forpdi/jsx/core/widget/form/VerticalInput.jsx";
 import PlanRiskItemStore from "forpdi/jsx_forrisco/planning/store/PlanRiskItem.jsx"
@@ -180,7 +181,7 @@ export default React.createClass({
 							this.state.formFields.map((field, index) => {
 								if (field.type === AttributeTypes.TEXT_AREA_FIELD || field.type ===  AttributeTypes.ATTACHMENT_FIELD) {
 									return (
-										<div key={index}>
+										<div key={fieldKey(field)}>
 											<PlanRiskItemField
 												toggle={this.toggleFields}
 												vizualization={this.state.vizualization}

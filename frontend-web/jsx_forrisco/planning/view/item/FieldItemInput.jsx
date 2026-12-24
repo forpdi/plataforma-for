@@ -176,6 +176,11 @@ export default React.createClass({
 		this.props.deleteFunc(this.props.index)
 	},
 	edit(){
+		// Descarta o que sobrou de uma edição não confirmada.
+		this.setState({
+			fileData: null,
+			newFieldType: null,
+		})
 		this.props.editFunc(this.props.index,true)
 	},
 

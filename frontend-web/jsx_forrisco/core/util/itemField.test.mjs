@@ -78,6 +78,38 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		assert.deepEqual(resumo(tela.salvar()), [TEXTO, A, { ...B, name: "Novo" }]);
 	});
 
+	test(nome + ": trocar o arquivo de um campo e excluí-lo não afeta o seguinte", async () => {
+		const tela = await naEdicao();
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.confirmar("A");
+		tela.excluir("A");
+		tela.editar("B");
+		tela.renomear("B", "Novo");
+		tela.confirmar("B");
+		assert.deepEqual(resumo(tela.salvar()), [TEXTO, { ...B, name: "Novo" }]);
+	});
+
+	test(nome + ": excluir outro campo durante a edição não perde o arquivo enviado", async () => {
+		const tela = await naEdicao();
+		tela.editar("A");
+		tela.renomear("A", "Novo");
+		tela.anexar("A", 3, "c.pdf");
+		tela.excluir("Texto");
+		tela.confirmar("A");
+		assert.deepEqual(resumo(tela.salvar()), [{ ...A, name: "Novo", description: "c.pdf", fileLink: "/api/file/3" }, B]);
+	});
+
+	test(nome + ": editar um texto e excluí-lo não transforma o anexo seguinte em texto", async () => {
+		const tela = await naEdicao();
+		tela.editar("Texto");
+		tela.confirmar("Texto");
+		tela.excluir("Texto");
+		tela.editar("A");
+		tela.confirmar("A");
+		assert.deepEqual(resumo(tela.salvar()), [A, B]);
+	});
+
 	test(nome + ": o texto editado e o arquivo trocado são enviados", async () => {
 		const tela = await naEdicao();
 		tela.editar("Texto");
@@ -88,6 +120,16 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		tela.confirmar("A");
 		assert.deepEqual(resumo(tela.salvar()), [{ ...TEXTO, description: "<p>depois</p>" },
 			{ ...A, description: "c.pdf", fileLink: "/api/file/3" }, B]);
+	});
+
+	test(nome + ": desistir da troca de arquivo mantém o anterior", async () => {
+		const tela = await naEdicao();
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.desistir("A");
+		tela.editar("A");
+		tela.confirmar("A");
+		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
 	});
 
 	test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {

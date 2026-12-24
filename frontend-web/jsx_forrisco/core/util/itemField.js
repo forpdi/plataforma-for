@@ -1,5 +1,16 @@
 /** Regras dos campos de itens, comuns às telas de política e de plano de risco. */
 
+let last = 0;
+
+/**
+ * Identidade do campo na tela. Se a chave fosse a posição, ao excluir um campo o React passaria o
+ * que foi digitado ou enviado nele para o campo seguinte.
+ */
+export function fieldKey(field) {
+	field.key = field.key || "campo-" + ++last;
+	return field.key;
+}
+
 /**
  * Conteúdo de um campo depois de confirmada a edição.
  *

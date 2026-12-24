@@ -1,6 +1,7 @@
 import _ from 'underscore';
 import React from "react";
 import { safeUrl } from "forpdi/jsx/core/util/Html.js";
+import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import { Link } from "react-router";
 
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
@@ -658,7 +659,7 @@ export default React.createClass({
 										//fielditem.value=fielditem.label
 										fielditem.isText=true;
 										return (
-											<div>
+											<div key={fieldKey(fielditem)}>
 												<FieldItemInput
 													vizualization={!this.props.vizualization}
 													deleteFunc={this.deleteFunc}
@@ -676,7 +677,7 @@ export default React.createClass({
 									} else if (fielditem.type ==  AttributeTypes.ATTACHMENT_FIELD) {
 										fielditem.isText=false;
 										return (
-											<div>
+											<div key={fieldKey(fielditem)}>
 												<FieldItemInput
 													vizualization={!this.props.vizualization}
 													deleteFunc={this.deleteFunc}

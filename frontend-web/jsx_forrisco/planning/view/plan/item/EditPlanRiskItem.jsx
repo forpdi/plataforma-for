@@ -1,4 +1,5 @@
 import React from "react";
+import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import PlanRiskItemField from "forpdi/jsx_forrisco/planning/widget/planrisk/item/PlanRiskItemField.jsx";
 import PlanRiskItemStore from "forpdi/jsx_forrisco/planning/store/PlanRiskItem.jsx"
 import AttributeTypes from "forpdi/jsx/planning/enum/AttributeTypes";
@@ -252,7 +253,7 @@ export default React.createClass({
 								// Recupera todos os campos do Item
 								//if(field.editInstance !== true) {
 									return (
-										<div key={index}>
+										<div key={fieldKey(field)}>
 											<PlanRiskItemField
 												getFields={this.getFields}
 												deleteFields={this.deleteFields}
@@ -270,7 +271,7 @@ export default React.createClass({
 								//Entra na Instancia de Edição dos campos de um item
 							/*	if(field.editInstance === true) {
 									return (
-										<div key={index}>
+										<div key={fieldKey(field)}>
 											<PlanRiskItemField
 												getFields={this.getFields}
 												deleteFields={this.deleteFields}
