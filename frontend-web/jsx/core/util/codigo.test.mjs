@@ -49,3 +49,8 @@ test("não carrega conteúdo de outros servidores", () => {
 	assert.deepEqual(linhas(/progolden\.com|forrisco\.org/), []);
 	assert.deepEqual(linhas(/target="_blan(?!.*noopener)/), []);
 });
+
+test("só imagens de perfil vão para a pasta pública", () => {
+	const telas = linhas(/["'`]\/upload["'`]/).map((linha) => linha.split(":")[0]).sort();
+	assert.deepEqual(telas, ["jsx/core/view/user/ProfileUser.jsx", "jsx/core/view/user/UserEdit.jsx"]);
+});
