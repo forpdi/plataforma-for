@@ -8,11 +8,21 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.function.Consumer;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.utils.BrazilianDate;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.Currency;
+import org.forpdi.planning.attribute.types.Percentage;
+import org.forpdi.planning.attribute.types.enums.FormatValue;
+import org.forpdi.planning.plan.Plan;
+import org.forpdi.planning.structure.StructureBS;
+import org.forpdi.planning.structure.StructureLevel;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forrisco.core.policy.Policy;
@@ -23,7 +33,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.itextpdf.text.Document;
+import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfReader;
+import com.itextpdf.text.pdf.PdfWriter;
 import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 
 public class PDFgenerateTest {
@@ -90,5 +103,51 @@ public class PDFgenerateTest {
 		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(politica.getId(), "Política",
 				"Chefe", "0", ""));
 		assertTrue(texto, texto.contains("01/02/2026 à 31/12/2027"));
+	}
+
+	private StructureLevelInstance nivel(Massa massa, StructureLevelInstance pai, Consumer<StructureLevel> tipo) {
+		StructureLevel nivel = massa.novo(StructureLevel.class);
+		tipo.accept(nivel);
+		StructureLevelInstance instancia = massa.novo(StructureLevelInstance.class);
+		instancia.setLevel(cenario.salvar(nivel));
+		instancia.setParent(pai == null ? null : pai.getId());
+		return cenario.salvar(instancia);
+	}
+
+	/** O texto gravado tem vírgula, ponto ou símbolo, conforme a tela em que foi digitado. */
+	@Test
+	public void planoDeMetasMostraMoedaEPorcentagem() throws Exception {
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe);
+		StructureLevelInstance eixo = nivel(massa, null, nivel -> { });
+		StructureLevelInstance objetivo = nivel(massa, eixo, nivel -> nivel.setObjective(true));
+		StructureLevelInstance indicador = nivel(massa, objetivo, nivel -> nivel.setIndicator(true));
+		StructureLevelInstance meta = nivel(massa, indicador, nivel -> nivel.setGoal(true));
+		StructureBS bs = cenario.executarBS(StructureBS.class);
+		for (boolean esperado : new boolean[] { true, false }) {
+			Attribute campo = massa.novo(Attribute.class);
+			campo.setLevel(meta.getLevel());
+			campo.setType((esperado ? Currency.class : Percentage.class).getCanonicalName());
+			campo.setExpectedField(esperado);
+			campo.setReachedField(!esperado);
+			cenario.salvar(campo);
+			AttributeInstance valor = bs.valueStringToValueType(campo, esperado ? "1.234,56" : "7,5");
+			valor.setAttribute(campo);
+			valor.setLevelInstance(meta);
+			cenario.salvar(valor);
+		}
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		File pdf = pasta.newFile("plano.pdf");
+		Document documento = new Document();
+		PdfWriter.getInstance(documento, Files.newOutputStream(pdf.toPath()));
+		documento.open();
+		for (PdfPTable tabela : cenario.executarBS(PDFgenerate.class).generatePDFplanTable(massa.um(Plan.class))) {
+			documento.add(tabela);
+		}
+		documento.close();
+		String texto = texto(pdf);
+		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("1234.56")));
+		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("7.5")));
 	}
 }

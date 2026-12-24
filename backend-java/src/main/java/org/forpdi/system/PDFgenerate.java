@@ -1391,8 +1391,7 @@ public List<PdfPTable> generatePDFplanTable(Plan plan) {
 											if (a.isExpectedField()) { // esperado
 												for (AttributeInstance at : attInst) {
 													if (at.getAttribute().getId() == a.getId()) {
-														at.setFormattedValue(formatValue
-																.format(at.getValue().replace(',', '.')));
+														at.setFormattedValue(formatValue.format(at));
 														expected.add(at.getFormattedValue());
 														values.add(at.getFormattedValue());
 													}
@@ -1400,7 +1399,7 @@ public List<PdfPTable> generatePDFplanTable(Plan plan) {
 											} else if (a.isReachedField()) { // realizado
 												for (AttributeInstance at : attInst) {
 													if (at.getAttribute().getId() == a.getId()) {
-														at.setFormattedValue(formatValue.format(at.getValue()));
+														at.setFormattedValue(formatValue.format(at));
 														reached.add(at.getFormattedValue());
 														values.add(at.getFormattedValue());
 													}
@@ -1893,7 +1892,7 @@ public InputStream exportLevelAttributes(Long levelId)
 								this.attrHelper.retrieveFormatAttributeInstance(levelInstance.getParent()));
 						if (attinst != null) {
 							if (attinst.getValue() != null)
-								attributeValue = new Phrase(formatValue.format(attinst.getValue()), texto);
+								attributeValue = new Phrase(formatValue.format(attinst), texto);
 							else
 								attributeValue = new Phrase("-", texto);
 						} else {

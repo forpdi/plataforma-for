@@ -10,6 +10,7 @@ import java.lang.reflect.Modifier;
 import java.text.Format;
 import java.util.stream.IntStream;
 
+import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.AttributeType;
 import org.forpdi.planning.attribute.AttributeTypeWrapper;
 import org.forpdi.planning.attribute.types.enums.FormatValue;
@@ -51,6 +52,24 @@ public class NumericWrappersTest {
 				fail("Aceitou " + invalido);
 			}
 		}
+	}
+
+	/** O texto pode ter vírgula, ponto ou símbolo, conforme a tela em que foi digitado. */
+	@Test
+	public void valorDaMetaEhFormatadoPeloNumero() {
+		AttributeInstance valor = new AttributeInstance();
+		for (String texto : new String[] { "1234,56", "1.234,56", "1234.56", "R$ 1.234,56" }) {
+			valor.setValue(texto);
+			valor.setValueAsNumber(1234.56);
+			assertEquals(FormatValue.NUMERIC.format("1234.56"), FormatValue.NUMERIC.format(valor));
+		}
+		valor.setValueAsNumber(null);
+		valor.setValue("5,5");
+		assertEquals(FormatValue.PERCENTAGE.format("5.5"), FormatValue.PERCENTAGE.format(valor));
+		valor.setValue("a definir");
+		assertEquals("a definir", FormatValue.PERCENTAGE.format(valor));
+		valor.setValue(null);
+		assertEquals("", FormatValue.PERCENTAGE.format(valor));
 	}
 
 	@Test

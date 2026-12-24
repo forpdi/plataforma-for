@@ -55,6 +55,19 @@ public enum FormatValue {
 	}
 
 	
+	/** Formata o valor de uma meta. O texto gravado varia conforme a tela, e por isso vale o número. */
+	public String format(AttributeInstance instance) {
+		if (instance.getValueAsNumber() != null) {
+			return this.format(instance.getValueAsNumber().toString());
+		}
+		String text = instance.getValue();
+		try {
+			return this.format(text == null ? null : text.replace(',', '.'));
+		} catch (NumberFormatException ex) {
+			return text;
+		}
+	}
+
 	/** Os formatadores do enum são compartilhados e não aceitam uso simultâneo. */
 	public synchronized String format(String value) {
 		if (value != null) {
