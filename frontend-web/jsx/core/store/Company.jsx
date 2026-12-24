@@ -77,7 +77,7 @@ var CompanyStore = Fluxbone.Store.extend({
 				me.trigger("companies-listed", model, data);
 			},
 			error: (model,response,opts) => {
-				me.trigger("remove",model);
+				me.handleRequestErrors([], model);
 			}
 		});
 	}

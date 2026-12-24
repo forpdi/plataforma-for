@@ -84,7 +84,7 @@ export default React.createClass({
 	componentDidMount() {
 		var me = this;
 		// esse listener esta sendo usado para salvar e atualizar dominios
-		CompanyDomainStore.on("sync", (model, { newHost, host }) => {
+		CompanyDomainStore.on("sync", (model, { newHost, host } = {}) => { // só a atualização informa os endereços
 			if (host === location.host && newHost !== host) {
 				// se o usuario atualizar o host do dominio acessado no momento eh feito o logout
 				// e atualizada a pagina

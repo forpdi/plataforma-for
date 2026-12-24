@@ -50,7 +50,7 @@ var CompanyDomainStore = Fluxbone.Store.extend({
 				me.trigger("remove", data);
 			},
 			error: (model,response,opts) => {
-				me.trigger("remove",model);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -69,7 +69,7 @@ var CompanyDomainStore = Fluxbone.Store.extend({
 				me.trigger("sync", data, opts);
 			},
 			error: (model,response,opts) => {
-				me.trigger("fail",model);
+				me.handleRequestErrors([], model);
 			},
 		});
 	},
@@ -88,8 +88,7 @@ var CompanyDomainStore = Fluxbone.Store.extend({
 				me.trigger("sync", model);
 			},
 			error: (model,response,opts) => {
-				var json = JSON.parse(model.responseText);
-				me.trigger("fail", json.message);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -105,7 +104,7 @@ var CompanyDomainStore = Fluxbone.Store.extend({
 				me.trigger("domains-listed", model, data);
 			},
 			error: (model,response,opts) => {
-				me.trigger("remove",model);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
