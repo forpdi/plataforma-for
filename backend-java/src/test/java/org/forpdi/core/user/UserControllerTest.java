@@ -440,6 +440,13 @@ public class UserControllerTest {
 		assertFalse(cenario.executar(CONTROLLER, "retrieveUserProfile", raiz.getId()).corpo().contains(raiz.getCpf()));
 	}
 
+	@Test
+	public void senhaCadastradaPeloAdministradorDoSistemaValeEmTodasAsInstituicoes() {
+		cenario.como(raiz);
+		assertTrue(cenario.executar(CONTROLLER, "register", "Leo", "leo@exemplo.br", "senha-forte", 15).sucesso());
+		assertTrue(cenario.executarBS(UserBS.class).existsByEmail("leo@exemplo.br").hasOwnPassword());
+	}
+
 	private void assertDadosOmitidos(Resposta resposta) {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertTrue(resposta.corpo().contains(deFora.getEmail()));

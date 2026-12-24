@@ -222,7 +222,7 @@ public class UserBS extends HibernateBusiness {
 	 * Cadastra um usuário já ativo. Se o e-mail pertencer a uma conta existente,
 	 * apenas cria o vínculo, sem trocar a senha.
 	 */
-	public User registerUser(String name, String email, String password, int accessLevel) {
+	public User registerUser(String name, String email, String password, int accessLevel, Long passwordCompany) {
 		User user = this.existsByEmail(email);
 		if (user != null && user.isDeleted()) {
 			this.resetAccount(user);
@@ -235,7 +235,7 @@ public class UserBS extends HibernateBusiness {
 		}
 		user.setName(name);
 		user.setPassword(PasswordHasher.hash(password));
-		user.setPasswordCompany(this.domain.getCompany().getId());
+		user.setPasswordCompany(passwordCompany);
 		user.setActive(true);
 		this.dao.persist(user);
 		this.linkToCurrentCompany(user, accessLevel);

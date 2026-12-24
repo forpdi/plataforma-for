@@ -95,6 +95,11 @@ public class UserController extends AbstractController {
 		}
 	}
 
+	/** Onde vale a senha definida por quem está autenticado. */
+	private Long passwordCompany() {
+		return this.policy.isSystemAdmin() ? User.OWN_PASSWORD : this.domain.getCompany().getId();
+	}
+
 	private boolean canAddUser(String email, Integer accessLevel) {
 		if (this.domain == null) {
 			this.fail("Você só pode cadastrar usuários estando em um domínio de uma instituição.");
@@ -132,7 +137,7 @@ public class UserController extends AbstractController {
 				this.fail(passwordError);
 				return;
 			}
-			this.success(this.profileOf(this.bs.registerUser(name, email, password, accessLevel)));
+			this.success(this.profileOf(this.bs.registerUser(name, email, password, accessLevel, this.passwordCompany())));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao cadastrar o usuário.", e);
 			this.fail("Não foi possível cadastrar o usuário.");
@@ -377,8 +382,7 @@ public class UserController extends AbstractController {
 			companyUser.setAccessLevel(user.getAccessLevel());
 			this.bs.persist(companyUser);
 			if (changePassword) {
-				existent.setPasswordCompany(
-						this.policy.isSystemAdmin() ? User.OWN_PASSWORD : this.domain.getCompany().getId());
+				existent.setPasswordCompany(this.passwordCompany());
 				this.bs.changePassword(passwordNew, existent);
 			}
 			if (changeAccessLevel) {
