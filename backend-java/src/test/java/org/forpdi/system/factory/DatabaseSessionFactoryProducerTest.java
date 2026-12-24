@@ -51,4 +51,12 @@ public class DatabaseSessionFactoryProducerTest {
 			}
 		}
 	}
+
+	/** O 9.7.0, o 9.7.1 e o 26.7.0 têm alertas da Oracle que os verificadores de dependências não apontam. */
+	@Test
+	public void driverDoMySQLNaoTemAlertaConhecido() throws Exception {
+		java.sql.Driver driver = new com.mysql.cj.jdbc.Driver();
+		int versao = driver.getMajorVersion() * 100 + driver.getMinorVersion();
+		assertTrue("Versão " + versao, versao >= 2610);
+	}
 }
