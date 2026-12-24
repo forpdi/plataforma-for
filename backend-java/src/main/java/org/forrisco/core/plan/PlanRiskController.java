@@ -225,10 +225,7 @@ public class PlanRiskController extends AbstractController {
 			//deletar unidades
 			for(Unit unit:units.getList()) {
 				//deletar processos desta unidade
-				PaginatedList<Process> processes = this.processBS.listProcessByUnit(unit);
-				for(Process process :processes.getList()) {
-					this.processBS.deleteProcess(process);
-				}
+				this.processBS.removeUnit(unit);
 				this.unitBS.delete(unit);
 			}
 			

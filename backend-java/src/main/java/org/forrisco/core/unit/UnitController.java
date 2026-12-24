@@ -499,10 +499,7 @@ public class UnitController extends AbstractController {
 			
 			if (this.unitBS.deletableUnit(unit)) {
 				//deletar processos desta unidade
-				PaginatedList<Process> processes = this.processBS.listProcessByUnit(unit);
-				for(Process process :processes.getList()) {
-					this.processBS.deleteProcess(process);
-				}
+				this.processBS.removeUnit(unit);
 				this.unitBS.delete(unit);
 				this.success(unit);
 			} else {

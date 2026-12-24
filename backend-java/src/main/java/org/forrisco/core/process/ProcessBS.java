@@ -192,8 +192,26 @@ public class ProcessBS extends HibernateBusiness {
 	
 	
 
+	/**
+	 * Desfaz os vínculos de uma unidade que será excluída. Só os processos criados
+	 * por ela são excluídos; os demais pertencem a outras unidades.
+	 */
+	public void removeUnit(Unit unit) {
+		Criteria criteria = this.dao.newCriteria(ProcessUnit.class)
+				.add(Restrictions.eq("deleted", false))
+				.add(Restrictions.eq("unit", unit));
+		for (ProcessUnit processUnit : this.dao.findByCriteria(criteria, ProcessUnit.class)) {
+			Unit creator = processUnit.getProcess().getUnitCreator();
+			if (creator != null && creator.getId().equals(unit.getId())) {
+				this.deleteProcess(processUnit.getProcess());
+			} else {
+				processUnit.setDeleted(true);
+				this.persist(processUnit);
+			}
+		}
+	}
+
 	public void deleteProcess(Process process) {
-			
 		process.setDeleted(true);
 		this.persist(process);
 		List<ProcessUnit> processUnits = this.getProcessUnitsByProcess(process);
@@ -201,10 +219,5 @@ public class ProcessBS extends HibernateBusiness {
 			processUnit.setDeleted(true);
 			this.persist(processUnit);
 		}
-
 	}
-
-
-
-
 }

@@ -1,0 +1,110 @@
+package org.forrisco.core.unit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.jobs.NotificationEmail;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.process.Process;
+import org.forrisco.core.process.ProcessController;
+import org.forrisco.core.process.ProcessUnit;
+import org.forrisco.risk.Incident;
+import org.forrisco.risk.Risk;
+import org.hibernate.criterion.Restrictions;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+public class UnitControllerTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Massa massa;
+	private User chefe;
+	private PlanRisk plano;
+
+	@Before
+	public void preparar() {
+		Company a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		massa = new Massa(cenario, a, chefe).com("Process.file", null).com("Process.fileLink", "");
+		plano = massa.um(PlanRisk.class);
+	}
+
+	private Unit unidade(String nome) {
+		Unit unit = massa.novo(Unit.class);
+		unit.setName(nome);
+		return cenario.salvar(unit);
+	}
+
+	private Risk risco(Unit unit, String nome) {
+		Risk risco = massa.novo(Risk.class);
+		risco.setUnit(unit);
+		risco.setName(nome);
+		cenario.salvar(risco);
+		Incident incidente = massa.novo(Incident.class);
+		incidente.setRisk(risco);
+		incidente.setDescription("incidente de " + nome);
+		cenario.salvar(incidente);
+		return risco;
+	}
+
+	private Process processo(Unit criadora, Unit... vinculadas) {
+		Process processo = massa.novo(Process.class);
+		processo.setUnitCreator(criadora);
+		cenario.salvar(processo);
+		for (Unit unit : vinculadas) {
+			ProcessUnit vinculo = new ProcessUnit();
+			vinculo.setProcess(processo);
+			vinculo.setUnit(unit);
+			vinculo.setDeleted(false);
+			cenario.salvar(vinculo);
+		}
+		return processo;
+	}
+
+	private Process ler(Process processo) {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(processo.getId(), Process.class);
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<ProcessUnit> vinculos(Process processo) {
+		cenario.novaRequisicao();
+		return cenario.dao().newCriteria(ProcessUnit.class).add(Restrictions.eq("process", processo))
+				.add(Restrictions.eq("deleted", false)).list();
+	}
+
+	@Test
+	public void excluirUnidadeSoExcluiOsProcessosCriadosPorEla() {
+		Unit criadora = unidade("criadora");
+		Unit relacionada = unidade("relacionada");
+		Process processo = processo(criadora, criadora, relacionada);
+		cenario.como(chefe);
+
+		assertTrue(cenario.executar(UnitController.class, "deleteUnit", relacionada.getId()).sucesso());
+		assertFalse(ler(processo).isDeleted());
+		assertEquals(1, vinculos(processo).size());
+
+		assertTrue(cenario.executar(UnitController.class, "deleteUnit", criadora.getId()).sucesso());
+		assertTrue(ler(processo).isDeleted());
+		assertTrue(vinculos(processo).isEmpty());
+	}
+
+}
