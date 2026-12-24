@@ -15,6 +15,9 @@ import Validation from 'forpdi/jsx/core/util/Validation.jsx';
 var numeral = require('numeral');
 var NewFieldValidation = Validation.validate;
 
+/** O servidor não envia valores vazios. */
+const withComma = value => value == null ? "" : String(value).replace(".", ",");
+
 export default React.createClass({
 	contextTypes: {
 		toastr: React.PropTypes.object.isRequired,
@@ -268,7 +271,7 @@ export default React.createClass({
 											model.isInTotal ? this.onEditTotalChange:
 											 _.noop),
 							value: this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value,
-							editModeValue: this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value.replace(".",",")
+							editModeValue: withComma(this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value)
 						};
 						
 						return(
@@ -526,17 +529,12 @@ export default React.createClass({
 										{model.tableValues.length >0 ?
 											model.tableValues.map((mod, id) => {
 												if(mod.tableStructure.type == AttributeTypes.RESPONSIBLE_FIELD){
-													var el;
-													this.state.users.map((user) => {
-														if(user.id == mod.value){
-															el = (
-																<td key={"tableValue-"+id} id={'tableValue'+model.id+'-'+id} ref={'tableValue'+model.id+'-'+id}>
-																	{user.name}
-																</td>
-															);
-														}
-													});
-													return el;
+													const user = _.find(this.state.users, user => user.id == mod.value);
+													return (
+														<td key={"tableValue-"+id} id={'tableValue'+model.id+'-'+id} ref={'tableValue'+model.id+'-'+id}>
+															{user ? user.name : "-"}
+														</td>
+													);
 												} else {
 													return(
 														<td key={"tableValue-"+id} id={'tableValue'+model.id+'-'+id} ref={'tableValue'+model.id+'-'+id}>
@@ -544,7 +542,7 @@ export default React.createClass({
 																"R$ "+numeral(mod.value).format('0,0.00') : 
 																(mod.tableStructure.type == AttributeTypes.PERCENTAGE_FIELD ? 
 																	numeral(mod.value).format('0,0.00') + "%" : 
-																	(mod.tableStructure.type == AttributeTypes.NUMBER_FIELD ? mod.value.replace(".",",") :
+																	(mod.tableStructure.type == AttributeTypes.NUMBER_FIELD ? withComma(mod.value) :
 																	 mod.value)
 																)
 															}

@@ -241,7 +241,7 @@ public class BackupAndRestoreTest {
 		cenario.em(dominioB).como(bia);
 		assertTrue(enviar(backup).sucesso());
 		assertTrue(restaurar().sucesso());
-		assertNull("Ana não participa de B, e o id do arquivo é de outra pessoa", ultimo(TableValues.class).getValue());
+		assertEquals("Ana não participa de B, e o id do arquivo é de outra pessoa", "", ultimo(TableValues.class).getValue());
 		Plan importado = ultimo(Plan.class);
 		assertTrue(importado.getId() > plano);
 		assertEquals(importado.getId().toString(), ultimo(DocumentAttribute.class).getValue());
@@ -257,6 +257,27 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(semPlano).sucesso());
 		assertTrue(restaurar().sucesso());
 		assertNull("Não aponta para um plano alheio", ultimo(DocumentAttribute.class).getValue());
+	}
+
+	/** Até a versão anterior, o e-mail do responsável só ia no arquivo pelos níveis do plano. */
+	@Test
+	public void responsavelDeTabelaDeUmaVersaoAnteriorEhAchadoPelosNiveis() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("Attribute.type", ResponsibleField.class.getCanonicalName())
+				.com("AttributeInstance.value", ana.getId().toString())
+				.com("TableStructure.type", ResponsibleField.class.getCanonicalName())
+				.com("TableValues.value", ana.getId().toString());
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(AttributeInstance.class);
+		massa.um(TableValues.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		byte[] antigo = alterar(saida.toByteArray(), "TableValues.json",
+				json -> json.replaceAll("\"exportResponsibleMail\":\\s*\"[^\"]*\",?", ""));
+
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(antigo).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(ana.getId().toString(), ultimo(TableValues.class).getValue());
 	}
 
 	private <E extends java.io.Serializable> E ultimo(Class<E> tipo) {

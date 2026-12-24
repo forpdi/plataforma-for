@@ -751,6 +751,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as instâncias de atributos
 			final Set<String> emails = new LinkedHashSet<>();
+			final Map<String, String> emailsByOldId = new LinkedHashMap<>();
 	
 			content = files.json(AttributeInstance.class);
 			List<AttributeInstance> attributeInstancesList = this.reader.fromJson(content, new TypeToken<List<AttributeInstance>>() {}.getType());
@@ -761,6 +762,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					attributeInstance.setLevelInstance(structureLevelInstances.get(attributeInstance.getExportStructureLevelInstanceId()));
 					if (ResponsibleField.class.getCanonicalName().equals(attributeInstance.getAttribute().getType())) {
 						final String email = attributeInstance.getLevelInstance().getExportResponsibleMail();
+						emailsByOldId.put(attributeInstance.getValue(), email);
 						final User user = this.memberByEmail(email);
 						if (user == null) {
 							// O id gravado no backup é do sistema de origem e aqui seria de outra pessoa.
@@ -905,8 +907,16 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					tableValue.setTableInstance(tableInstances.get(tableValue.getExportTableInstanceId()));
 					tableValue.setTableStructure(tableStructures.get(tableValue.getExportTableStructureId()));
 					if (isResponsible(tableValue.getTableStructure())) {
-						final User user = this.memberByEmail(tableValue.getExportResponsibleMail());
-						tableValue.setValue(user == null ? null : user.getId().toString());
+						// Os arquivos das versões anteriores não trazem o e-mail aqui, mas podem trazê-lo em um nível.
+						final String oldId = tableValue.getValue();
+						final String email = tableValue.getExportResponsibleMail() != null ? tableValue.getExportResponsibleMail()
+								: emailsByOldId.get(oldId);
+						final User user = this.memberByEmail(email);
+						if (user == null && !GeneralUtils.isEmpty(oldId) && emails.add(email == null ? oldId : email)) {
+							LOGGER.warnf("Usuário responsável não encontrado em uma tabela: %s",
+									email == null ? "id " + oldId + " no sistema de origem" : email);
+						}
+						tableValue.setValue(user == null ? "" : user.getId().toString());
 						tableValue.setValueAsNumber(null);
 					}
 					session.persist(tableValue);
