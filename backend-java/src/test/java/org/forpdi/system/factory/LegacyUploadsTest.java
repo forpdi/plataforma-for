@@ -572,6 +572,18 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void aFotoMaisNovaDeNomeParecidoNaoVaiParaOAnexo() throws Exception {
+		Files.setLastModifiedTime(arquivo("báp.png", StandardCharsets.UTF_8, "anexo"), FileTime.fromMillis(1000));
+		arquivo("bíp.png", StandardCharsets.US_ASCII, "foto");
+		ana.setPicture("/upload/bíp.png");
+		cenario.salvar(ana);
+		Archive anexo = anexoDoForRisco("báp.png", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertEquals("anexo", conteudo(ler(anexo)));
+		assertArrayEquals("A foto continua pública", new String[] { "b?p.png" }, publica.list());
+	}
+
+	@Test
 	public void fotoEAnexoQueSeConfundemImpedemALiberacao() throws Exception {
 		arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
 		Path aFoto = arquivo("médico.png", StandardCharsets.US_ASCII, "foto");

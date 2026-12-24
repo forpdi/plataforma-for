@@ -173,8 +173,8 @@ class LegacyUploads {
 		}
 		for (LegacyFile record : cited) {
 			List<String> names = this.namesOnDisk(record.name);
-			// A versão que é a única de outro nome deve ser dele, mesmo sendo a mais nova.
-			names.sort(Comparator.comparing(single::contains));
+			// A versão que é a única de outro nome, ou de uma imagem, deve ser dela, mesmo sendo a mais nova.
+			names.sort(Comparator.comparing(name -> single.contains(name) || pictures.contains(name)));
 			if (names.isEmpty()) {
 				missing.add(record);
 				continue;
