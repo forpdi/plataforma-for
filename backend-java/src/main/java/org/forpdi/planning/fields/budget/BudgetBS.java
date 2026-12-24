@@ -57,14 +57,11 @@ public class BudgetBS extends HibernateBusiness {
 
 	public List<Budget> listAllBudgetsByElementsAndLevelInstances(
 			List<BudgetElement> budgetElements, List<StructureLevelInstance> structureLevelInstances) {
-		if (GeneralUtils.isEmpty(budgetElements) && GeneralUtils.isEmpty(structureLevelInstances)) {
+		if (GeneralUtils.isEmpty(budgetElements) || GeneralUtils.isEmpty(structureLevelInstances)) {
 			return Collections.emptyList();
 		}
-		Criteria criteria = this.dao.newCriteria(Budget.class);
-		if (!GeneralUtils.isEmpty(budgetElements))
-			criteria.add(Restrictions.in("budgetElement", budgetElements));
-		if (!GeneralUtils.isEmpty(structureLevelInstances))
-			criteria.add(Restrictions.in("levelInstance", structureLevelInstances));
+		Criteria criteria = this.dao.newCriteria(Budget.class).add(Restrictions.in("budgetElement", budgetElements))
+				.add(Restrictions.in("levelInstance", structureLevelInstances));
 		return this.dao.findByCriteria(criteria, Budget.class);
 	}
 

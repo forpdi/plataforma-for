@@ -28,6 +28,7 @@ import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.fields.budget.Budget;
 import org.forpdi.planning.fields.schedule.ScheduleInstance;
 import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.schedule.ScheduleValues;
@@ -297,6 +298,20 @@ public class BackupAndRestoreTest {
 		assertTrue(restaurar().sucesso());
 		assertEquals(Collections.singletonList(null), responsaveisDoUltimoPlano());
 		assertEquals("", ultimo(TableValues.class).getValue());
+	}
+
+	@Test
+	public void planoSemMetasNaoLevaOsOrcamentosDosOutros() throws Exception {
+		Massa massa = new Massa(cenario, a, ana);
+		massa.um(Budget.class);
+		Long semMetas = cenario.salvar(massa.novo(PlanMacro.class)).getId();
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(semMetas));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(1, cenario.dao().newCriteria(Budget.class).list().size());
 	}
 
 	@Test
