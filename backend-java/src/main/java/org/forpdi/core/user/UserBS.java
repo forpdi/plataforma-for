@@ -176,6 +176,7 @@ public class UserBS extends HibernateBusiness {
 		user.setEmail(email);
 		if (changed) {
 			user.setInviteToken(null);
+			user.setEmailVerified(false);
 		}
 		this.dao.persist(user);
 		if (changed) {
@@ -250,6 +251,7 @@ public class UserBS extends HibernateBusiness {
 		user.setActive(false);
 		user.setPassword(null);
 		user.setPasswordCompany(User.OWN_PASSWORD);
+		user.setEmailVerified(false);
 		user.setAccessLevel(AccessLevels.NONE.getLevel());
 	}
 
@@ -274,6 +276,17 @@ public class UserBS extends HibernateBusiness {
 		companyUser.setAccessLevel(accessLevel);
 		companyUser.setConfirmed(this.countCompanies(user) == 0);
 		this.dao.persist(companyUser);
+	}
+
+	/**
+	 * Uma instituição vincula pelo e-mail uma conta que já existe, e qualquer pessoa pode trocar o
+	 * próprio e-mail pelo de outra. Por isso, a conta só entra nela pela primeira vez depois de abrir
+	 * um link enviado a esse e-mail, como o de recuperação de senha.
+	 */
+	public boolean hasProvedIdentity(CompanyUser companyUser) {
+		User user = companyUser.getUser();
+		return user.isPasswordValidIn(companyUser.getCompany())
+				&& (companyUser.isConfirmed() || user.isEmailVerified());
 	}
 
 	/** Ao entrar na instituição que a vinculou, a pessoa aceita ser administrada por ela. */
@@ -455,8 +468,7 @@ public class UserBS extends HibernateBusiness {
 		}
 		CompanyUser companyUser = this.domain == null ? null
 				: this.retrieveCompanyUser(user, this.domain.getCompany());
-		boolean denied = companyUser == null || companyUser.isBlocked()
-				|| !user.isPasswordValidIn(companyUser.getCompany());
+		boolean denied = companyUser == null || companyUser.isBlocked() || !this.hasProvedIdentity(companyUser);
 		return user.accessLevelIn(denied ? null : companyUser);
 	}
 
@@ -605,6 +617,7 @@ public class UserBS extends HibernateBusiness {
 		User user = req.getUser();
 		user.setPassword(PasswordHasher.hash(password));
 		user.setPasswordCompany(User.OWN_PASSWORD); // só quem recebe o e-mail chega aqui
+		user.setEmailVerified(true);
 		this.dao.persist(user);
 		req.setRecover(new Date());
 		req.setRecoverIp(this.request.getRemoteAddr());

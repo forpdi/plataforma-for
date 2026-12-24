@@ -488,7 +488,7 @@ public class UserController extends AbstractController {
 					this.fail("Este usuário foi bloqueado. Entre em contato com o administrador do sistema.");
 					return;
 				}
-				if (!user.isPasswordValidIn(this.domain.getCompany())) {
+				if (!this.bs.hasProvedIdentity(companyUser)) {
 					this.fail("Para entrar nesta instituição, confirme que a conta é sua: use \"Esqueceu sua senha?\" e crie uma nova senha.");
 					return;
 				}
@@ -646,6 +646,7 @@ public class UserController extends AbstractController {
 					existent.setBirthdate(BrazilianDate.parse(birthdate));
 					existent.setPassword(PasswordHasher.hash(user.getPassword()));
 					existent.setPasswordCompany(User.OWN_PASSWORD);
+					existent.setEmailVerified(true); // o link do convite só chega por e-mail
 					existent.setActive(true);
 					existent.setInviteToken(null);
 					existent.setInviteExpiration(null);

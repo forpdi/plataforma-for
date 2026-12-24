@@ -133,6 +133,7 @@ public class Cenario extends BancoDeTeste {
 		user.setCpf("cpf-" + (++this.sequencia));
 		user.setCellphone("cel-" + this.sequencia);
 		user.setActive(true);
+		user.setEmailVerified(true);
 		user.setAccessLevel(nivelGlobal.getLevel());
 		return this.salvar(user);
 	}

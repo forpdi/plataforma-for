@@ -119,6 +119,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
 - A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail. A definida pelo administrador do sistema vale em todas.
 - Quem já tem conta em outra instituição pode ser vinculado sem aceitar. Até entrar (`CompanyUser.confirmed`), os administradores só veem nome, e-mail, foto e setor. Podem mudar o nível de acesso e bloquear a conta na instituição, mas não os dados dela.
+- Trocar o e-mail não prova que o endereço é da pessoa. Por isso, uma conta vinculada por outra instituição só entra nela com `User.emailVerified`, que a recuperação de senha e o convite aceito marcam. A regra fica em `UserBS.hasProvedIdentity`.
 - `AccessAttempts` limita as tentativas em memória, por processo. A tentativa é reservada **antes** de conferir a senha.
 - Links em e-mails e avisos são montados no servidor. Não aceite endereços da requisição.
 

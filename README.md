@@ -222,6 +222,7 @@ Na primeira inicialização:
 - Todos precisam entrar de novo. As senhas continuam valendo e são regravadas com um algoritmo mais forte no próximo acesso.
 - A senha padrão `12345` do administrador é trocada pela de `ADMIN_INITIAL_PASSWORD` ou por uma aleatória, escrita no log. As contas `gustavo@`, `everton@` e `guilherme@forpdi.org` perdem o acesso se ainda usarem essa senha.
 - A senha de quem participa de uma só instituição passa a valer apenas nela. Se a pessoa for vinculada a outra, precisa criar uma nova senha em "Esqueceu sua senha?" para entrar nela, porque não há como saber se foi um administrador que definiu a atual.
+- Quem for vinculado a mais uma instituição só entra nela depois de abrir um link enviado ao próprio e-mail, como o de "Esqueceu sua senha?". Sem isso, uma pessoa poderia pôr na própria conta o e-mail de outra e receber o acesso dela.
 - Os anexos antigos saem da pasta pública, onde abriam sem login e com nomes previsíveis. Enquanto eles são movidos, o sistema responde com o erro 503. O log mostra quantos foram movidos e quais falharam. O que for interrompido ou falhar é refeito na próxima inicialização. Se os arquivos forem copiados depois, reinicie o sistema.
 - Processos, estruturas e anexos sem instituição são associados à única instituição que os utiliza. O log avisa quando não é possível definir. **Um anexo sem instituição deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 

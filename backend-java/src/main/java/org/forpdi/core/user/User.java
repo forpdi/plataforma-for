@@ -85,6 +85,11 @@ public class User extends SimpleLogicalDeletableEntity {
 	@SkipSerialization
 	private Long passwordCompany = OWN_PASSWORD;
 
+	/** A pessoa já abriu um link enviado a este e-mail. Sem isso, não há prova de que o endereço é dela. */
+	@Column(nullable=true)
+	@SkipSerialization
+	private Boolean emailVerified;
+
 	private boolean active = false;
 	private int accessLevel = AccessLevels.NONE.getLevel();
 	
@@ -140,6 +145,14 @@ public class User extends SimpleLogicalDeletableEntity {
 
 	public void setPasswordCompany(Long passwordCompany) {
 		this.passwordCompany = passwordCompany;
+	}
+
+	public boolean isEmailVerified() {
+		return Boolean.TRUE.equals(this.emailVerified);
+	}
+
+	public void setEmailVerified(boolean emailVerified) {
+		this.emailVerified = emailVerified;
 	}
 
 	/** A senha definida pelo administrador de uma instituição não dá acesso às outras. */

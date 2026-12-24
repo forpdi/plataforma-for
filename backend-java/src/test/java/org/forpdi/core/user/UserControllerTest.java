@@ -289,6 +289,7 @@ public class UserControllerTest {
 
 		convidada = ler(convidada);
 		assertTrue(convidada.isActive());
+		assertTrue("O link do convite só chega por e-mail", convidada.isEmailVerified());
 		assertNull("O telefone em branco não pode impedir o próximo cadastro", convidada.getCellphone());
 		assertEquals("01/01/1980", BrazilianDate.format(convidada.getBirthdate()));
 		assertTrue(PasswordHasher.matches("senha-da-convidada", convidada.getPassword()));
@@ -445,6 +446,44 @@ public class UserControllerTest {
 		cenario.como(raiz);
 		assertTrue(cenario.executar(CONTROLLER, "register", "Leo", "leo@exemplo.br", "senha-forte", 15).sucesso());
 		assertTrue(cenario.executarBS(UserBS.class).existsByEmail("leo@exemplo.br").hasOwnPassword());
+	}
+
+	/** Qualquer pessoa pode pôr na própria conta um endereço que não é dela, à espera de um convite. */
+	@Test
+	public void contaComEmailNaoComprovadoSoEntraNaOutraInstituicaoPeloLinkDoEmail() throws Exception {
+		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
+		definirSenha(colaborador, "senha-atual");
+		cenario.em(dominioA).como(colaborador);
+		assertTrue(trocarEmail("futuro@b.edu.br", "senha-atual").sucesso());
+		assertFalse(ler(colaborador).isEmailVerified());
+
+		cenario.em(dominioB).como(cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN));
+		assertTrue(cenario.executar(CONTROLLER, "save", "Futuro", "futuro@b.edu.br", 50).sucesso());
+		cenario.anonimo();
+		Resposta recusa = cenario.executar(CONTROLLER, "login", "futuro@b.edu.br", "senha-atual");
+		assertRecusada(recusa);
+		assertTrue("Diz como comprovar", recusa.corpo().contains("Esqueceu sua senha?"));
+		cenario.como(colaborador);
+		assertEquals("A sessão aberta na outra instituição também não vale", 401,
+				cenario.executar(CONTROLLER, "listUsers", 1, 10).status());
+		cenario.em(dominioA).como(colaborador);
+		assertEquals("Na instituição em que já entrou, nada muda", 200,
+				cenario.executar(CONTROLLER, "retrieveUserProfile", colaborador.getId()).status());
+
+		cenario.em(dominioB).anonimo();
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(colaborador)).getRawToken();
+		assertTrue(cenario.executarBS(UserBS.class).resetPassword("senha-de-quem-recebeu", pedido));
+		assertTrue(cenario.executar(CONTROLLER, "login", "futuro@b.edu.br", "senha-de-quem-recebeu").sucesso());
+		assertTrue(cenario.executarBS(UserBS.class).retrieveCompanyUser(ler(colaborador), b).isConfirmed());
+	}
+
+	@Test
+	public void contaExcluidaPrecisaComprovarOEmailDeNovo() {
+		User antiga = cenario.membro("antiga@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "removeUser", antiga.getId()).sucesso());
+		assertTrue(cenario.executar(CONTROLLER, "save", "Antiga", "antiga@a.edu.br", 15).sucesso());
+		assertFalse(ler(antiga).isEmailVerified());
 	}
 
 	private void assertDadosOmitidos(Resposta resposta) {
