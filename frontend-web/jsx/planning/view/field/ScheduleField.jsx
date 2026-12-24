@@ -49,17 +49,17 @@ export default React.createClass({
 		return {
 			schedule: this.props.data,
 			title: this.props.title,
-			loading: false,
-			initChanged:false,
-			idx:-1,
-			endChanged:false,
+			loading: false
 		};
 	},
 
 	newSchedule(evt){
     	this.setState({
     		adding: true,
-    		hide: false
+    		hide: false,
+    		editingScheduleID: 0,
+    		initDate: null,
+    		endDate: null
     	});
 	},
 
@@ -67,53 +67,49 @@ export default React.createClass({
 		this.setState({
     		adding: false,
     	});
-    	ScheduleStore.on('scheduleSaved', model => {
-    		if (model.responseText) {
-				//console.log(model.responseText);
-			} else {
-	    		var scheduleInstance = model.data;
-				this.state.schedule.scheduleInstances.push(scheduleInstance);
-				this.setState({
-					adding: false
-				});
-				//Toastr.remove();
-				//Toastr.success("Informações salvas com sucesso");
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.informationSaved"));
-			}
-		}, this);
-		ScheduleStore.on("scheduleUpdated", model => {
-			if (model.responseText) {
-				//console.log(model.responseText);
-			} else {
-				this.state.schedule.scheduleInstances[this.state.idx] = model.data;
-				this.setState({
-					loading: false
-				});
-				//Toastr.remove();
-				//Toastr.success("Cronograma editado com sucesso");
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.scheduleEdit"));
-				this.cancelNewSchedule();
-			}
-		},this);
-		ScheduleStore.on("scheduleDeleted", model => {
-			if (model.responseText) {
-				//console.log(model.responseText);
-			} else {
-	    		this.state.schedule.scheduleInstances.splice(this.state.idx,1);
-				this.setState({
-					loading: false
-				});
-				//Toastr.remove();
-				//Toastr.success("Exclusão realizada com sucesso");
-				this.context.toastr.addAlertSuccess(Messages.get("label.success.deletion"));
-			}
-		},this);
+    	ScheduleStore.on('scheduleSaved', this.onResponse.bind(this, "label.success.informationSaved"), this);
+    	ScheduleStore.on("scheduleUpdated", this.onResponse.bind(this, "label.success.scheduleEdit"), this);
+    	ScheduleStore.on("scheduleDeleted", this.onResponse.bind(this, "label.success.deletion"), this);
 	},
 
-	cancelNewSchedule(){
-		this.setState({
-    		adding: false
-    	});
+	/** A resposta chega a todos os cronogramas da tela. */
+	onResponse(message, response) {
+		if (!response.data) {
+			if (this.waiting) {
+				this.waiting = false;
+				this.setState({ loading: false });
+				this.context.toastr.addAlertError((response.responseJSON || {}).message || Messages.get("label.form.error"));
+			}
+			return;
+		}
+		const row = response.data;
+		if (row.scheduleId != this.state.schedule.id) {
+			return;
+		}
+		this.waiting = false;
+		const rows = this.state.schedule.scheduleInstances;
+		const position = _.findIndex(rows, ({ id }) => id == row.id);
+		if (row.deleted) {
+			position >= 0 && rows.splice(position, 1);
+		} else {
+			rows.splice(position >= 0 ? position : rows.length, 1, row);
+		}
+		this.setState({ loading: false });
+		this.cancelNewSchedule();
+		this.context.toastr.addAlertSuccess(Messages.get(message));
+	},
+
+	send(dispatch) {
+		if (!this.waiting) {
+			dispatch();
+			this.waiting = true;
+		}
+	},
+
+	/** O valor da linha nesta coluna. As colunas excluídas deixam valores, por isso a posição não serve. */
+	valueOf(row, structure) {
+		const found = _.find(row.scheduleValues, ({ scheduleStructure }) => scheduleStructure.id == structure.id);
+		return found && found.value != null ? found.value : "";
 	},
 
 	componentWillUnmount() {
@@ -130,21 +126,12 @@ export default React.createClass({
  			return;
 		}
 
-		//Seta as variáveis de data como nulo para que a proxima inserção elas estejam com nenhuma data definida
-		this.state.initDate = null;
-		this.state.endDate = null;
-
-		var scheduleValues = [];
-		if (this.state.schedule.scheduleStructures.length >0) {
-			this.state.schedule.scheduleStructures.map((model, idx) => {
-				scheduleValues.push({
-					value: document.getElementById('schedValue'+idx).value,
-					scheduleStructure: {
-						id: this.state.schedule.scheduleStructures[idx].id
-					}
-				});
-			});
-		}
+		const scheduleValues = this.state.schedule.scheduleStructures.map((structure, idx) => ({
+			value: this.refs['schedValue' + idx].value,
+			scheduleStructure: {
+				id: structure.id
+			}
+		}));
 		var scheduleInstance = {
 			description:  validation.desc,
 			begin: validation.initDate,
@@ -153,28 +140,29 @@ export default React.createClass({
 			scheduleValues: scheduleValues,
 			scheduleId: this.state.schedule.id
 		};
-		this.props.newFunc(scheduleInstance);
+		this.send(() => this.props.newFunc(scheduleInstance));
 	},
 
-	deleteSchedule(id, idx,evt){
+	deleteSchedule(id){
 
 		Modal.deleteConfirm(() => {
 			Modal.hide();
-			this.setState({
-				loading: true,
-				idx: idx //index a ser deletado
-			});
-			ScheduleStore.dispatch({
-				action: ScheduleStore.ACTION_DELETE,
-				data: {
-					id: id
-				}
+			this.send(() => {
+				this.setState({
+					loading: true
+				});
+				ScheduleStore.dispatch({
+					action: ScheduleStore.ACTION_DELETE,
+					data: {
+						id: id
+					}
+				});
 			});
 		});
 	},
 
 
-	acceptEditSchedule(id, idx){
+	acceptEditSchedule(id){
 		var validation = Validate.validationEditSchedule(this.refs, this.state);
 
 
@@ -185,19 +173,12 @@ export default React.createClass({
  			return;
 		}
 
-		var scheduleValues = [];
-		if (this.state.schedule.scheduleInstances.length >0) {
-			if (this.state.schedule.scheduleInstances[idx].scheduleValues.length >0) {
-				this.state.schedule.scheduleInstances[idx].scheduleValues.map((mod, i) => {
-					scheduleValues.push({
-						value: document.getElementById('valueSchedule'+mod.id).value,
-						scheduleStructure: {
-							id: mod.scheduleStructure.id
-						}
-					});
-				});
+		const scheduleValues = this.state.schedule.scheduleStructures.map((structure, idx) => ({
+			value: this.refs['scheduleValueEdit' + idx].value,
+			scheduleStructure: {
+				id: structure.id
 			}
-		}
+		}));
 		var scheduleInstance = {
 			id: id,
 			description: validation.desc,
@@ -207,17 +188,16 @@ export default React.createClass({
 			scheduleValues: scheduleValues,
 			scheduleId: this.state.schedule.id
 		};
-        this.setState({
-			loading: true,
-			idx: idx //index a ser editado
-		});
-		this.props.newFunc(scheduleInstance);
+		this.send(() => this.props.newFunc(scheduleInstance));
 	},
 
-	editSchedule(id,idx) {
+	editSchedule(id) {
+		const row = _.find(this.state.schedule.scheduleInstances, row => row.id == id);
 		this.setState({
+			adding: false,
 			editingScheduleID: id,
-			editingScheduleIdx: idx
+			initDate: moment(row.begin.split(" ")[0], "DD/MM/YYYY"),
+			endDate: moment(row.end.split(" ")[0], "DD/MM/YYYY")
 		})
 	},
 
@@ -225,7 +205,8 @@ export default React.createClass({
 		this.setState({
     		adding: false,
     		editingScheduleID: 0,
-    		editingScheduleIdx: null
+    		initDate: null,
+    		endDate: null
     	});
 	},
 
@@ -239,14 +220,12 @@ export default React.createClass({
 
 	onChangeInit(data){
 		this.setState({
-			initDate: data,
-			initChanged:true,
+			initDate: data
 		})
 	},
 	onChangeEnd(data){
 		this.setState({
-			endDate: data,
-			endChanged:true
+			endDate: data
 		})
 	},
 
@@ -289,7 +268,7 @@ export default React.createClass({
 				{this.state.schedule.scheduleStructures.length >0 ?
 					this.state.schedule.scheduleStructures.map((model, idx) => {
 						return(
-							<td key={"value-"+idx}><input type='text' className='budget-field-table' id={"schedValue"+idx} ref={"schedValue"+idx} onKeyPress={this.onKeyUp}/>
+							<td key={"value-"+idx}><input type='text' className='budget-field-table' ref={"schedValue"+idx} onKeyPress={this.onKeyUp}/>
 								<div className="formAlertError" ref={"formAlertError"+idx}></div>
 							</td>
 						);
@@ -316,27 +295,25 @@ export default React.createClass({
 			return this.renderEditSchedule(model,idx);
 		} else {
 			return (
-				<tr key={"schedule-"+idx}>
+				<tr key={"schedule-"+model.id}>
 					<td>{model.number}</td>
 					<td>{model.description}</td>
 					<td>{model.begin.split(" ")[0]}</td>
 					<td>{model.end.split(" ")[0]}</td>
-					{model.periodicityEnable ?
+					{this.state.schedule.periodicityEnable ?
 						<td>{model.periodicity}</td>
 					: <td></td>}
-					{model.scheduleValues.length >0 ?
-						model.scheduleValues.map((mod, id) => {
-							return(
-								<td key={"scheduleValue-"+id}>{mod.value}</td>
-							);
-						})
+					{this.state.schedule.scheduleStructures.length >0 ?
+						this.state.schedule.scheduleStructures.map(structure => (
+							<td key={"scheduleValue-"+structure.id}>{this.valueOf(model, structure)}</td>
+						))
 					: <td></td>}
 
 					{(this.context.roles.MANAGER || _.contains(this.context.permissions,
 						PermissionsTypes.MANAGE_DOCUMENT_PERMISSION)) && !this.context.planMacro.get('archived')?
 						<td className="edit-budget-col floatRight scheduleRenderIcons">
-							<span className="mdi mdi-pencil" onClick={this.editSchedule.bind(this,model.id,idx)}/>
-							<span className="mdi mdi-delete" onClick={this.deleteSchedule.bind(this,model.id,idx)}/>
+							<span className="mdi mdi-pencil" onClick={this.editSchedule.bind(this,model.id)}/>
+							<span className="mdi mdi-delete" onClick={this.deleteSchedule.bind(this,model.id)}/>
 						</td>
 					: <td></td>}
 				</tr>
@@ -345,29 +322,8 @@ export default React.createClass({
 	},
 
 	renderEditSchedule(model,idx){
-		if(idx != this.state.idx){
-			this.state.initChanged = false;
-			this.state.endChanged = false;
-		}
-		this.state.idx = idx;
-		var dataBegin = new Date ();
-		var dataSimple = model.begin.split(" ");
-		var data = dataSimple[0].split("/");
-		dataBegin = data[0]+"/"+(data[1])+"/"+data[2];
-		var dataEnd = new Date ();
-		var dataSimple = model.end.split(" ");
-		var data = dataSimple[0].split("/");
-		dataEnd = data[0]+"/"+(data[1])+"/"+data[2];
-		dataBegin = moment(dataBegin,"DD/MM/YYYY");
-		dataEnd = moment(dataEnd,"DD/MM/YYYY");
-		if(!this.state.initChanged){
-		    this.state.initDate = dataBegin;
-		}
-		if(!this.state.endChanged){
-			this.state.endDate = dataEnd;
-		}
 		return(
-			<tr key={"schedule"+idx}>
+			<tr key={"schedule-edit-"+model.id}>
 				<td>{model.number}</td>
 				<td><input type='text' ref='descriptionEdit' className='budget-field-table' defaultValue={model.description} />
 					<div className="formAlertError" ref="formAlertErrorDescriptionEdit"></div>
@@ -400,13 +356,13 @@ export default React.createClass({
 						<div className="formAlertError" ref="formAlertErrorPeriodicityEdit"></div>
 					</td>
 				: <td></td>}
-				{model.scheduleValues.length >0 ?
-					model.scheduleValues.map(mod => (
-						<td key={'value-'+mod.id}><input type='text' id={'valueSchedule'+mod.id} className='budget-field-table' defaultValue={mod.value} onKeyPress={this.onKeyUp}/></td>
+				{this.state.schedule.scheduleStructures.length >0 ?
+					this.state.schedule.scheduleStructures.map((structure, idx) => (
+						<td key={'value-'+structure.id}><input type='text' ref={'scheduleValueEdit'+idx} className='budget-field-table' defaultValue={this.valueOf(model, structure)} onKeyPress={this.onKeyUp}/></td>
 					))
 				: <td></td>}
 				<td className="edit-budget-col floatRight scheduleRenderIcons">
-	               	<span className='mdi mdi-check accepted-budget' onClick={this.acceptEditSchedule.bind(this,model.id,idx)} title={Messages.get("label.submitLabel")}></span>
+	               	<span className='mdi mdi-check accepted-budget' onClick={this.acceptEditSchedule.bind(this,model.id)} title={Messages.get("label.submitLabel")}></span>
 	              	<span className='mdi mdi-close reject-budget' onClick={this.cancelNewSchedule} title={Messages.get("label.cancel")}></span>
 		        </td>
 			</tr>

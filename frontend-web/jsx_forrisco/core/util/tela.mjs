@@ -46,6 +46,8 @@ const Modal = {
 	alert(fechar) { fechar(); },
 	GraphHistory: () => null,
 	confirmCustom(confirmar) { confirmar(); },
+	confirmCancelCustom(confirmar) { confirmar(); },
+	deleteConfirm(confirmar) { confirmar(); },
 	uploadFile(...argumentos) { Modal.limite = argumentos[9]; argumentos[6]({ data: Modal.enviado }); }
 };
 const EditorDeTexto = React.createClass({

@@ -16,6 +16,10 @@ import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.enums.FormatValue;
 import org.forpdi.planning.fields.FieldsController;
 import org.forpdi.planning.fields.actionplan.ActionPlan;
+import org.forpdi.planning.fields.schedule.ScheduleInstance;
+import org.forpdi.planning.fields.schedule.ScheduleStructure;
+import org.forpdi.planning.fields.schedule.ScheduleValues;
+import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.testes.Cenario;
@@ -77,6 +81,35 @@ public class CamposDeNivelTest {
 		}
 		assertEquals(Collections.singletonList(emUso.getId()), cenario.executarBS(StructureBS.class).listIndicators().getList().stream()
 				.map(StructureLevelInstance::getId).collect(Collectors.toList()));
+	}
+
+	/** A tela usa esses dados para saber de qual cronograma ou tabela é a resposta, e de qual coluna é cada valor. */
+	@Test
+	public void respostaDeUmaLinhaDizDeOndeElaEh() {
+		ScheduleStructure coluna = massa.um(ScheduleStructure.class);
+		ScheduleValues valor = new ScheduleValues();
+		valor.setScheduleStructure(coluna);
+		valor.setValue("Sala 1");
+		ScheduleInstance linha = new ScheduleInstance();
+		linha.setDescription("Reunião");
+		linha.setScheduleValues(Collections.singletonList(valor));
+		String cronograma = "\"scheduleId\":" + coluna.getSchedule().getId();
+		Resposta salva = cenario.executar(FieldsController.class, "saveSchedule", linha, coluna.getSchedule().getId(), "01/02/2026", "02/02/2026");
+		assertContem(salva, cronograma, "\"deleted\":false", "\"scheduleStructure\":{");
+		cenario.novaRequisicao();
+		Long id = cenario.dao().findByCriteria(cenario.dao().newCriteria(ScheduleInstance.class), ScheduleInstance.class).get(0).getId();
+		assertContem(cenario.executar(FieldsController.class, "deleteScheduleInstance", id), cronograma, "\"deleted\":true");
+
+		TableInstance daTabela = massa.um(TableInstance.class);
+		assertContem(cenario.executar(FieldsController.class, "deleteTableInstance", daTabela.getId()),
+				"\"tableFieldsId\":" + daTabela.getTableFields().getId(), "\"deleted\":true");
+	}
+
+	private static void assertContem(Resposta resposta, String... textos) {
+		assertTrue(resposta.toString(), resposta.sucesso());
+		for (String texto : textos) {
+			assertTrue(texto + " em " + resposta, resposta.corpo().contains(texto));
+		}
 	}
 
 	@Test

@@ -55,6 +55,7 @@ public class ScheduleInstance extends SimpleLogicalDeletableEntity{
 	private List<ScheduleValues> scheduleValues;
 	
 	@Transient private Long exportScheduleId;
+	@Transient private Long scheduleId;
 
 	public Long getNumber() {
 		return number;
@@ -120,6 +121,14 @@ public class ScheduleInstance extends SimpleLogicalDeletableEntity{
 		this.scheduleValues = scheduleValues;
 	}
 	
+	public Long getScheduleId() {
+		return scheduleId;
+	}
+
+	public void setScheduleId(Long scheduleId) {
+		this.scheduleId = scheduleId;
+	}
+
 	public Long getExportScheduleId() {
 		return exportScheduleId;
 	}

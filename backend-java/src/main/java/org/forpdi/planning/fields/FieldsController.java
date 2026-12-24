@@ -265,6 +265,7 @@ public class FieldsController extends AbstractController {
 			this.bs.persist(existentScheduleInstance);
 			this.bs.saveScheduleValues(existentScheduleInstance, scheduleInstance.getScheduleValues());
 			existentScheduleInstance.setScheduleValues(scheduleInstance.getScheduleValues());
+			existentScheduleInstance.setScheduleId(scheduleId);
 			this.success(existentScheduleInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -287,6 +288,7 @@ public class FieldsController extends AbstractController {
 	public void deleteScheduleInstance(@NotNull Long id) {
 		try {
 			ScheduleInstance scheduleInstance = this.bs.retrieveScheduleInstance(id);
+			scheduleInstance.setScheduleId(scheduleInstance.getSchedule().getId());
 			this.bs.deleteScheduleInstance(scheduleInstance);
 			this.success(scheduleInstance);
 		} catch (Throwable e) {
