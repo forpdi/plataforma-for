@@ -39,9 +39,10 @@ public class BancoDeTeste extends ExternalResource {
 
 	@Override
 	protected void before() {
+		String url = "jdbc:h2:mem:" + UUID.randomUUID()
+				+ ";MODE=LEGACY;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000;NON_KEYWORDS=END,VALUE,USER,KEY,YEAR,MONTH,DAY";
 		Configuration config = new Configuration().configure("hibernate.cfg.xml");
-		config.setProperty("hibernate.connection.url", "jdbc:h2:mem:" + UUID.randomUUID()
-				+ ";MODE=LEGACY;DB_CLOSE_DELAY=-1;NON_KEYWORDS=END,VALUE,USER,KEY,YEAR,MONTH,DAY");
+		config.setProperty("hibernate.connection.url", url);
 		config.setProperty("hibernate.connection.username", "sa");
 		config.setProperty("hibernate.connection.password", "");
 		config.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
