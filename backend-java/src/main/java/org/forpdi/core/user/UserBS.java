@@ -23,6 +23,7 @@ import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.SecureTokens;
 import org.forpdi.core.user.auth.UserAccessToken;
+import org.forpdi.core.user.auth.UserSession;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
 import org.forpdi.core.user.authz.PermissionFactory;
@@ -467,7 +468,8 @@ public class UserBS extends HibernateBusiness {
 	 * 
 	 * @return PaginatedList<User> Lista de usuários.
 	 */
-	public PaginatedList<UserProfile> listFromCurrentCompany(Integer page, Integer pageSize, boolean personalData) {
+	public PaginatedList<UserProfile> listFromCurrentCompany(Integer page, Integer pageSize, UserSession administrator) {
+		boolean personalData = administrator != null;
 
 		if (page == null || page < 1) {
 			page = 1;
@@ -502,12 +504,13 @@ public class UserBS extends HibernateBusiness {
 			
 			List<CompanyUser> companyUsers = this.dao.findByCriteria(criteria, CompanyUser.class);
 			List<UserProfile> users = new ArrayList<UserProfile>(companyUsers.size());
-			Set<Long> shared = personalData ? this.sharedAccounts(companyUsers) : Collections.emptySet();
+			Set<Long> restricted = personalData ? this.restrictedAccounts(companyUsers, administrator)
+					: Collections.emptySet();
 			for (CompanyUser companyUser : companyUsers) {
 				User user = companyUser.getUser();
 				if (!personalData) {
 					users.add(UserProfile.summary(user));
-				} else if (shared.contains(user.getId())) {
+				} else if (restricted.contains(user.getId())) {
 					users.add(UserProfile.restricted(user, companyUser));
 				} else {
 					users.add(UserProfile.full(user, companyUser));
@@ -519,18 +522,20 @@ public class UserBS extends HibernateBusiness {
 		return results;
 	}
 
-	/** Usuários que também participam de outra instituição. */
-	private Set<Long> sharedAccounts(List<CompanyUser> companyUsers) {
-		if (companyUsers.isEmpty()) {
+	/** A mesma regra de UserAccessPolicy.canViewPersonalData, com uma só consulta para a página inteira. */
+	private Set<Long> restrictedAccounts(List<CompanyUser> companyUsers, UserSession administrator) {
+		if (companyUsers.isEmpty() || administrator.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()) {
 			return Collections.emptySet();
 		}
 		List<User> users = new ArrayList<User>(companyUsers.size());
 		for (CompanyUser companyUser : companyUsers) {
 			users.add(companyUser.getUser());
 		}
-		return new HashSet<Long>(this.dao.findByCriteria(this.dao.newCriteria(CompanyUser.class)
+		Set<Long> restricted = new HashSet<Long>(this.dao.findByCriteria(this.dao.newCriteria(CompanyUser.class)
 				.add(Restrictions.in("user", users)).add(Restrictions.ne("company", this.domain.getCompany()))
 				.setProjection(Projections.property("user.id")), Long.class));
+		restricted.remove(administrator.getUser().getId());
+		return restricted;
 	}
 
 	/** Envia o link para a própria pessoa definir a senha. */

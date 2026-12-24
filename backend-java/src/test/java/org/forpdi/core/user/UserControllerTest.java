@@ -389,6 +389,18 @@ public class UserControllerTest {
 		assertFalse(convite.corpo(), convite.corpo().contains("3000-0000"));
 	}
 
+	@Test
+	public void listaMostraOsDadosAoProprioUsuarioEAoAdministradorDoSistema() {
+		cenario.vincular(chefe, b, AccessLevels.COLABORATOR);
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(chefe.getCpf()));
+		cenario.como(raiz);
+		assertTrue(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(chefe.getCpf()));
+		User outroChefe = cenario.membro("chefe2@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		cenario.como(outroChefe);
+		assertFalse(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(chefe.getCpf()));
+	}
+
 	private void assertDadosOmitidos(Resposta resposta) {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertTrue(resposta.corpo().contains(deFora.getEmail()));

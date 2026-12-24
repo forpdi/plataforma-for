@@ -760,7 +760,8 @@ public class UserController extends AbstractController {
 	@Permissioned
 	public void listUsers(Integer page, Integer pageSize) {
 		try {
-			PaginatedList<UserProfile> users = this.bs.listFromCurrentCompany(page, pageSize, this.canViewUsers());
+			PaginatedList<UserProfile> users = this.bs.listFromCurrentCompany(page, pageSize,
+					this.canViewUsers() ? this.userSession : null);
 			this.success(users.getList(), users.getTotal());
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao listar os usuários.", ex);
