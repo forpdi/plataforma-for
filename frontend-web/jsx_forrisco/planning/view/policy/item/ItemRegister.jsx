@@ -206,7 +206,7 @@ export default React.createClass({
 						}
 						me.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
 						this.context.router.push(`/forrisco/policy/${this.context.policy.id}/item/${itemModel.data.id}`);
-					});
+					}, me);
 				}
 			} else {
 				me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));

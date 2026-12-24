@@ -213,13 +213,13 @@ export default React.createClass({
 						return;
 					}
 					this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
-				});
+				}, me);
 			}
 		}, me);
 
 		ItemStore.on("subitemDeleted", (model) => {
 			this.context.router.push("forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id);
-		})
+		}, me);
 
 		me.refreshData(me.props, me.context);
 	},

@@ -112,3 +112,10 @@ test("editar um item ou subitem reenvia o link do anexo, que o servidor apagaria
 			/submitFields\.push\(\{[^}]*fileLink: field\.fileLink/, tela);
 	}
 });
+
+test("as telas de item da política deixam de ouvir a store ao serem fechadas", () => {
+	for (const tela of ["ItemRegister", "SubItemRegister"]) {
+		const texto = readFileSync("jsx_forrisco/planning/view/policy/item/" + tela + ".jsx", "utf8");
+		assert.equal(texto.match(/Store\.on\(/g).length, texto.match(/^\t+\}, (me|this)\);$/gm).length, tela);
+	}
+});
