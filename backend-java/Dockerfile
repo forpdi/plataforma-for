@@ -21,6 +21,8 @@ RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/wildfly.cli \
 COPY --from=build /usr/app/target/plataforma-for.war /opt/jboss/wildfly/standalone/deployments/
 
 ENV TZ=America/Sao_Paulo
+# Endereço que as tarefas agendadas usam para chamar a própria aplicação.
+ENV SYS_INTERNALURL=http://localhost:8080/plataforma-for/
 ENV JBOSS_JAVA_SIZING="-Xms128m -Xmx1024m -XX:MaxMetaspaceSize=512m"
 ENV PREPEND_JAVA_OPTS="-Duser.language=pt -Duser.country=BR"
 

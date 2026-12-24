@@ -33,7 +33,9 @@ public final class InspectionCaller {
 	}
 
 	public static void call(String... endpoints) {
-		String baseUrl = SystemConfigs.getConfig("sys.baseurl").replaceAll("/+$", "") + "/";
+		// O endereço interno evita que a chave da tarefa saia do servidor.
+		String baseUrl = SystemConfigs.getConfig("sys.internalurl", SystemConfigs.getConfig("sys.baseurl"))
+				.replaceAll("/+$", "") + "/";
 		for (Long domainId : listDomains()) {
 			for (String endpoint : endpoints) {
 				try {
