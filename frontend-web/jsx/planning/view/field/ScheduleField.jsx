@@ -395,17 +395,15 @@ export default React.createClass({
 					/>
 					<div className="formAlertError" ref="formAlertErrorEndEdit"></div>
 				</td>
-	            {model.periodicityEnable ?
+	            {this.state.schedule.periodicityEnable ?
 					<td><input type='text' ref='periodicityEdit' className='budget-field-table' defaultValue={model.periodicity} onKeyPress={this.onKeyUp}/>
 						<div className="formAlertError" ref="formAlertErrorPeriodicityEdit"></div>
 					</td>
 				: <td></td>}
 				{model.scheduleValues.length >0 ?
-					model.scheduleValues.map((mod, i) => {
-						<td><input type='text' ref='valueEdit' id={'valueSchedule'+mod.i} className='budget-field-table' defaultValue={mod.value} onKeyPress={this.onKeyUp}/>
-							<div className="formAlertError" ref="formAlertErrorValueEdit"></div>
-						</td>
-					})
+					model.scheduleValues.map(mod => (
+						<td key={'value-'+mod.id}><input type='text' id={'valueSchedule'+mod.id} className='budget-field-table' defaultValue={mod.value} onKeyPress={this.onKeyUp}/></td>
+					))
 				: <td></td>}
 				<td className="edit-budget-col floatRight scheduleRenderIcons">
 	               	<span className='mdi mdi-check accepted-budget' onClick={this.acceptEditSchedule.bind(this,model.id,idx)} title={Messages.get("label.submitLabel")}></span>

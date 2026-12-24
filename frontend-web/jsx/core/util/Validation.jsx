@@ -1401,12 +1401,12 @@ var Validate = {
 		}
 		if (state.schedule.periodicityEnable && peri == "") {
 			boolMsg = true;
-			refs.formAlertErrorPediodicity.textContent = Messages.get("label.alert.fieldEmpty");
+			refs.formAlertErrorPeriodicity.textContent = Messages.get("label.alert.fieldEmpty");
 			refs.schedulePeriodicity.className += " borderError";
 		} else {
 			if(state.schedule.periodicityEnable && refs.schedulePeriodicity.className && refs.schedulePeriodicity.className.indexOf('borderError')){
 				refs.schedulePeriodicity.className = "budget-field-table";
-				refs.formAlertErrorPediodicity.textContent = "";
+				refs.formAlertErrorPeriodicity.textContent = "";
 			}
 		}
 		var aux = {
@@ -1499,12 +1499,12 @@ var Validate = {
 			}
 		} if (state.schedule.periodicityEnable && peri == "") {
 			boolMsg = true;
-			refs.formAlertErrorPediodicityEdit.textContent = Messages.get("label.alert.fieldEmpty");
+			refs.formAlertErrorPeriodicityEdit.textContent = Messages.get("label.alert.fieldEmpty");
 			refs.periodicityEdit.className += " borderError";
 		} else {
 			if(state.schedule.periodicityEnable && refs.periodicityEdit.className && refs.periodicityEdit.className.indexOf('borderError')){
 				refs.periodicityEdit.className = "budget-field-table";
-				refs.formAlertErrorPediodicityEdit.textContent = "";
+				refs.formAlertErrorPeriodicityEdit.textContent = "";
 			}
 		}
 		var aux = {
