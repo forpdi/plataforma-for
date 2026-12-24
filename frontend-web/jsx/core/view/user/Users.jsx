@@ -956,7 +956,7 @@ export default React.createClass({
 							<tbody>
 								{this.state.models.map((model, idx) => {
 									var cpf = S(model.cpf);
-									sameUser = (cpf.isEmpty() || UserSession.attributes.user == null ? false : cpf == UserSession.attributes.user.cpf);
+									sameUser = UserSession.attributes.user != null && UserSession.attributes.user.id == model.id;
 
 									return (<tr key={"user-"+idx} className={model.blocked ? "danger":""}>
 											<td  className={"col-sm-3 break-text"+(!model.active ? " warning":"")}>

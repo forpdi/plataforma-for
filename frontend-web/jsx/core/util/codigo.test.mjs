@@ -64,3 +64,8 @@ test("a recuperação de senha mostra a mensagem do servidor sem emendas", () =>
 	const tela = readFileSync("jsx/core/view/user/RecoverPassword.jsx", "utf8");
 	assert.match(tela, /\n\s*model\.message \+ " " \+ Messages\.get\("label\.recoveryPasswordRecoverySpam"\),/);
 });
+
+test("a tela de usuários reconhece a própria pessoa pelo id, e não pelo CPF, que pode ser omitido", () => {
+	assert.deepEqual(linhas(/\bcpf\b.*(==|!=).*UserSession/), []);
+	assert.match(readFileSync("jsx/core/view/user/Users.jsx", "utf8"), /sameUser = UserSession\.attributes\.user != null && UserSession\.attributes\.user\.id == model\.id;/);
+});
