@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -20,9 +21,12 @@ import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.company.CurrentDomainProducer;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
+import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
@@ -50,6 +54,11 @@ import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
 public class TenantAwareDAO extends HibernateDAO {
 
 	private static final Logger LOG = Logger.getLogger(TenantAwareDAO.class);
+	private static final String ATTRIBUTE_OWNER = "select structure.company.id from " + Attribute.class.getName()
+			+ " attribute join attribute.level level join level.structure structure where attribute.id = :id";
+	private static final String DOCUMENT_ATTRIBUTE_OWNER = "select macro.company.id from "
+			+ DocumentAttribute.class.getName() + " attribute join attribute.section section"
+			+ " join section.document document join document.plan macro where attribute.id = :id";
 	private static final Set<String> WRITE_METHODS = new HashSet<String>(
 			Arrays.asList("persist", "save", "update", "saveOrUpdate", "merge", "replicate", "delete"));
 	private static final ThreadLocal<TenantAwareDAO> CURRENT = new ThreadLocal<TenantAwareDAO>();
@@ -60,6 +69,7 @@ public class TenantAwareDAO extends HibernateDAO {
 	private boolean resolved = false;
 	private Long companyId;
 	private final Set<Long> knownMembers = new HashSet<Long>();
+	private final Map<String, Long> attributeOwners = new HashMap<String, Long>();
 
 	@Deprecated
 	protected TenantAwareDAO() {
@@ -126,7 +136,7 @@ public class TenantAwareDAO extends HibernateDAO {
 		if (this.resolving || !TenantOwnership.isOwned(Hibernate.getClass(entity))) {
 			return true;
 		}
-		Long owner = TenantOwnership.companyOf(entity, this::find);
+		Long owner = TenantOwnership.companyOf(entity, this::companyOfAttribute);
 		return owner == null || owner.equals(this.companyId);
 	}
 
@@ -134,11 +144,33 @@ public class TenantAwareDAO extends HibernateDAO {
 		if (this.resolving || !TenantOwnership.isOwned(Hibernate.getClass(entity))) {
 			return;
 		}
-		Long owner = TenantOwnership.companyOf(entity, null);
+		Long owner = TenantOwnership.companyOf(entity, this::companyOfAttribute);
 		if (owner != null && !owner.equals(this.companyId)) {
 			throw new TenantViolationException(
 					"Consulta carregou " + Hibernate.getClass(entity).getSimpleName() + " de outra instituição.");
 		}
+	}
+
+	/**
+	 * Consulta em uma sessão à parte, na mesma conexão: este método também é chamado
+	 * enquanto a sessão principal carrega registros.
+	 */
+	private Long companyOfAttribute(boolean document, Long attributeId) {
+		if (attributeId == null) {
+			return null;
+		}
+		String key = document + ":" + attributeId;
+		Long owner = this.attributeOwners.get(key);
+		if (owner == null) {
+			SessionFactory factory = super.getSession().getSessionFactory();
+			owner = super.getSession().doReturningWork(connection -> (Long) factory.openStatelessSession(connection)
+					.createQuery(document ? DOCUMENT_ATTRIBUTE_OWNER : ATTRIBUTE_OWNER).setLong("id", attributeId)
+					.uniqueResult());
+			if (owner != null) {
+				this.attributeOwners.put(key, owner);
+			}
+		}
+		return owner;
 	}
 
 	private Object find(Class<?> type, Long id) {
@@ -258,7 +290,7 @@ public class TenantAwareDAO extends HibernateDAO {
 		if (this.companyId == null) {
 			throw new TenantViolationException("Não há instituição definida para gravar " + type.getSimpleName() + ".");
 		}
-		Long owner = TenantOwnership.companyOf(this.withLoadedOwner(session, entity, type), this::find);
+		Long owner = TenantOwnership.companyOf(this.withLoadedOwner(session, entity, type), this::companyOfAttribute);
 		if (!this.companyId.equals(owner)) {
 			throw this.violation(type, "novo");
 		}
@@ -269,7 +301,7 @@ public class TenantAwareDAO extends HibernateDAO {
 	 * pelo {@link #checkReferences}, basta uma delas para saber a instituição.
 	 */
 	private Object withLoadedOwner(SessionImplementor session, Object entity, Class<?> type) {
-		if (TenantOwnership.companyOf(entity, this::find) != null) {
+		if (TenantOwnership.companyOf(entity, this::companyOfAttribute) != null) {
 			return entity;
 		}
 		ClassMetadata metadata = session.getFactory().getClassMetadata(type);
@@ -279,7 +311,7 @@ public class TenantAwareDAO extends HibernateDAO {
 			if (types[i].isEntityType() && TenantOwnership.isOwned(types[i].getReturnedClass())) {
 				Serializable id = this.identifierOf(session, metadata.getPropertyValue(entity, names[i]));
 				Object loaded = this.find(types[i].getReturnedClass(), (Long) id);
-				if (loaded != null && TenantOwnership.companyOf(loaded, this::find) != null) {
+				if (loaded != null && TenantOwnership.companyOf(loaded, this::companyOfAttribute) != null) {
 					return loaded;
 				}
 			}

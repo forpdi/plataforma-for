@@ -16,6 +16,8 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.fields.table.TableFields;
+import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -102,18 +104,31 @@ public class TenantAwareDAOTest {
 			massaB.um(tipo);
 		}
 		for (Class<? extends Serializable> tipo : entidadesComDono()) {
-			if (TenantOwnership.isOwnedByAttribute(tipo)) {
-				continue;
-			}
 			HibernateDAO dao = daoDeA();
 			try {
 				dao.newCriteria(tipo).list();
 			} catch (TenantViolationException ex) {
 				continue;
 			}
-			// Os filhos de entidades ligadas por atributo só são conferidos na busca por id.
-			assertTrue("Vazou " + tipo.getSimpleName(),
-					tipo.getSimpleName().startsWith("Schedule") || tipo.getSimpleName().startsWith("Table"));
+			fail("Vazou " + tipo.getSimpleName());
+		}
+	}
+
+	@Test
+	public void registroLigadoPorAtributoNaoMudaDeInstituicao() {
+		Long tabela = massaB.um(TableInstance.class).getId();
+		Long minha = massaA.um(TableFields.class).getId();
+		HibernateDAO dao = daoDeA();
+		try {
+			TableInstance alheia = (TableInstance) dao.newCriteria(TableInstance.class)
+					.add(Restrictions.eq("id", tabela)).uniqueResult();
+			alheia.setTableFields(dao.exists(minha, TableFields.class));
+			dao.persist(alheia);
+			fail("Tomou a tabela de outra instituição");
+		} catch (TenantViolationException ex) {
+			cenario.novaRequisicao();
+			assertEquals(massaB.um(TableFields.class).getId(),
+					cenario.dao().exists(tabela, TableInstance.class).getTableFields().getId());
 		}
 	}
 

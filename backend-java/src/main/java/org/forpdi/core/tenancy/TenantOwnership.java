@@ -83,9 +83,9 @@ import org.hibernate.Hibernate;
  */
 public final class TenantOwnership {
 
-	/** Busca um registro pelo id, para as entidades que guardam apenas o número do dono. */
-	interface Lookup {
-		Object find(Class<?> type, Long id);
+	/** Descobre a instituição de um atributo, para as entidades que guardam apenas o número dele. */
+	interface AttributeLookup {
+		Long companyOf(boolean document, Long attributeId);
 	}
 
 	/** Entidades sem dono: o acesso a elas é controlado nos endpoints. */
@@ -172,11 +172,8 @@ public final class TenantOwnership {
 		return type == Schedule.class || type == TableFields.class || type == OptionsField.class;
 	}
 
-	/**
-	 * @param lookup busca usada quando o dono é guardado só pelo id, ou null para não consultar o banco
-	 * @return o id da instituição dona, ou null se não for possível determinar
-	 */
-	static Long companyOf(Object entity, Lookup lookup) {
+	/** @return o id da instituição dona, ou null se não for possível determinar */
+	static Long companyOf(Object entity, AttributeLookup attributes) {
 		Object current = entity;
 		while (current != null) {
 			Class<?> type = Hibernate.getClass(current);
@@ -184,26 +181,21 @@ public final class TenantOwnership {
 				return ((Company) current).getId();
 			}
 			if (isOwnedByAttribute(type)) {
-				current = lookup == null ? null : attributeOf(current, lookup);
-			} else {
-				Function<Object, Object> parent = OWNERS.get(type);
-				current = parent == null ? null : parent.apply(current);
+				return attributeOwner(current, attributes);
 			}
+			Function<Object, Object> parent = OWNERS.get(type);
+			current = parent == null ? null : parent.apply(current);
 		}
 		return null;
 	}
 
-	private static Object attributeOf(Object field, Lookup lookup) {
+	private static Long attributeOwner(Object field, AttributeLookup attributes) {
 		if (field instanceof Schedule) {
-			return attribute(lookup, ((Schedule) field).isDocument(), ((Schedule) field).getAttributeId());
+			return attributes.companyOf(((Schedule) field).isDocument(), ((Schedule) field).getAttributeId());
 		}
 		if (field instanceof TableFields) {
-			return attribute(lookup, ((TableFields) field).isDocument(), ((TableFields) field).getAttributeId());
+			return attributes.companyOf(((TableFields) field).isDocument(), ((TableFields) field).getAttributeId());
 		}
-		return attribute(lookup, ((OptionsField) field).isDocument(), ((OptionsField) field).getAttributeId());
-	}
-
-	private static Object attribute(Lookup lookup, boolean document, Long id) {
-		return lookup.find(document ? DocumentAttribute.class : Attribute.class, id);
+		return attributes.companyOf(((OptionsField) field).isDocument(), ((OptionsField) field).getAttributeId());
 	}
 }
