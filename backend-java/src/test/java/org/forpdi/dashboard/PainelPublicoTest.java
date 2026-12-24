@@ -9,8 +9,12 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanController;
 import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.planning.structure.StructureController;
+import org.forpdi.planning.structure.StructureLevel;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -23,6 +27,7 @@ public class PainelPublicoTest {
 	private User pessoa;
 	private PlanMacro macro;
 	private Plan plano;
+	private StructureLevelInstance meta;
 
 	@Before
 	public void preparar() {
@@ -32,6 +37,18 @@ public class PainelPublicoTest {
 		Massa massa = new Massa(cenario, a, pessoa);
 		macro = massa.um(PlanMacro.class);
 		plano = massa.um(Plan.class);
+		Long pai = null;
+		for (int i = 0; i < 3; i++) { // eixo, objetivo e indicador
+			StructureLevelInstance nivel = massa.com("StructureLevelInstance.parent", pai).novo(StructureLevelInstance.class);
+			nivel.setName("Nível reservado");
+			pai = cenario.salvar(nivel).getId();
+		}
+		StructureLevel tipoMeta = massa.novo(StructureLevel.class);
+		tipoMeta.setGoal(true);
+		meta = massa.com("StructureLevelInstance.level", cenario.salvar(tipoMeta))
+				.com("StructureLevelInstance.parent", pai).novo(StructureLevelInstance.class);
+		meta.setName("Meta reservada");
+		cenario.salvar(meta);
 	}
 
 	private void assertVisivel(boolean esperado) {
@@ -61,5 +78,43 @@ public class PainelPublicoTest {
 		cenario.como(pessoa);
 		assertVisivel(true);
 		assertTrue(cenario.executar(PlanController.class, "listMacrosArchived", 0).sucesso());
+	}
+
+	/** Consultas sem o plano, ou com um nível no lugar dele. */
+	private void assertAparece(boolean esperado) {
+		Resposta[] respostas = {
+				cenario.executar(DashboardController.class, "communityInfoTable", null, null, null, 1, 10),
+				cenario.executar(DashboardController.class, "listLevelSonsForGraph", null, null, meta.getParent(), 1, 10),
+				cenario.executar(StructureController.class, "listLevelSonsForFilter", plano.getId(), meta.getParent()),
+				cenario.executar(StructureController.class, "listLevelSonsForFilter", null, meta.getParent()) };
+		for (int i = 0; i < respostas.length; i++) {
+			assertTrue(i + ": " + respostas[i], respostas[i].sucesso());
+			assertEquals(i + ": " + respostas[i].corpo(), esperado, respostas[i].corpo().contains(" reservad"));
+		}
+	}
+
+	@Test
+	public void consultaAbertaNaoMostraPlanoForaDeVigor() {
+		cenario.anonimo();
+		assertAparece(true);
+
+		Plan gravado = cenario.dao().exists(plano.getId(), Plan.class);
+		gravado.setArchived(true);
+		cenario.dao().persist(gravado);
+		assertAparece(false);
+
+		gravado = cenario.dao().exists(plano.getId(), Plan.class);
+		gravado.setArchived(false);
+		gravado.setDeleted(true);
+		cenario.dao().persist(gravado);
+		assertAparece(false);
+
+		gravado = cenario.dao().exists(plano.getId(), Plan.class);
+		gravado.setDeleted(false);
+		cenario.dao().persist(gravado);
+		PlanMacro doPlano = cenario.dao().exists(macro.getId(), PlanMacro.class);
+		doPlano.setArchived(true);
+		cenario.dao().persist(doPlano);
+		assertAparece(false);
 	}
 }
