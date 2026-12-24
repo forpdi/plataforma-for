@@ -107,4 +107,24 @@ public class UnitControllerTest {
 		assertTrue(vinculos(processo).isEmpty());
 	}
 
+	@Test
+	@SuppressWarnings("unchecked")
+	public void duplicarUnidadeCopiaCadaIncidenteParaOSeuRisco() {
+		Unit origem = unidade("origem");
+		Unit outra = unidade("outra");
+		risco(origem, "risco 1");
+		risco(origem, "risco 2");
+
+		Resposta resposta = cenario.como(chefe).executar(UnitController.class, "duplicateUnit",
+				Arrays.asList(origem, outra), plano);
+		assertTrue(resposta.toString(), resposta.sucesso());
+
+		cenario.novaRequisicao();
+		List<Incident> incidentes = cenario.dao().newCriteria(Incident.class).list();
+		assertEquals(4, incidentes.size());
+		for (Incident incidente : incidentes) {
+			assertEquals("incidente de " + incidente.getRisk().getName(), incidente.getDescription());
+		}
+	}
+
 }

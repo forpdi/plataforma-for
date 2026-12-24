@@ -257,7 +257,7 @@ public class UnitController extends AbstractController {
 			PaginatedList<RiskProcess> processes = this.riskBS.listRiskProcess(risk);
 			
 			PaginatedList<Monitor> monitors = this.riskBS.listMonitorByRisk(risk);
-			PaginatedList<Incident> incidents = this.riskBS.listIncidentsByRisk(risks);
+			PaginatedList<Incident> incidents = this.riskBS.listIncidentsByRisk(risk);
 			PaginatedList<Contingency> contingencies = this.riskBS.listContingenciesByRisk(risk);
 			
 			Risk newRisk = new Risk(risk);
