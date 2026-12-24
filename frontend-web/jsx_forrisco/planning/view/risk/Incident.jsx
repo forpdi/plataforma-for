@@ -247,6 +247,8 @@ export default React.createClass({
         this.setState({
 			data,
 			newRowDisplayed: true,
+			beginDate: null, // sem os da última edição
+			beginHour: null,
 			incident: {
 				risk: this.props.risk,
 				user: this.state.users.length > 0 ? this.state.users[0] : null,
@@ -260,6 +262,7 @@ export default React.createClass({
 			return;
 		}
 		const { data } = this.state;
+		const original = data[idx];
 		const incident = {
 			...data[idx],
 			type: incidentTypes.getByLabel(data[idx].type).id,
@@ -337,7 +340,7 @@ export default React.createClass({
 					title="Cancelar"
 					onClick={() => {
 						const { data } = this.state;
-						data[idx] = incident;
+						data[idx] = original;
 						this.setState({
 							data,
 							updateRowDisplayed: false,

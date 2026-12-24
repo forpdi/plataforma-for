@@ -104,7 +104,8 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const avisos = [];
 	const sucessos = [];
 	const contexto = {
-		roles: { ADMIN: true, MANAGER: true, COLABORATOR: true }, permissions: [], accessLevel: 100, policy: { id: 1, name: "Política" }, planMacro: { get: () => false, attributes: { id: 1, name: "PDI", archived: false } }, planRisk: { id: 1, name: "Plano", attributes: { id: 1, name: "Plano" } },
+		roles: { ADMIN: true, MANAGER: true, COLABORATOR: true }, permissions: [], accessLevel: 100, policy: { id: 1, name: "Política" }, planMacro: { get: () => false, attributes: { id: 1, name: "PDI", archived: false } }, planRisk: { id: 1, name: "Plano", attributes: { id: 1, name: "Plano",
+			policy: { id: 1, probability: "[Baixa][Alta]", impact: "[Baixo][Alto]", nline: 2, ncolumn: 2 } } },
 		router: { push() {}, isActive: () => false, createHref: destino => "#" + destino }, tabPanel: { addTab() {}, removeTabByPath() {}, state: { tabs: [] } },
 		toastr: { addAlertError: texto => avisos.push(texto), addAlertSuccess: texto => sucessos.push(texto) }
 	};

@@ -13,7 +13,6 @@ async function editar(mudancas) {
 	const propriedades = { risk, location: { pathname: "/x" }, route: { path: "info" }, params: { riskId: 5, unitId: 3, planRiskId: 1 }, visualization: false, onChange() {} };
 	const tela = await abrir("jsx_forrisco/planning/view/risk/RiskRegister.jsx", propriedades,
 		["AttributeForm", "AttributeInput", "HorizontalInput", "ListAttributeForm", "ListAttributeInput", "MultiSelect", "SelectMultiField"]);
-	tela.instancia.context.planRisk.attributes.policy = { id: 1, probability: "[Baixa][Alta]", impact: "[Baixo][Alto]", nline: 2, ncolumn: 2 };
 	tela.instancia.componentWillReceiveProps(propriedades);
 	tela.store("User").responder("retrieve-user", { data: [{ id: 9, name: "Ana", user: { id: 9, name: "Ana" } }] });
 	tela.store("Process").responder("listProcessByPlan", { data: PROCESSOS });

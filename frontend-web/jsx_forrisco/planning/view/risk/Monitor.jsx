@@ -261,6 +261,8 @@ export default React.createClass({
         this.setState({
 			data,
 			newRowDisplayed: true,
+			beginDate: null, // sem os da última edição
+			beginHour: null,
 			monitor: {
 				risk: this.props.risk,
 				user: this.state.users.length > 0 ? this.state.users[0] : null,
