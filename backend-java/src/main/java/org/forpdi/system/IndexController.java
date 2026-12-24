@@ -49,7 +49,7 @@ public class IndexController extends AbstractController {
 		CoreMessages msg = new CoreMessages(CoreMessages.DEFAULT_LOCALE);
 		
 		body.append("EnvInfo={");
-		body.append("'baseUrl': '").append(SystemConfigs.getConfig("sys.baseurl")).append("'");
+		body.append("'baseUrl': ").append(gson.toJson(SystemConfigs.getConfig("sys.baseurl")));
 		body.append(",'themes': ").append(CompanyThemeFactory.getInstance().toJSON());
 		if (domain == null) {
 			body.append(",'company': null");

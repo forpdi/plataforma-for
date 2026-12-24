@@ -6,6 +6,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.PropertyResourceBundle;
+import java.util.TreeMap;
+
+import com.google.gson.Gson;
 
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
@@ -142,23 +145,13 @@ public final class CoreMessages {
 	 * Obtém uma string com um mapa em JSON de todas as mensagens.
 	 */
 	public String getJSONMessages() {
-		StringBuilder builder = new StringBuilder();
-		builder.append("{");
-		
-		boolean first = true;
+		Map<String, String> messages = new TreeMap<String, String>();
 		Enumeration<String> keys = this.bundle.getKeys();
 		while (keys.hasMoreElements()) {
-			if (!first)
-				builder.append(",");
-			else
-				first = false;
 			String key = keys.nextElement();
-			String value = this.getMessage(key);
-			String escaped = value.replaceAll("\\'", "\\\\'");
-			builder.append("'").append(key).append("':'").append(escaped).append("'");
+			messages.put(key, this.getMessage(key));
 		}
-		
-		builder.append("}");
-		return builder.toString();
+		// O Gson também escapa < e >, então o resultado é seguro dentro de um script.
+		return new Gson().toJson(messages);
 	}
 }
