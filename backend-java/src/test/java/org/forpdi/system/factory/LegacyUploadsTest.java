@@ -517,6 +517,7 @@ public class LegacyUploadsTest {
 		Archive midia = anexoDoForRisco("mídia.png", a);
 		List<String> avisos = avisos(this::mover);
 		assertTrue(avisos.toString(), avisos.contains("O anexo antigo relat?rio.png é citado por 2 instituições e não será entregue."));
+		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.startsWith("Os anexos antigos média.png, mídia.png estavam no mesmo arquivo")));
 		assertEquals(0, publica.list().length);
 		assertNull(ler(deA).getCompany());
 		assertNull(ler(deB).getCompany());

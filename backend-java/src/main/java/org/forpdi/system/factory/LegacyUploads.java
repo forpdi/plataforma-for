@@ -85,6 +85,8 @@ class LegacyUploads {
 	/** Os registros que citam um nome ou, depois de {@link #locate}, um arquivo da pasta pública. */
 	private static class LegacyFile {
 		private final String name;
+		/** Os nomes que os registros citam. Pode haver mais de um se o servidor antigo trocou os acentos. */
+		private final Set<String> cited = new LinkedHashSet<>();
 		private final List<LegacyArchive> archives = new ArrayList<>();
 		private final List<LegacyAttachment> attachments = new ArrayList<>();
 		/** Instituições que podem ter gravado o arquivo. Com mais de uma, não há como saber de quem ele é. */
@@ -163,6 +165,7 @@ class LegacyUploads {
 				continue;
 			}
 			LegacyFile file = found.computeIfAbsent(names.get(0), LegacyFile::new);
+			file.cited.add(record.name);
 			file.archives.addAll(record.archives);
 			file.attachments.addAll(record.attachments);
 			names.subList(1, names.size()).forEach(name -> spares.putIfAbsent(name, file));
@@ -178,6 +181,9 @@ class LegacyUploads {
 			if (file.owners.size() > 1) {
 				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
 						file.owners.size());
+			} else if (file.cited.size() > 1) {
+				LOG.warnf("Os anexos antigos %s estavam no mesmo arquivo, porque o servidor antigo trocava os acentos."
+						+ " Todos abrem com o conteúdo do último enviado.", String.join(", ", file.cited));
 			}
 		}
 		spares.keySet().removeAll(found.keySet());
