@@ -28,6 +28,9 @@
   <listener>
     <listener-class>org.jboss.weld.environment.servlet.Listener</listener-class>
   </listener>
+  <listener>
+    <listener-class>org.forpdi.system.SessionCookieListener</listener-class>
+  </listener>
   <!-- Declarado aqui para rodar antes do filtro do VRaptor. -->
   <filter>
     <filter-name>SecurityFilter</filter-name>
