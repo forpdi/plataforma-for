@@ -65,24 +65,26 @@ public class OnLevelInstanceUpdateTask implements Task {
 		}
 		LOG.infof("Processing level instance queue with %d level instances...", this.queue.size());
 		
-		SessionFactory factory = CDI.current().select(SessionFactory.class).get();
-		SessionManager mngr = new SessionManager(factory);
-		HibernateDAO dao = new HibernateDAO(mngr);
-		
+		this.process(CDI.current().select(SessionFactory.class).get());
+	}
+
+	/** Cada nível tem a própria sessão: um erro não pode impedir o cálculo dos demais. */
+	void process(SessionFactory factory) {
 		int count = 0;
-		try {
-			while (!this.queue.isEmpty()) {
-				this.updateLevelInstanceValues(this.queue.poll(), dao);
+		for (StructureLevelInstance level = this.queue.poll(); level != null; level = this.queue.poll()) {
+			SessionManager mngr = new SessionManager(factory);
+			try {
+				this.updateLevelInstanceValues(level, new HibernateDAO(mngr));
 				count++;
+			} catch (RuntimeException ex) {
+				LOG.errorf(ex, "Erro ao calcular o desempenho do nível %s.", level.getId());
+			} finally {
+				mngr.closeSession();
 			}
-		} catch (Throwable ex) {
-			LOG.errorf(ex, "Exceção ao executar a task.");
-		} finally {
-			mngr.closeSession();
 		}
 		LOG.infof("Finished updating %d level instances.", count);
 	}
-	
+
 	/** Realiza cálculos e atualizações para a instância de nível atual e
 	 * enfileira a instância de nível pai para ser atualizada por esta própria
 	 * task, a grosso modo, chama "recursivamente" para os pais. */

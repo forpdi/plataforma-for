@@ -141,6 +141,9 @@ public class StructureHelper {
 		criteria.add(or);
 		
 		List<AttributeInstance> list = this.dao.findByCriteria(criteria, AttributeInstance.class);
+		if (list.isEmpty()) {
+			return new PerformanceBean(); // sem metas para calcular, como nos demais níveis
+		}
 		Double performance = 0.0;
 		Double minimumAverage = 0.0;
 		Double maximumAverage = 0.0;
