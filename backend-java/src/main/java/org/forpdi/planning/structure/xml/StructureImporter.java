@@ -1,11 +1,6 @@
 package org.forpdi.planning.structure.xml;
 
-import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -55,14 +50,6 @@ public class StructureImporter implements TransactionalOperation {
 	 */
 	public StructureImporter(InputStream xmlIS, String schema, Company company) throws Exception {
 		this.company = company;
-		StringBuffer xmlFile = new StringBuffer();
-		BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(xmlIS, Charset.forName("UTF-8")));
-		String line = null;
-		while ((line = bufferedReader.readLine()) != null) {
-			xmlFile.append(line).append("\n");
-		}
-		String xml = xmlFile.toString();
-
 		/*
 		 * TODO Publicar schema para validação. Validator validator =
 		 * SchemaFactory.newInstance("http://www.w3.org/2001/XMLSchema")
@@ -72,8 +59,6 @@ public class StructureImporter implements TransactionalOperation {
 		 * validator.validate(source);
 		 */
 
-		ByteArrayInputStream bais = new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
-		// ask extending class to parse
 
 		this.dom4jReader.setErrorHandler(new ErrorHandler() {
 			@Override
@@ -91,8 +76,7 @@ public class StructureImporter implements TransactionalOperation {
 				LOG.errorf(ex, ex.getMessage());
 			}
 		});
-		this.readedStructure = parseInternal(bais);
-		bais.close();
+		this.readedStructure = parseInternal(xmlIS);
 	}
 
 	/** Leitor que recusa DTD e entidades externas, que permitiriam ler arquivos do servidor. */
@@ -216,7 +200,7 @@ public class StructureImporter implements TransactionalOperation {
 	 */
 	public StructureBeans.Structure parseInternal(InputStream is) throws DocumentException {
 		StructureBeans.Structure struct = new StructureBeans.Structure();
-		Document document = this.dom4jReader.read(new InputStreamReader(is, Charset.forName("UTF-8")));
+		Document document = this.dom4jReader.read(is); // na codificação que o próprio arquivo declara
 
 		Element root = document.getRootElement();
 		if (!root.getQName().getName().equals("structure")) {
