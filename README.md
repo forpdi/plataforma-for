@@ -97,6 +97,14 @@ GRANT ALL ON forpdi_db.* TO 'forpdi'@'localhost';
 
 O sistema cria as tabelas na primeira execução.
 
+### Pastas de arquivos
+
+Crie as pastas com o usuário que executa o WildFly como dono (aqui, `wildfly`) e aponte `STORE_FILES` e `STORE_PDFS` para as duas últimas:
+
+```shell
+install -d -o wildfly /var/www/html/forpdi/upload /var/forpdi/files /var/forpdi/pdfs
+```
+
 ### WildFly
 
 Baixe o [WildFly 42.0.1.Final](https://www.wildfly.org/downloads/) e confira o hash publicado. Depois:
@@ -111,7 +119,7 @@ O `wildfly.cli` faz o WildFly confiar no IP informado pelo Apache. Por isso, **a
 
 ### Apache
 
-Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. Copie `frontend-web/dist` para `/var/www/html/forpdi` e `frontend-web/conf/plataforma-for.conf` para a pasta de configuração, trocando nele o caminho do `<Directory>`. Esse arquivo define a política de conteúdo e os demais cabeçalhos de segurança.
+Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. Copie o conteúdo de `frontend-web/dist` para `/var/www/html/forpdi`, sem apagar a pasta `upload`, e `frontend-web/conf/plataforma-for.conf` para a pasta de configuração, trocando nele o caminho do `<Directory>`. Esse arquivo define a política de conteúdo e os demais cabeçalhos de segurança.
 
 ```apache
 <VirtualHost *:80>
@@ -184,8 +192,9 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
 2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
-4. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima e feche as portas 8009, 8080, 9990 e 3306 para a rede.
-5. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
+4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono.
+5. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima e feche as portas 8009, 8080, 9990 e 3306 para a rede.
+6. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
 
 ### O que muda
 
