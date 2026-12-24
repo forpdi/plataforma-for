@@ -59,4 +59,23 @@ public class CamposDeNivelTest {
 		cenario.novaRequisicao();
 		assertEquals("1000", cenario.dao().exists(gravado, AttributeInstance.class).getValue());
 	}
+
+	@Test
+	public void indicadoresDePdisExcluidosNaoSaoOferecidos() {
+		massa.com("StructureLevel.indicator", true);
+		StructureLevelInstance emUso = massa.um(StructureLevelInstance.class);
+		PlanMacro pdiExcluido = massa.novo(PlanMacro.class);
+		pdiExcluido.setDeleted(true);
+		Plan doExcluido = massa.novo(Plan.class);
+		doExcluido.setParent(cenario.salvar(pdiExcluido));
+		Plan planoExcluido = massa.novo(Plan.class);
+		planoExcluido.setDeleted(true);
+		for (Plan plano : new Plan[] { doExcluido, planoExcluido }) {
+			StructureLevelInstance nivel = massa.novo(StructureLevelInstance.class);
+			nivel.setPlan(cenario.salvar(plano));
+			cenario.salvar(nivel);
+		}
+		assertEquals(Collections.singletonList(emUso.getId()), cenario.executarBS(StructureBS.class).listIndicators().getList().stream()
+				.map(StructureLevelInstance::getId).collect(Collectors.toList()));
+	}
 }

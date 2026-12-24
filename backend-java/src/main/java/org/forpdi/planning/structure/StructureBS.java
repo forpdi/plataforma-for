@@ -916,6 +916,8 @@ public class StructureBS extends HibernateBusiness {
 			criteria2.add(Restrictions.eq("level", level));
 			criteria2.add(Restrictions.eq("aggregate", false));
 			criteria2.add(Restrictions.eq("macro.archived", false));
+			criteria2.add(Restrictions.eq("plan.deleted", false)); // a exclusão de um PDI não marca os níveis dele
+			criteria2.add(Restrictions.eq("macro.deleted", false));
 			list.addAll(this.filter.filterAndList(criteria2, StructureLevelInstance.class, "macro.company"));
 		}
 
