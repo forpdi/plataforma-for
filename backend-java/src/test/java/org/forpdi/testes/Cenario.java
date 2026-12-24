@@ -1,5 +1,6 @@
 package org.forpdi.testes;
 
+import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Constructor;
@@ -21,6 +22,7 @@ import javax.enterprise.inject.spi.CDIProvider;
 import javax.inject.Inject;
 import javax.servlet.ServletContext;
 import javax.servlet.ServletOutputStream;
+import javax.servlet.WriteListener;
 import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -86,6 +88,8 @@ public class Cenario extends BancoDeTeste {
 	private final Map<String, String> parametros = new HashMap<>();
 	private final Map<String, String> cookies = new HashMap<>();
 	private String atributosDoCookie;
+	private Map<String, String> cabecalhosDaResposta = new HashMap<>();
+	private ByteArrayOutputStream binario = new ByteArrayOutputStream();
 	private Map<Class<?>, Object> escopo = new HashMap<>();
 	private TenantAwareDAO daoRestrito;
 	private LoginState login;
@@ -460,7 +464,7 @@ public class Cenario extends BancoDeTeste {
 		this.response = Mockito.mock(HttpServletResponse.class);
 		try {
 			Mockito.when(this.response.getWriter()).thenReturn(new PrintWriter(this.corpo));
-			Mockito.when(this.response.getOutputStream()).thenReturn(Mockito.mock(ServletOutputStream.class));
+			Mockito.when(this.response.getOutputStream()).thenReturn(this.saidaBinaria());
 		} catch (java.io.IOException ex) {
 			throw new AssertionError(ex);
 		}
@@ -473,6 +477,10 @@ public class Cenario extends BancoDeTeste {
 			return null;
 		}).when(this.response).addHeader(Mockito.eq("Set-Cookie"), Mockito.anyString());
 
+		this.cabecalhosDaResposta = new HashMap<>();
+		Mockito.doAnswer(chamada -> this.cabecalhosDaResposta.put(chamada.getArgument(0), chamada.getArgument(1)))
+				.when(this.response).setHeader(Mockito.anyString(), Mockito.anyString());
+
 		Result result = Mockito.mock(Result.class, Mockito.RETURNS_DEEP_STUBS);
 		Mockito.doAnswer(chamada -> this.status = 404).when(result).notFound();
 		Mockito.when(result.use(Results.json())).thenAnswer(chamada -> this.serializacao());
@@ -480,6 +488,36 @@ public class Cenario extends BancoDeTeste {
 		this.escopo.put(HttpServletRequest.class, this.request);
 		this.escopo.put(HttpServletResponse.class, this.response);
 		this.escopo.put(Result.class, result);
+	}
+
+	private ServletOutputStream saidaBinaria() {
+		ByteArrayOutputStream destino = new ByteArrayOutputStream();
+		this.binario = destino;
+		return new ServletOutputStream() {
+			@Override
+			public void write(int b) {
+				destino.write(b);
+			}
+
+			@Override
+			public boolean isReady() {
+				return true;
+			}
+
+			@Override
+			public void setWriteListener(WriteListener listener) {
+				throw new UnsupportedOperationException();
+			}
+		};
+	}
+
+	/** Conteúdo do arquivo devolvido pela última requisição. */
+	public byte[] arquivoDaResposta() {
+		return this.binario.toByteArray();
+	}
+
+	public String cabecalhoDaResposta(String nome) {
+		return this.cabecalhosDaResposta.get(nome);
 	}
 
 	private Cookie[] cookiesDoNavegador() {

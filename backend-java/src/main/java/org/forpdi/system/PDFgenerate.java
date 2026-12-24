@@ -1,17 +1,13 @@
 package org.forpdi.system;
 
 import java.awt.image.BufferedImage;
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.net.UnknownHostException;
 import java.sql.SQLException;
 import java.text.DecimalFormat;
@@ -124,7 +120,6 @@ import com.itextpdf.text.pdf.PdfPageEventHelper;
 import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.PdfStamper;
 import com.itextpdf.text.pdf.PdfWriter;
-import com.itextpdf.text.pdf.codec.Base64;
 import com.itextpdf.text.pdf.draw.DottedLineSeparator;
 
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
@@ -133,6 +128,8 @@ import org.jboss.logging.Logger;
 
 
 public class PDFgenerate {
+
+	private static final Pattern IMAGE_TAG = Pattern.compile("<img\\b[^>]*>", Pattern.CASE_INSENSITIVE);
 	
 	@Inject
 	@Current
@@ -168,7 +165,7 @@ public class PDFgenerate {
 	@Inject
 	private PlanRiskItemBS planRiskItemBS;
 	@Inject
-	private PDFGenerateHelper pdfGenerateHelper;
+	private PdfImages images;
 	
 
 	protected final Logger LOGGER = Logger.getLogger(this.getClass());
@@ -282,10 +279,8 @@ public InputStream exportDocument(String author, String title, String lista)
 	coverDocument.open();
 
 	// CABEÇALHO
-	String imageUrl = domain.getCompany().getLogo();
-	// LOGGER.info("|"+imageUrl+"|");
-	if (!imageUrl.trim().isEmpty()) {
-		Image image = Image.getInstance(new URL(imageUrl));
+	Image image = this.images.load(domain.getCompany().getLogo());
+	if (image != null) {
 		// image.scaleAbsolute(150f, 150f);
 		float scaler = ((coverDocument.getPageSize().getWidth() - coverDocument.leftMargin()
 				- coverDocument.rightMargin()) / image.getWidth()) * 100;
@@ -509,8 +504,8 @@ public InputStream exportDocument(String author, String title, String lista)
 								+ "<p style=\"text-indent: 1.25cm; \">";
 						Queue<String> allMatches = new LinkedList<>();
 						String value = a.getValue();
-						if (a.getValue().contains("<img")) {
-							Matcher m = Pattern.compile("<img [^>]*>").matcher(a.getValue());
+						if (a.getValue() != null) {
+							Matcher m = IMAGE_TAG.matcher(a.getValue());
 							while (m.find()) {
 								String match = m.group();
 								allMatches.add(match);
@@ -519,24 +514,14 @@ public InputStream exportDocument(String author, String title, String lista)
 						}
 						str += value + "</p></body></html>";
 
-						File htmlFile = new File(outputDir, String.format("%s-1.html", prefix));
-						FileWriter fw = new FileWriter(htmlFile, true);
-						BufferedWriter conexao = new BufferedWriter(fw);
-						conexao.write(str);
-						conexao.newLine();
-						conexao.close();
-						// LOGGER.info(htmlFile.getPath());
-
-						List<Element> p = HTMLWorker.parseToList(new FileReader(htmlFile.getPath()), styles);
+						List<Element> p = this.images.parse(str, styles);
 						for (int k = 0; k < p.size(); ++k) {
 							if (p.get(k) instanceof Paragraph) {
 								Paragraph att = (Paragraph) p.get(k);
 								// LOGGER.info("------->"+att.getContent());
 								if (att.getContent().contains("||IMAGE||")) {
 									String img = allMatches.poll();
-									if (img != null) {
-										document.add(pdfGenerateHelper.getImageFromTextArea(img));
-									}
+									this.addImage(document, img);
 								} else {
 									att.setFirstLineIndent(firstLineIndent);
 									document.add(att);
@@ -548,7 +533,6 @@ public InputStream exportDocument(String author, String title, String lista)
 							}
 						}
 						lastAttWasPlan = false;
-						htmlFile.delete();
 					}
 				} else if (a.getType().equals(TableField.class.getCanonicalName())) {
 
@@ -739,8 +723,8 @@ public InputStream exportDocument(String author, String title, String lista)
 										+ "<p style=\"text-indent: 1.25cm; font-size: 12pt !important;\">";
 								Queue<String> allMatches = new LinkedList<>();
 								String value = a.getValue();
-								if (a.getValue().contains("<img")) {
-									Matcher m = Pattern.compile("<img [^>]*>").matcher(a.getValue());
+								if (a.getValue() != null) {
+									Matcher m = IMAGE_TAG.matcher(a.getValue());
 									while (m.find()) {
 										String match = m.group();
 										allMatches.add(match);
@@ -749,24 +733,13 @@ public InputStream exportDocument(String author, String title, String lista)
 								}
 								str += value + "</p></body></html>";
 
-								File htmlFile = new File(outputDir, String.format("%s-2.html", prefix));
-								FileWriter fw = new FileWriter(htmlFile, true);
-								BufferedWriter conexao = new BufferedWriter(fw);
-								conexao.write(str);
-								conexao.newLine();
-								conexao.close();
-
-								List<Element> p = HTMLWorker.parseToList(new FileReader(htmlFile.getPath()),
-										styles);
-
+								List<Element> p = this.images.parse(str, styles);
 								for (int k = 0; k < p.size(); ++k) {
 									if (p.get(k) instanceof Paragraph) {
 										Paragraph att = (Paragraph) p.get(k);
 										if (att.getContent().contains("||IMAGE||")) {
 											String img = allMatches.poll();
-											if (img != null) {
-												document.add(pdfGenerateHelper.getImageFromTextArea(img));
-											}
+											this.addImage(document, img);
 										} else {
 											att.setFirstLineIndent(firstLineIndent);
 											document.add(att);
@@ -779,7 +752,6 @@ public InputStream exportDocument(String author, String title, String lista)
 									}
 								}
 								lastAttWasPlan = false;
-								htmlFile.delete();
 							}
 						} else if (a.getType().equals(TableField.class.getCanonicalName())) {
 
@@ -1715,7 +1687,6 @@ public InputStream exportLevelAttributes(Long levelId)
 	document.add(new Chunk(""));
 	
 	// CABEÇALHO
-	String companyLogoUrl = domain.getCompany().getLogo();
 	//String fpdiLogoUrl2 = "http://cloud.progolden.com.br/file/8345";// new		
 	//String fpdiLogoUrl =new File(classLoader.getResource("logo.png").getFile()).getPath();
 	
@@ -1724,8 +1695,8 @@ public InputStream exportLevelAttributes(Long levelId)
      ByteArrayOutputStream bos = new ByteArrayOutputStream();
      ImageIO.write(buff, "png", bos);
 	
-	if (!companyLogoUrl.trim().isEmpty()) {
-		Image companyLogo = Image.getInstance(new URL(companyLogoUrl));
+	Image companyLogo = this.images.load(domain.getCompany().getLogo());
+	if (companyLogo != null) {
 		Image fpdiLogo = Image.getInstance(bos.toByteArray());
 		// image.scaleAbsolute(150f, 150f);
 		float companyLogoScaler = ((document.getPageSize().getWidth() - document.leftMargin()
@@ -2347,26 +2318,15 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		coverDocument.open();
 
 		// CABEÇALHO
-		String imageUrl = domain.getCompany().getLogo();
-		 LOGGER.info("|"+imageUrl+"|");
-		if (!imageUrl.trim().isEmpty()) {
-			Image image = Image.getInstance(new URL(imageUrl));
-			// image.scaleAbsolute(150f, 150f);
-			float scaler = ((coverDocument.getPageSize().getWidth() - coverDocument.leftMargin()
-					- coverDocument.rightMargin()) / image.getWidth()) * 100;
-			image.scalePercent(scaler * 0.4f);
-			image.setAlignment(Element.ALIGN_CENTER);
-			coverDocument.add(image);
-		} else {
-			Image image = Image.getInstance(
-				new URL(String.format("%s/images/forrisco-logo.png", this.domain.getBaseUrl()))
-			);
-			float scaler = ((coverDocument.getPageSize().getWidth() - coverDocument.leftMargin()
-				- coverDocument.rightMargin()) / image.getWidth()) * 100;
-			image.scalePercent(scaler * 0.4f);
-			image.setAlignment(Element.ALIGN_CENTER);
-			coverDocument.add(image);			
+		Image image = this.images.load(domain.getCompany().getLogo());
+		if (image == null) {
+			image = Image.getInstance(this.getClass().getClassLoader().getResource("forrisco-logo.png"));
 		}
+		float scaler = ((coverDocument.getPageSize().getWidth() - coverDocument.leftMargin()
+				- coverDocument.rightMargin()) / image.getWidth()) * 100;
+		image.scalePercent(scaler * 0.4f);
+		image.setAlignment(Element.ALIGN_CENTER);
+		coverDocument.add(image);
 
 		Paragraph TITULO = new Paragraph(title, tituloCapa);
 		Paragraph AUTHOR = new Paragraph(author, texto);
@@ -2493,6 +2453,17 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		File outputDir = File.createTempFile("frisco-document-export", ".pdf").getParentFile();
 		//final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 		return outputDir;
+	}
+
+	/** Acrescenta ao documento a imagem de uma tag img do texto, se ela for aceita. */
+	private void addImage(Document document, String tag) throws DocumentException {
+		Image image = tag == null ? null : this.images.loadTag(tag);
+		if (image != null) {
+			float available = document.getPageSize().getWidth() - document.leftMargin() - document.rightMargin();
+			image.scalePercent(available / image.getWidth() * 100 * 0.4f);
+			image.setAlignment(Element.ALIGN_CENTER);
+			document.add(image);
+		}
 	}
 	
 	
@@ -2725,8 +2696,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								
 							Queue<String> allMatches = new LinkedList<>();
 							String value = fielditem.getDescription();
-							if (fielditem.getDescription().contains("<img")) {
-								Matcher m = Pattern.compile("<img [^>]*>").matcher(fielditem.getDescription());
+							if (fielditem.getDescription() != null) {
+								Matcher m = IMAGE_TAG.matcher(fielditem.getDescription());
 								while (m.find()) {
 									String match = m.group();
 									allMatches.add(match);
@@ -2735,16 +2706,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							}
 							str += value + "</p></body></html>";
 							
-							File htmlFile = new File(outputDir, String.format("%s-1.html", prefix));
-							FileOutputStream out = new FileOutputStream(htmlFile);
-							out.write(str.getBytes());
-							out.close();
-		
-							FileReader fr = new FileReader(htmlFile.getPath());
-							
-							List<Element> p = HTMLWorker.parseToList(fr, styles);
-							
-							fr.close();
+							List<Element> p = this.images.parse(str, styles);
 							
 							for (int k = 0; k < p.size(); ++k) {
 								if (p.get(k) instanceof Paragraph) {
@@ -2752,37 +2714,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 									// LOGGER.info("------->"+att.getContent());
 									if (att.getContent().contains("||IMAGE||")) {
 										String img = allMatches.poll();
-										if (img != null 
-												&& !img.substring(0, 32).contains("data:image/png;base64")
-												&& !img.substring(0, 32).contains("data:image/gif;base64")
-												&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-	
-											// LOGGER.info("IMG------->"+img);
-											Image image = Image.getInstance(
-													new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-											float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-													- document.rightMargin()) / image.getWidth()) * 100;
-											image.scalePercent(scaler * 0.4f);
-											image.setAlignment(Element.ALIGN_CENTER);
-											document.add(image);
-											
-										}else if(img != null ){
-											try {
-												img=img.replace("<img src=\"", "").replace("\">", "");
-												final String base64Data = img.substring(img.indexOf(",") + 1);
-												Image image = null;
-												image = Image.getInstance(Base64.decode(base64Data));
-		
-												if (image != null) {
-													float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-																- document.rightMargin()) / image.getWidth()) * 100;
-													image.scalePercent(scaler * 0.4f);
-													document.add(image);
-												}
-											}catch(Exception e) {
-												LOGGER.error("Imagem não foi exportada no documento pdf.");
-											}
-										}
+										this.addImage(document, img);
 									} else {
 										att.setFirstLineIndent(firstLineIndent);
 										document.add(att);
@@ -2794,7 +2726,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								}
 							}
 							lastAttWasPlan = false;
-							htmlFile.delete();
 						}
 					} else { // campo de imagem
 						if (lastAttWasPlan) {
@@ -2885,8 +2816,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 									
 								Queue<String> allMatches = new LinkedList<>();
 								String value = fieldsub.getDescription();
-								if (fieldsub.getDescription().contains("<img")) {
-									Matcher m = Pattern.compile("<img [^>]*>").matcher(fieldsub.getDescription());
+								if (fieldsub.getDescription() != null) {
+									Matcher m = IMAGE_TAG.matcher(fieldsub.getDescription());
 									while (m.find()) {
 										String match = m.group();
 										allMatches.add(match);
@@ -2894,51 +2825,14 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 									}
 								}
 								str += value + "</p></body></html>";
-								File htmlFile = new File(outputDir, String.format("%s-2.html", prefix));
-								FileWriter fw = new FileWriter(htmlFile, true);
-								BufferedWriter conexao = new BufferedWriter(fw);
-								conexao.write(str);
-								conexao.newLine();
-								conexao.close();
-								// LOGGER.info(htmlFile.getPath());
-								List<Element> p = HTMLWorker.parseToList(new FileReader(htmlFile.getPath()), styles);
+								List<Element> p = this.images.parse(str, styles);
 								for (int k = 0; k < p.size(); ++k) {
 									if (p.get(k) instanceof Paragraph) {
 										Paragraph att = (Paragraph) p.get(k);
 										// LOGGER.info("------->"+att.getContent());
 										if (att.getContent().contains("||IMAGE||")) {
 											String img = allMatches.poll();
-											if (img != null 
-													&& !img.substring(0, 32).contains("data:image/png;base64")
-													&& !img.substring(0, 32).contains("data:image/gif;base64")
-													&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-	
-												// LOGGER.info("IMG------->"+img);
-												Image image = Image.getInstance(
-														new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-												float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-														- document.rightMargin()) / image.getWidth()) * 100;
-												image.scalePercent(scaler * 0.4f);
-												image.setAlignment(Element.ALIGN_CENTER);
-												document.add(image);
-												
-											}else if(img != null ){
-												try {
-													img=img.replace("<img src=\"", "").replace("\">", "");
-													final String base64Data = img.substring(img.indexOf(",") + 1);
-													Image image = null;
-													image = Image.getInstance(Base64.decode(base64Data));
-			
-													if (image != null) {
-														float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-																	- document.rightMargin()) / image.getWidth()) * 100;
-														image.scalePercent(scaler * 0.4f);
-														document.add(image);
-													}
-												}catch(Exception e) {
-													LOGGER.error("Imagem não foi exportada no documento pdf.");
-												}
-											}
+											this.addImage(document, img);
 										} else {
 											att.setFirstLineIndent(firstLineIndent);
 											document.add(att);
@@ -2950,7 +2844,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 									}
 								}
 								lastAttWasPlan = false;
-								htmlFile.delete();
 							}
 						} else { // campo de imagem
 							if (lastAttWasPlan) {
@@ -3067,15 +2960,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		
 		StyleSheet styles = new StyleSheet();
 		
-		File htmlFile = new File(outputDir, String.format("%s-0.html", prefix));
-		FileOutputStream out = new FileOutputStream(htmlFile);
-		out.write(html.getBytes());
-		out.close();
-
-		FileReader fr = new FileReader(htmlFile.getPath());
-		List<Element> p = HTMLWorker.parseToList(fr, styles);
-        
-		fr.close();
+		List<Element> p = this.images.parse(html, styles);
 
 		for (int k = 0; k < p.size(); ++k) {
 			if (p.get(k) instanceof PdfPTable) {
@@ -3540,8 +3425,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							
 						Queue<String> allMatches = new LinkedList<>();
 						String value = fielditem.getDescription();
-						if (fielditem.getDescription().contains("<img")) {
-							Matcher m = Pattern.compile("<img [^>]*>").matcher(fielditem.getDescription());
+						if (fielditem.getDescription() != null) {
+							Matcher m = IMAGE_TAG.matcher(fielditem.getDescription());
 							while (m.find()) {
 								String match = m.group();
 								allMatches.add(match);
@@ -3550,16 +3435,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						}
 						str += value + "</p></body></html>";
 						
-						File htmlFile = new File(outputDir, String.format("%s-1.html", prefix));
-						FileOutputStream out = new FileOutputStream(htmlFile);
-						out.write(str.getBytes());
-						out.close();
-	
-						FileReader fr = new FileReader(htmlFile.getPath());
-						
-						List<Element> p = HTMLWorker.parseToList(fr, styles);
-						
-						fr.close();
+						List<Element> p = this.images.parse(str, styles);
 						
 						for (int k = 0; k < p.size(); ++k) {
 							if (p.get(k) instanceof Paragraph) {
@@ -3567,37 +3443,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								// LOGGER.info("------->"+att.getContent());
 								if (att.getContent().contains("||IMAGE||")) {
 									String img = allMatches.poll();
-									if (img != null 
-											&& !img.substring(0, 32).contains("data:image/png;base64")
-											&& !img.substring(0, 32).contains("data:image/gif;base64")
-											&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-
-										// LOGGER.info("IMG------->"+img);
-										Image image = Image.getInstance(
-												new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-										float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-												- document.rightMargin()) / image.getWidth()) * 100;
-										image.scalePercent(scaler * 0.4f);
-										image.setAlignment(Element.ALIGN_CENTER);
-										document.add(image);
-										
-									}else if(img != null ){
-										try {
-											img=img.replace("<img src=\"", "").replace("\">", "");
-											final String base64Data = img.substring(img.indexOf(",") + 1);
-											Image image = null;
-											image = Image.getInstance(Base64.decode(base64Data));
-	
-											if (image != null) {
-												float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-															- document.rightMargin()) / image.getWidth()) * 100;
-												image.scalePercent(scaler * 0.4f);
-												document.add(image);
-											}
-										}catch(Exception e) {
-											LOGGER.error("Imagem não foi exportada no documento pdf.");
-										}
-									}
+									this.addImage(document, img);
 								} else {
 									att.setFirstLineIndent(firstLineIndent);
 									document.add(att);
@@ -3609,7 +3455,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							}
 						}
 						lastAttWasPlan = false;
-						htmlFile.delete();
 					}
 				}
 							
@@ -3695,8 +3540,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								
 							Queue<String> allMatches = new LinkedList<>();
 							String value = fieldsub.getDescription();
-							if (fieldsub.getDescription().contains("<img")) {
-								Matcher m = Pattern.compile("<img [^>]*>").matcher(fieldsub.getDescription());
+							if (fieldsub.getDescription() != null) {
+								Matcher m = IMAGE_TAG.matcher(fieldsub.getDescription());
 								while (m.find()) {
 									String match = m.group();
 									allMatches.add(match);
@@ -3706,14 +3551,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							str += value + "</p></body></html>";
 							
 							
-							File htmlFile = new File(outputDir, String.format("%s-2.html", prefix));
-							
-							FileOutputStream out = new FileOutputStream(htmlFile);
-							out.write(str.getBytes());
-							out.close();
-							FileReader fr = new FileReader(htmlFile.getPath());
-							List<Element> p = HTMLWorker.parseToList(fr, styles);
-							fr.close();
+							List<Element> p = this.images.parse(str, styles);
 			
 							for (int k = 0; k < p.size(); ++k) {
 								if (p.get(k) instanceof Paragraph) {
@@ -3721,37 +3559,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 									// LOGGER.info("------->"+att.getContent());
 									if (att.getContent().contains("||IMAGE||")) {
 										String img = allMatches.poll();
-										if (img != null 
-												&& !img.substring(0, 32).contains("data:image/png;base64")
-												&& !img.substring(0, 32).contains("data:image/gif;base64")
-												&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-
-											// LOGGER.info("IMG------->"+img);
-											Image image = Image.getInstance(
-													new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-											float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-													- document.rightMargin()) / image.getWidth()) * 100;
-											image.scalePercent(scaler * 0.4f);
-											image.setAlignment(Element.ALIGN_CENTER);
-											document.add(image);
-											
-										}else if(img != null ){
-											try {
-												img=img.replace("<img src=\"", "").replace("\">", "");
-												final String base64Data = img.substring(img.indexOf(",") + 1);
-												Image image = null;
-												image = Image.getInstance(Base64.decode(base64Data));
-		
-												if (image != null) {
-													float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-																- document.rightMargin()) / image.getWidth()) * 100;
-													image.scalePercent(scaler * 0.4f);
-													document.add(image);
-												}
-											}catch(Exception e) {
-												LOGGER.error("Imagem não foi exportada no documento pdf.");
-											}
-										}
+										this.addImage(document, img);
 									} else {
 										att.setFirstLineIndent(firstLineIndent);
 										document.add(att);
@@ -3763,7 +3571,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								}
 							}
 							lastAttWasPlan = false;
-							htmlFile.delete();
 						}
 					}
 					generateProcesses(document, subunit);
@@ -3959,8 +3766,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							
 						Queue<String> allMatches = new LinkedList<>();
 						String value = fielditem.getDescription();
-						if (fielditem.getDescription().contains("<img")) {
-							Matcher m = Pattern.compile("<img [^>]*>").matcher(fielditem.getDescription());
+						if (fielditem.getDescription() != null) {
+							Matcher m = IMAGE_TAG.matcher(fielditem.getDescription());
 							while (m.find()) {
 								String match = m.group();
 								allMatches.add(match);
@@ -3969,16 +3776,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						}
 						str += value + "</p></body></html>";
 						
-						File htmlFile = new File(outputDir, String.format("%s-1.html", prefix));
-						FileOutputStream out = new FileOutputStream(htmlFile);
-						out.write(str.getBytes());
-						out.close();
-	
-						FileReader fr = new FileReader(htmlFile.getPath());
-						
-						List<Element> p = HTMLWorker.parseToList(fr, styles);
-						
-						fr.close();
+						List<Element> p = this.images.parse(str, styles);
 						
 						for (int k = 0; k < p.size(); ++k) {
 							if (p.get(k) instanceof Paragraph) {
@@ -3986,37 +3784,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								// LOGGER.info("------->"+att.getContent());
 								if (att.getContent().contains("||IMAGE||")) {
 									String img = allMatches.poll();
-									if (img != null 
-											&& !img.substring(0, 32).contains("data:image/png;base64")
-											&& !img.substring(0, 32).contains("data:image/gif;base64")
-											&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-
-										// LOGGER.info("IMG------->"+img);
-										Image image = Image.getInstance(
-												new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-										float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-												- document.rightMargin()) / image.getWidth()) * 100;
-										image.scalePercent(scaler * 0.4f);
-										image.setAlignment(Element.ALIGN_CENTER);
-										document.add(image);
-										
-									}else if(img != null ){
-										try {
-											img=img.replace("<img src=\"", "").replace("\">", "");
-											final String base64Data = img.substring(img.indexOf(",") + 1);
-											Image image = null;
-											image = Image.getInstance(Base64.decode(base64Data));
-	
-											if (image != null) {
-												float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-															- document.rightMargin()) / image.getWidth()) * 100;
-												image.scalePercent(scaler * 0.4f);
-												document.add(image);
-											}
-										}catch(Exception e) {
-											LOGGER.error("Imagem não foi exportada no documento pdf.");
-										}
-									}
+									this.addImage(document, img);
 								} else {
 									att.setFirstLineIndent(firstLineIndent);
 									document.add(att);
@@ -4028,7 +3796,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							}
 						}
 						lastAttWasPlan = false;
-						htmlFile.delete();
 					}else {
 						
 						//melhorar isso e adicionar subitem na url de exportacao
@@ -4109,8 +3876,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								
 							Queue<String> allMatches = new LinkedList<>();
 							String value = fieldsub.getDescription();
-							if (fieldsub.getDescription().contains("<img")) {
-								Matcher m = Pattern.compile("<img [^>]*>").matcher(fieldsub.getDescription());
+							if (fieldsub.getDescription() != null) {
+								Matcher m = IMAGE_TAG.matcher(fieldsub.getDescription());
 								while (m.find()) {
 									String match = m.group();
 									allMatches.add(match);
@@ -4120,55 +3887,15 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							str += value + "</p></body></html>";
 							
 													
-							File htmlFile = new File(outputDir, String.format("%s-2.html", prefix));
-							FileOutputStream out = new FileOutputStream(htmlFile);
-							out.write(str.getBytes());
-							out.close();
-		
-							FileReader fr = new FileReader(htmlFile.getPath());
+							List<Element> p = this.images.parse(str, styles);
 							
-							List<Element> p = HTMLWorker.parseToList(fr, styles);
-							
-							fr.close();
-							
-							p = HTMLWorker.parseToList(new FileReader(htmlFile.getPath()), styles);
 							for (int k = 0; k < p.size(); ++k) {
 								if (p.get(k) instanceof Paragraph) {
 									Paragraph att = (Paragraph) p.get(k);
 									// LOGGER.info("------->"+att.getContent());
 									if (att.getContent().contains("||IMAGE||")) {
 										String img = allMatches.poll();
-										if (img != null 
-												&& !img.substring(0, 32).contains("data:image/png;base64")
-												&& !img.substring(0, 32).contains("data:image/gif;base64")
-												&& !img.substring(0, 32).contains("data:image/jpg;base64")) {
-
-											// LOGGER.info("IMG------->"+img);
-											Image image = Image.getInstance(
-													new URL(img.replaceAll("<img src=\"", "").replaceAll("\">", "").split("\"")[0]));
-											float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-													- document.rightMargin()) / image.getWidth()) * 100;
-											image.scalePercent(scaler * 0.4f);
-											image.setAlignment(Element.ALIGN_CENTER);
-											document.add(image);
-											
-										}else if(img != null ){
-											try {
-												img=img.replace("<img src=\"", "").replace("\">", "");
-												final String base64Data = img.substring(img.indexOf(",") + 1);
-												Image image = null;
-												image = Image.getInstance(Base64.decode(base64Data));
-		
-												if (image != null) {
-													float scaler = ((document.getPageSize().getWidth() - document.leftMargin()
-																- document.rightMargin()) / image.getWidth()) * 100;
-													image.scalePercent(scaler * 0.4f);
-													document.add(image);
-												}
-											}catch(Exception e) {
-												LOGGER.error("Imagem não foi exportada no documento pdf.");
-											}
-										}
+										this.addImage(document, img);
 									} else {
 										att.setFirstLineIndent(firstLineIndent);
 										document.add(att);
@@ -4180,7 +3907,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								}
 							}
 							lastAttWasPlan = false;
-							htmlFile.delete();
 						}else {
 							
 							Chunk linkToImg = new Chunk(fieldsub.getDescription());

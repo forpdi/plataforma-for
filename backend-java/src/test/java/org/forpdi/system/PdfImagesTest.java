@@ -1,0 +1,159 @@
+package org.forpdi.system;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.util.Base64;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.imageio.ImageIO;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forrisco.core.item.FieldItem;
+import org.forrisco.core.item.Item;
+import org.forrisco.core.policy.Policy;
+import org.forrisco.core.policy.PolicyController;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import com.itextpdf.text.pdf.PdfName;
+import com.itextpdf.text.pdf.PdfObject;
+import com.itextpdf.text.pdf.PdfReader;
+import com.itextpdf.text.pdf.PdfStream;
+import com.sun.net.httpserver.HttpServer;
+
+public class PdfImagesTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+	@Rule
+	public TemporaryFolder pasta = new TemporaryFolder();
+
+	private final AtomicInteger acessos = new AtomicInteger();
+	private HttpServer servidor;
+	private String endereco;
+	private byte[] png;
+	private Company a;
+	private Massa massa;
+
+	@Before
+	public void preparar() throws Exception {
+		ByteArrayOutputStream imagem = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(7, 5, BufferedImage.TYPE_INT_RGB), "png", imagem);
+		png = imagem.toByteArray();
+		servidor = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+		servidor.createContext("/", troca -> {
+			acessos.incrementAndGet();
+			troca.sendResponseHeaders(200, png.length);
+			troca.getResponseBody().write(png);
+			troca.close();
+		});
+		servidor.start();
+		endereco = "http://" + servidor.getAddress().getHostString() + ":" + servidor.getAddress().getPort() + "/x.png";
+
+		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", pasta.newFolder("uploads").getPath());
+		cenario.parametroDeContexto("ARQUIVO_DOWNLOAD_FORPDI", "/upload");
+		a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		User admin = cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		massa = new Massa(cenario, a, admin);
+		cenario.como(admin);
+	}
+
+	@After
+	public void encerrar() {
+		servidor.stop(0);
+	}
+
+	private void logotipo(String endereco) {
+		Company gravada = cenario.dao().exists(a.getId(), Company.class);
+		gravada.setLogo(endereco);
+		cenario.dao().persist(gravada);
+	}
+
+	private byte[] exportar(String texto) {
+		massa.com("FieldItem.isText", true).com("FieldItem.description", texto);
+		massa.um(FieldItem.class);
+		assertEquals(200, cenario.executar(PolicyController.class, "exportreport", massa.um(Policy.class).getId(),
+				"Título \"com\"\r\n aspas", "Autor", false, massa.um(Item.class).getId().toString(), "").status());
+		return cenario.arquivoDaResposta();
+	}
+
+	/** Quantidade de imagens com as dimensões da imagem de teste. */
+	private static int imagens(byte[] pdf) throws IOException {
+		PdfReader leitor = new PdfReader(pdf);
+		int total = 0;
+		for (int i = 0; i < leitor.getXrefSize(); i++) {
+			PdfObject objeto = leitor.getPdfObject(i);
+			if (objeto != null && objeto.isStream()) {
+				PdfStream fluxo = (PdfStream) objeto;
+				if (PdfName.IMAGE.equals(fluxo.getAsName(PdfName.SUBTYPE))
+						&& fluxo.getAsNumber(PdfName.WIDTH).intValue() == 7) {
+					total++;
+				}
+			}
+		}
+		return total;
+	}
+
+	@Test
+	public void naoBuscaImagensEmEnderecosDoTexto() throws Exception {
+		logotipo(endereco);
+		File local = pasta.newFile("local.png");
+		Files.write(local.toPath(), png);
+		byte[] pdf = exportar("<p>texto</p><img src=\"" + endereco + "\"><IMG SRC='" + endereco + "'><img\nsrc=" + endereco
+				+ "><img alt=\">\" src=\"" + endereco + "\"><img src=\"" + local.toURI() + "\"><img src=\"" + local.getPath()
+				+ "\"/>");
+		assertEquals("Requisições feitas pelo servidor", 0, acessos.get());
+		assertEquals("Imagens incluídas", 0, imagens(pdf));
+	}
+
+	@Test
+	public void incluiImagemEmbutidaELogotipoEnviado() throws Exception {
+		File uploads = new File(pasta.getRoot(), "uploads");
+		Files.write(new File(uploads, "logo.png").toPath(), png);
+		logotipo("/upload/logo.png");
+		byte[] pdf = exportar("<p>antes</p><img src=\"data:image/png;base64," + Base64.getEncoder().encodeToString(png)
+				+ "\" style=\"width: 10px\"><p>depois</p>");
+		assertEquals(2, imagens(pdf));
+	}
+
+	@Test
+	public void soAceitaArquivosDaPropriaInstituicao() throws Exception {
+		Files.write(new File(new File(pasta.getRoot(), "uploads"), "logo.png").toPath(), png);
+		String base = "https://a.edu.br/";
+		cenario.em(cenario.dominio(a, "b.edu.br"));
+		PdfImages imagens = cenario.executarBS(PdfImages.class);
+		assertNotNull(imagens.load("/upload/logo.png"));
+		for (String recusada : new String[] { null, "", "/upload/../logo.png", "/upload/nada.png", base + "logo.png",
+				"//a.edu.br/upload/logo.png", "ftp://a.edu.br/x", "data:text/html;base64,AAAA", "data:image/png;base64,AAAA" }) {
+			assertNull(String.valueOf(recusada), imagens.load(recusada));
+		}
+		assertNotNull("O iText buscaria o endereço se recebesse null", imagens.getImage(endereco, null, null, null));
+		assertEquals(0, acessos.get());
+	}
+
+	@Test
+	public void tituloNaoAlteraOsCabecalhos() {
+		byte[] pdf = exportar("<p>texto</p>");
+		assertTrue(pdf.length > 0);
+		assertEquals("inline; filename*=UTF-8''T%C3%ADtulo%20%22com%22%20aspas.pdf",
+				cenario.cabecalhoDaResposta("Content-Disposition"));
+	}
+}

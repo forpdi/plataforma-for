@@ -1,5 +1,6 @@
 package com.controladora.base;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -35,6 +36,11 @@ public class Controladora {
 	public boolean isUploadedFile(String url) {
 		return url != null && url.startsWith(this.downloadPath + "/")
 				&& url.substring(this.downloadPath.length() + 1).matches("[A-Za-z0-9][A-Za-z0-9._-]*");
+	}
+
+	/** Localiza no disco o arquivo de uma URL recebida por esta classe, ou null se a URL for outra. */
+	public File fileOf(String url) throws IOException {
+		return this.isUploadedFile(url) ? this.storage.resolve(url.substring(this.downloadPath.length() + 1)) : null;
 	}
 
 	/**
