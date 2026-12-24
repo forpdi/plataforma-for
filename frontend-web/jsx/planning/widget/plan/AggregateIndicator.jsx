@@ -212,8 +212,8 @@ export default React.createClass({
 												<div key={"indicador-"+idx}>
 													{item.selected ?
 														<span className="mdi mdi-minus fpdi-indicator-item-selected"
-															onClick={this.removeIndicator.
-																bind(this,idx)}>
+															onClick={() => this.removeIndicator(
+																_.findIndex(this.state.selectedIndicators, selected => selected.id == item.id))}>
 															<span className="indicator-list-truncate">
 																{name}
 															</span>
