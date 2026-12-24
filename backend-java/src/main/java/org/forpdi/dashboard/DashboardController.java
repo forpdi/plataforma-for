@@ -1,5 +1,6 @@
 package org.forpdi.dashboard;
 
+import org.forpdi.core.user.authz.PublicAccess;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -458,6 +459,7 @@ public class DashboardController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/dashboard/community/levelsonsgraph")
 	@NoCache
+	@PublicAccess
 	public void listLevelSonsForGraph(Long macro, Long plan, Long levelInstance, Integer page, Integer pageSize) {
 		try {
 			PaginatedList<StructureLevelInstance> list;
@@ -495,6 +497,7 @@ public class DashboardController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/dashboard/community/communityinfotable")
 	@NoCache
+	@PublicAccess
 	public void communityInfoTable(Long macro, Long plan, Long levelInstance, Integer page, Integer pageSize) {
 		try {
 			PaginatedList<GoalsInfoTable> goalsList;
@@ -525,6 +528,7 @@ public class DashboardController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/dashboard/community/planDetails")
 	@NoCache
+	@PublicAccess
 	public void communityPlanDetails(Long macro, Long plan) {
 		try {
 			PlanDetails planDetails = new PlanDetails();

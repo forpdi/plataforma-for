@@ -1,5 +1,6 @@
 package org.forpdi.planning.jobs;
 
+import org.forpdi.core.user.authz.InternalTask;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -17,7 +18,6 @@ import br.com.caelum.vraptor.Controller;
 import br.com.caelum.vraptor.Post;
 import br.com.caelum.vraptor.Result;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
-import br.com.caelum.vraptor.tasks.scheduler.Scheduled;
 
 /**
  * Controller para eventos agendados do painel de bordo.
@@ -44,8 +44,7 @@ public class ScheduledDasboardController extends AbstractController {
 	 * @throws SchedulerException
 	 */
 	@Post(BASEPATH + "/dashboard/jobs/indicatorHistory")
-	// (second, minute, hour, day of month, month, day(s) of week)
-	@Scheduled(concurrent = false, cron = "0 0 13 * * ?")
+	@InternalTask
 	public void saveIndicatorHistory() throws SchedulerException {
 		try {
 			PaginatedList<StructureLevelInstance> instances = this.sbs.listAllIndicators();

@@ -1,5 +1,6 @@
 package org.forpdi.core.user;
 
+import org.forpdi.core.user.authz.PublicAccess;
 import java.net.UnknownHostException;
 import org.apache.commons.fileupload.FileUploadException;
 
@@ -607,6 +608,7 @@ public class UserController extends AbstractController {
 	@Post("/api/user/login")
 	@Consumes
 	@NoCache
+	@PublicAccess
 	public void login(@NotEmpty(message = "email.notempty") String email,
 			@NotEmpty(message = "password.notempty") String password) {
 		try {
@@ -666,6 +668,7 @@ public class UserController extends AbstractController {
 	 */
 	@Post("/api/user/logout")
 	@NoCache
+	@PublicAccess
 	public void logoutAjax() {
 		try {
 			// Ajax logout
@@ -685,6 +688,7 @@ public class UserController extends AbstractController {
 	 */
 	@Get("/api/user/logout")
 	@NoCache
+	@PublicAccess
 	public void logout() {
 		try {
 			this.userSession.logout();
@@ -703,6 +707,7 @@ public class UserController extends AbstractController {
 	 */
 	@Get("/api/user/isLogged")
 	@NoCache
+	@PublicAccess
 	public void isLogged() {
 		if (this.userSession.isLogged()) {
 			this.success();
@@ -719,6 +724,7 @@ public class UserController extends AbstractController {
 	 */
 	@Get("/api/user/session")
 	@NoCache
+	@PublicAccess
 	public void fetchSession() {
 		try {
 			if (this.userSession.isLogged()) {
@@ -754,6 +760,7 @@ public class UserController extends AbstractController {
 	@Post("/api/user/recover")
 	@Consumes
 	@NoCache
+	@PublicAccess
 	public void requestRecover(String email) throws EmailException, UnknownHostException {
 		try {
 			User user = this.bs.existsByEmail(email);
@@ -806,6 +813,7 @@ public class UserController extends AbstractController {
 	@Post("/api/user/register/{token}")
 	@Consumes("application/json")
 	@NoCache
+	@PublicAccess
 	public void registerUser(User user, String birthdate, String token) {
 		try {
 			User existent = this.bs.existsByInviteToken(token);
@@ -868,6 +876,7 @@ public class UserController extends AbstractController {
 	 */
 	@Get("/api/user/register/{token}")
 	@NoCache
+	@PublicAccess
 	public void canRegister(String token) {
 		try {
 			User user = this.bs.existsByInviteToken(token);
@@ -893,6 +902,7 @@ public class UserController extends AbstractController {
 	@Post("/api/user/reset/{token}")
 	@Consumes
 	@NoCache
+	@PublicAccess
 	public void resetUserPassword(String password, String token) {
 		try {
 			String passwordError = PasswordPolicy.validate(password);
@@ -919,6 +929,7 @@ public class UserController extends AbstractController {
 	 */
 	@Get("/api/user/reset/{token}")
 	@NoCache
+	@PublicAccess
 	public void canReset(String token) {
 		try {
 			UserRecoverRequest req = this.bs.retrieveRecoverRequest(token);

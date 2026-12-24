@@ -1,6 +1,7 @@
 package org.forpdi.core.notification;
 
 
+import org.forpdi.core.user.authz.Permissioned;
 import javax.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
@@ -44,6 +45,7 @@ public class NotificationController extends AbstractController {
 	 */
 	@Get("/api/notification/verifynotifications")
 	@NoCache
+	@Permissioned
 	public void verifyNotifications() {
 		try {
 			Long notifications = (long) 0; 
@@ -82,6 +84,7 @@ public class NotificationController extends AbstractController {
 	 */
 	@Get("/api/notification/notifications")
 	@NoCache
+	@Permissioned
 	public void listNotifications(Long limit, Integer page, boolean topBar) {
 		try {
 			if (page == null)
@@ -116,6 +119,7 @@ public class NotificationController extends AbstractController {
 	@Post("/api/structure/sendmessage")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void sendMessage(String subject, String message, Long userId) {
 		try {
 			User user = this.userBS.existsByUser(userId);
@@ -139,6 +143,7 @@ public class NotificationController extends AbstractController {
 	@Get(BASEPATH + "/structure/listmessages")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void listMessages(Long userId,Long limit, Integer page) {
 		try {
 			User user = this.userBS.existsByUser(userId);

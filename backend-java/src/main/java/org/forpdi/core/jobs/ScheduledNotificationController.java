@@ -1,5 +1,6 @@
 package org.forpdi.core.jobs;
 
+import org.forpdi.core.user.authz.InternalTask;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -29,7 +30,6 @@ import org.quartz.SchedulerException;
 import br.com.caelum.vraptor.Controller;
 import br.com.caelum.vraptor.Post;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
-import br.com.caelum.vraptor.tasks.scheduler.Scheduled;
 
 /**
  * Controller para eventos agendados de notificações.
@@ -64,8 +64,7 @@ public class ScheduledNotificationController extends AbstractController {
 	 * @throws SchedulerException
 	 */
 	@Post(BASEPATH + "/notification/jobs/goalsInspection")
-	// (second, minute, hour, day of month, month, day(s) of week)
-	@Scheduled(concurrent = false, cron = "0 0 13 * * ?")
+	@InternalTask
 	public void inspectGoalsMaturity() throws SchedulerException {
 		try {
 			PaginatedList<StructureLevelInstance> goals = this.sbs.listGoals();
@@ -176,8 +175,7 @@ public class ScheduledNotificationController extends AbstractController {
 	 * @throws SchedulerException
 	 */
 	@Post(BASEPATH + "/notification/jobs/plansInspection")
-	// (second, minute, hour, day of month, month, day(s) of week)
-	@Scheduled(concurrent = false, cron = "0 0 13 * * ?")
+	@InternalTask
 	public void inspectPlansMaturity() throws SchedulerException {
 		try {
 			PaginatedList<PlanMacro> macros = this.pbs.listMacros(this.domain.getCompany(), false, null);
@@ -210,8 +208,7 @@ public class ScheduledNotificationController extends AbstractController {
 	 * @throws SchedulerException
 	 */
 	@Post(BASEPATH + "/notification/jobs/actionPlansInspection")
-	// (second, minute, hour, day of month, month, day(s) of week)
-	@Scheduled(concurrent = false, cron = "0 0 13 * * ?")
+	@InternalTask
 	public void inspectActionPlanMaturity() throws SchedulerException {
 		try {
 			PaginatedList<ActionPlan> acList = this.fbs.listActionPlans();

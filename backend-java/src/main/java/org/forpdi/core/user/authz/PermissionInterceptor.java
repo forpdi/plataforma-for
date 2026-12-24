@@ -3,9 +3,12 @@ package org.forpdi.core.user.authz;
 import java.io.IOException;
 
 import javax.inject.Inject;
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.forpdi.core.jobs.InternalTaskKey;
 import org.forpdi.core.user.auth.UserSession;
+import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.InterceptionException;
 import br.com.caelum.vraptor.Intercepts;
@@ -13,14 +16,15 @@ import br.com.caelum.vraptor.Result;
 import br.com.caelum.vraptor.boilerplate.bean.Response;
 import br.com.caelum.vraptor.controller.ControllerMethod;
 import br.com.caelum.vraptor.core.InterceptorStack;
-import br.com.caelum.vraptor.interceptor.AcceptsWithAnnotations;
 import br.com.caelum.vraptor.interceptor.Interceptor;
 import br.com.caelum.vraptor.serialization.gson.GsonSerializerBuilder;
 
 @Intercepts
-@AcceptsWithAnnotations(Permissioned.class)
 public class PermissionInterceptor implements Interceptor {
 
+	private static final Logger LOG = Logger.getLogger(PermissionInterceptor.class);
+
+	@Inject private HttpServletRequest request;
 	@Inject private Result result;
 	@Inject private HttpServletResponse response;
 	@Inject private GsonSerializerBuilder gsonBuilder;
@@ -41,31 +45,40 @@ public class PermissionInterceptor implements Interceptor {
 	@Override
 	public void intercept(InterceptorStack stack, ControllerMethod method, Object controllerInstance)
 			throws InterceptionException {
-		if (this.session.isLogged()) {
-			Permissioned ann = method.getMethod().getAnnotation(Permissioned.class);
-			if (ann.value().getLevel() > session.getAccessLevel()) {
-				if (ann.permissions().length <= 0) {
-					this.unauthorized();
-				} else {
-					for (Class<? extends Permission> perm : ann.permissions()) {
-						if (session.getPermissions().contains(perm.getCanonicalName())) {
-							stack.next(method, controllerInstance);
-							return;
-						}
-					}
-					this.unauthorized();
-				}
-			} else {
-				stack.next(method, controllerInstance);
-			}
+		if (this.isAllowed(method)) {
+			stack.next(method, controllerInstance);
 		} else {
 			this.unauthorized();
 		}
 	}
 
+	private boolean isAllowed(ControllerMethod method) {
+		if (method.containsAnnotation(InternalTask.class)) {
+			return InternalTaskKey.matches(this.request.getHeader(InternalTaskKey.HEADER));
+		}
+		Permissioned ann = method.getMethod().getAnnotation(Permissioned.class);
+		if (ann == null) {
+			LOG.errorf("Acesso negado: %s não define @Permissioned nem @PublicAccess.", method.getMethod());
+			return false;
+		}
+		if (!this.session.isLogged()) {
+			return false;
+		}
+		if (this.session.getAccessLevel() >= ann.value().getLevel()) {
+			return true;
+		}
+		for (Class<? extends Permission> permission : ann.permissions()) {
+			if (this.session.getPermissions().contains(permission.getCanonicalName())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Todo endpoint passa por aqui, exceto os que são públicos de forma explícita. */
 	@Override
 	public boolean accepts(ControllerMethod method) {
-		return method.containsAnnotation(Permissioned.class);
+		return !method.containsAnnotation(PublicAccess.class);
 	}
 
 }

@@ -159,7 +159,7 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * 
 	 */
 	@Get("api/company/state")
-	//@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
+	@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
 	public void  state() {
 		try {
 			String  porcent =String.valueOf(dbbackup.getPorcentagem());
@@ -185,6 +185,7 @@ public class BackupAndRestoreController extends AbstractController  {
 	@Post("api/file/uploadlocal")
 	@NoCache
 	@UploadSizeLimit(fileSizeLimit=5 * 1024 * 1024)
+	@Permissioned
 	public void  uploadFile(UploadedFile file) {
 		try {
 			if (file == null){
@@ -220,6 +221,7 @@ public class BackupAndRestoreController extends AbstractController  {
 	 */
 	@Get("api/file/{id}")
 	@NoCache
+	@Permissioned
 	public void readFile(@NotNull Long id) {
 		
 		Archive file =this.dbbackup.exists(id, Archive.class);

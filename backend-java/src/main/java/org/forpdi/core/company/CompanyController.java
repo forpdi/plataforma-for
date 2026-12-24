@@ -43,6 +43,7 @@ public class CompanyController extends AbstractController {
 	 */
 	@Get("/api/company/themes")
 	@Cached(Cached.ONE_WEEK)
+	@Permissioned
 	public void listThemes() {
 		try {
 			this.response.setCharacterEncoding("UTF-8");
@@ -347,6 +348,7 @@ public class CompanyController extends AbstractController {
 	}
 	
 	@Get("/api/company/messages")
+	@Permissioned
 	public void getMessages() {
 		CompanyDomain domain = this.bs.currentDomain();
 		CoreMessages msg = new CoreMessages(CoreMessages.DEFAULT_LOCALE);

@@ -1,5 +1,6 @@
 package org.forpdi.planning.structure;
 
+import org.forpdi.core.user.authz.PublicAccess;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
@@ -91,6 +92,7 @@ public class StructureController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/structure/attributetypes")
 	@Cached(Cached.ONE_WEEK)
+	@Permissioned
 	public void listAttributeTypes() {
 		try {
 			this.response.setCharacterEncoding("UTF-8");
@@ -1171,6 +1173,7 @@ public class StructureController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/structure/levelsonsfilter")
 	@NoCache
+	@PublicAccess
 	public void listLevelSonsForFilter(Long planId, Long parent) {
 		Plan plan = null;
 		try {
@@ -1235,6 +1238,7 @@ public class StructureController extends AbstractController {
 	@Post(BASEPATH + "/structure/savefavorite")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void saveFavoriteLevelInstance(Long levelInstanceId) {
 		try {
 			StructureLevelInstance levelInstance = this.bs.retrieveLevelInstance(levelInstanceId);
@@ -1267,6 +1271,7 @@ public class StructureController extends AbstractController {
 	@Post(BASEPATH + "/structure/removefavorite")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void removeFavoriteLevelInstance(Long levelInstanceId) {
 		try {
 			StructureLevelInstance levelInstance = this.bs.retrieveLevelInstance(levelInstanceId);
@@ -1291,6 +1296,7 @@ public class StructureController extends AbstractController {
 	@Get(BASEPATH + "/structure/listfavorites")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void listFavoriteLevelInstance(Long macroId) {
 		try {
 			PlanMacro macro = this.planBS.retrievePlanMacroById(macroId);
@@ -1313,6 +1319,7 @@ public class StructureController extends AbstractController {
 	@Get(BASEPATH + "/structure/listaggregates")
 	@NoCache
 	@Consumes
+	@Permissioned
 	public void listAggregates(Long id) {
 		try {
 			StructureLevelInstance indicator = this.helper.retrieveLevelInstance(id);

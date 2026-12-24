@@ -1,5 +1,6 @@
 package org.forpdi.system;
 
+import org.forpdi.core.user.authz.PublicAccess;
 import java.io.IOException;
 import java.util.Map;
 
@@ -27,17 +28,20 @@ public class IndexController extends AbstractController {
 	
 	@Path(value="/", priority=Path.HIGHEST)
 	@NoCache
+	@PublicAccess
 	public void index() {
 		
 	}
 	
 	@Path(value="/validationerrors",priority=Path.LOWEST)
+	@PublicAccess
 	public void errors() {
 		MessageList errors = (MessageList) result.included().get("errors");
 		this.fail(errors);
 	}
 	
 	@Get("/environment")
+	@PublicAccess
 	public void envInfo() {
 		StringBuilder body = new StringBuilder();
 		CompanyDomain domain = this.companyBS.currentDomain();

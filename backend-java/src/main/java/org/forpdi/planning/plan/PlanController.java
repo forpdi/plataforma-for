@@ -1,5 +1,6 @@
 package org.forpdi.planning.plan;
 
+import org.forpdi.core.user.authz.PublicAccess;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -166,6 +167,7 @@ public class PlanController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/planmacro")
 	@NoCache
+	@PublicAccess
 	public void listMacros(Integer page) {
 		if (page == null)
 			page = 0;
@@ -198,6 +200,7 @@ public class PlanController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/planmacro/archivedplanmacro")
 	@NoCache
+	@PublicAccess
 	public void listMacrosArchived(Integer page) {
 		if (page == null)
 			page = 0;
@@ -224,6 +227,7 @@ public class PlanController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/planmacro/unarchivedplanmacro")
 	@NoCache
+	@Permissioned
 	public void listMacrosUnarchived(Integer page) {
 		if (page == null)
 			page = 0;
@@ -450,6 +454,7 @@ public class PlanController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/plan")
 	@NoCache
+	@PublicAccess
 	public void listPlans(Long parentId, Integer page) {
 		if (page == null)
 			page = 0;
