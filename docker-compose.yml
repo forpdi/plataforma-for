@@ -33,6 +33,13 @@ services:
     depends_on:
       forpdi-database:
         condition: service_healthy
+    # Só responde depois de tirar da pasta pública os anexos de uma versão anterior.
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://localhost:8080/plataforma-for/environment"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     restart: unless-stopped
 
   forpdi-frontend:
@@ -49,7 +56,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: [/tmp]
-    depends_on: [forpdi-backend]
+    depends_on:
+      forpdi-backend:
+        condition: service_healthy
     restart: unless-stopped
 
 networks:
