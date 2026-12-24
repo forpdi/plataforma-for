@@ -181,8 +181,9 @@ docker compose exec -T forpdi-database sh -c \
   'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco-utf8.sql
 
 docker compose up -d --build
-docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
-docker compose exec -T forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
+# Um arquivo vazio indica que a pasta não existia.
+[ ! -s ../imagens.tar ] || docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
+[ ! -s ../arquivos.tar ] || docker compose exec -T forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
 ```
 
 Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
