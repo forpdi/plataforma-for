@@ -215,4 +215,11 @@ public class ArchiveBSTest {
 			assertEquals(tipo.getSimpleName(), 200, baixar(arquivo));
 		}
 	}
+
+	@Test
+	public void nomeDoArquivoPerdeOsEmojis() throws Exception {
+		cenario.em(dominioA).como(ana);
+		Resposta resposta = enviar("ata " + new String(Character.toChars(0x1F600)) + " ação.pdf", "%PDF-1.4");
+		assertEquals("ata  ação.pdf", resposta.dados().getAsJsonObject().get("name").getAsString());
+	}
 }

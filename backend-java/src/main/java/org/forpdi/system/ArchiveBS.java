@@ -57,7 +57,8 @@ public class ArchiveBS extends HibernateBusiness {
 			throw new BusinessRuleException("Não há instituição definida para este endereço.");
 		}
 		String storedName = this.privateStorage().store(upload.getFileName(), upload.getFile(), MAX_FILE_SIZE);
-		String name = upload.getFileName();
+		// O banco não aceita caracteres fora do plano básico, como os emojis.
+		String name = upload.getFileName().replaceAll("[\\x{10000}-\\x{10FFFF}]", "");
 		Archive archive = new Archive();
 		archive.setName(name.length() > MAX_NAME_LENGTH ? name.substring(name.length() - MAX_NAME_LENGTH) : name);
 		archive.setStoredName(storedName);
