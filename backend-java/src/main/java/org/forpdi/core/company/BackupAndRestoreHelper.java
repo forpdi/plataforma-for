@@ -27,6 +27,7 @@ import org.forpdi.dashboard.manager.LevelInstanceHistory;
 import org.forpdi.planning.attribute.AggregateIndicator;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.Percentage;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.SelectPlan;
 import org.forpdi.planning.document.Document;
@@ -801,6 +802,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 						attributeInstance.setValue(user.getId().toString());
 						attributeInstance.setValueAsNumber(user.getId().doubleValue());
 					}
+					attributeInstance.setValueAsNumber(Percentage.upgrade(attributeInstance.getAttribute().getType(),
+							attributeInstance.getValue(), attributeInstance.getValueAsNumber()));
 					session.persist(attributeInstance);
 				});
 			}

@@ -25,6 +25,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.Percentage;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.attachment.Attachment;
@@ -370,6 +371,21 @@ public class BackupAndRestoreTest {
 		Resposta resposta = restaurar();
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertEquals(1, cenario.dao().newCriteria(Budget.class).list().size());
+	}
+
+	/** Um arquivo exportado por uma versão anterior tem 0,05 para "5%". */
+	@Test
+	public void porcentagemDeArquivoAntigoEhConvertida() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("Attribute.type", Percentage.class.getCanonicalName())
+				.com("AttributeInstance.value", "5%").com("AttributeInstance.valueAsNumber", 0.05);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(AttributeInstance.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(5, ultimo(AttributeInstance.class).getValueAsNumber(), 0.0001);
 	}
 
 	@Test

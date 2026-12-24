@@ -2,6 +2,7 @@ package org.forpdi.planning.attribute.types;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -52,6 +53,18 @@ public class NumericWrappersTest {
 				fail("Aceitou " + invalido);
 			}
 		}
+	}
+
+	@Test
+	public void porcentagemDoFormatoAntigoEhReconhecida() {
+		String tipo = Percentage.class.getCanonicalName();
+		assertEquals(5, Percentage.upgrade(tipo, "5%", 0.05), DELTA);
+		assertEquals(1250.5, Percentage.upgrade(tipo, "1.250,5%", 12.505), DELTA);
+		assertEquals("Já convertida", 5, Percentage.upgrade(tipo, "5%", 5.0), DELTA);
+		assertEquals("Digitada na tela atual", 0.05, Percentage.upgrade(tipo, "0,05", 0.05), DELTA);
+		assertEquals("Outro tipo", 0.05, Percentage.upgrade(NumberField.class.getCanonicalName(), "5%", 0.05), DELTA);
+		assertEquals(0.05, Percentage.upgrade(tipo, "a definir %", 0.05), DELTA);
+		assertNull(Percentage.upgrade(tipo, "5%", null));
 	}
 
 	/** O texto pode ter vírgula, ponto ou símbolo, conforme a tela em que foi digitado. */

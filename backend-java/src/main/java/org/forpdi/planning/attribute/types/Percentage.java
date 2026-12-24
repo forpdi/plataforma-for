@@ -28,6 +28,24 @@ public class Percentage extends AttributeType {
 		return "Porcentagem";
 	}
 
+	/**
+	 * As versões anteriores gravavam 0,05 para "5%".
+	 *
+	 * @return o número no formato atual, se este for um valor do formato antigo; senão, o próprio número
+	 */
+	public static Double upgrade(String type, String text, Double number) {
+		if (!Percentage.class.getCanonicalName().equals(type) || number == null || number == 0 || text == null
+				|| !text.trim().endsWith("%")) {
+			return number;
+		}
+		try {
+			double typed = new Wrapper().toDatabaseNumerical(text);
+			return Math.abs(typed - number * 100) < 0.01 ? Double.valueOf(typed) : number;
+		} catch (UnexpectedTypeException ex) {
+			return number;
+		}
+	}
+
 	public static class Wrapper extends NumberField.Wrapper {
 		
 		/** NumberFormat não pode ser compartilhado entre threads. */

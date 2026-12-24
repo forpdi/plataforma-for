@@ -117,6 +117,7 @@ public class ApplicationSetup {
 		OwnerlessRecords ownerless = new OwnerlessRecords(dao);
 		ownerless.assignCompanies();
 		ownerless.assignArchives(); // depende da instituição dos processos
+		new LegacyPercentages(dao).upgrade();
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();
