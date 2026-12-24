@@ -106,7 +106,7 @@ public class StructureController extends AbstractController {
 			this.result.nothing();
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -145,7 +145,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -168,7 +168,7 @@ public class StructureController extends AbstractController {
 			this.success(structure);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -196,7 +196,7 @@ public class StructureController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -224,7 +224,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -250,7 +250,7 @@ public class StructureController extends AbstractController {
 			this.success(structures);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -277,7 +277,7 @@ public class StructureController extends AbstractController {
 			this.success();
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -327,7 +327,7 @@ public class StructureController extends AbstractController {
 				this.success(level);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -360,7 +360,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -413,7 +413,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -434,7 +434,7 @@ public class StructureController extends AbstractController {
 			this.success(levelInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -485,7 +485,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -661,7 +661,7 @@ public class StructureController extends AbstractController {
 
 		Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -693,7 +693,7 @@ public class StructureController extends AbstractController {
 			this.success(existentLevelInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -753,7 +753,7 @@ public class StructureController extends AbstractController {
 			this.success(levelInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -851,7 +851,7 @@ public class StructureController extends AbstractController {
 			this.success(levelInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -994,7 +994,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -1014,7 +1014,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1040,7 +1040,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1076,7 +1076,7 @@ public class StructureController extends AbstractController {
 			this.success(result);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1160,7 +1160,7 @@ public class StructureController extends AbstractController {
 			this.success(returnList);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -1187,7 +1187,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1218,7 +1218,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1250,7 +1250,7 @@ public class StructureController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1283,7 +1283,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1308,7 +1308,7 @@ public class StructureController extends AbstractController {
 			this.success(favorite);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1329,7 +1329,7 @@ public class StructureController extends AbstractController {
 			this.success(favorites);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -1358,7 +1358,7 @@ public class StructureController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 

@@ -1,5 +1,6 @@
 package org.forpdi.system;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
 
@@ -41,7 +42,7 @@ public class ArchiveBS extends HibernateBusiness {
 
 	public Archive store(UploadedFile upload) throws IOException {
 		if (this.domain == null) {
-			throw new IllegalArgumentException("Não há instituição definida para este endereço.");
+			throw new BusinessRuleException("Não há instituição definida para este endereço.");
 		}
 		String storedName = this.privateStorage().store(upload.getFileName(), upload.getFile(), MAX_FILE_SIZE);
 		String name = upload.getFileName();

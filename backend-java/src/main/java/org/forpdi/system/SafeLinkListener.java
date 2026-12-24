@@ -1,5 +1,6 @@
 package org.forpdi.system;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
@@ -50,7 +51,7 @@ public class SafeLinkListener implements PreInsertEventListener, PreUpdateEventL
 		for (int i = 0; i < names.length; i++) {
 			if (LINKS.contains(names[i]) && state[i] instanceof String && !isSafe((String) state[i])
 					&& (oldState == null || !state[i].equals(oldState[i]))) {
-				throw new IllegalArgumentException("O endereço do link não é válido.");
+				throw new BusinessRuleException("O endereço do link não é válido.");
 			}
 		}
 	}

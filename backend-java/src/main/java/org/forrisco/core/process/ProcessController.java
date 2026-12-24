@@ -102,7 +102,7 @@ public class ProcessController extends AbstractController{
 			this.success(process);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -129,7 +129,7 @@ public class ProcessController extends AbstractController{
 			this.success(process);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -163,7 +163,7 @@ public class ProcessController extends AbstractController{
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -202,7 +202,7 @@ public class ProcessController extends AbstractController{
 
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}	
 
@@ -289,7 +289,7 @@ public class ProcessController extends AbstractController{
 			this.success(existent);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -311,7 +311,7 @@ public class ProcessController extends AbstractController{
 			this.success(process);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	

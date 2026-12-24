@@ -91,7 +91,7 @@ public class PolicyController extends AbstractController {
 			this.success(policy);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -120,7 +120,7 @@ public class PolicyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -140,7 +140,7 @@ public class PolicyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -165,7 +165,7 @@ public class PolicyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -191,7 +191,7 @@ public class PolicyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -246,7 +246,7 @@ public class PolicyController extends AbstractController {
 
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -342,7 +342,7 @@ public class PolicyController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -408,7 +408,7 @@ public class PolicyController extends AbstractController {
 
  		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -433,7 +433,7 @@ public class PolicyController extends AbstractController {
 			this.success(result);
  		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	

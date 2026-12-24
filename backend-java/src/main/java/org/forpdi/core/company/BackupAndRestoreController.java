@@ -1,6 +1,8 @@
 package org.forpdi.core.company;
 
 
+import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -26,7 +28,6 @@ import org.forpdi.system.ArchiveBS;
 import br.com.caelum.vraptor.Controller;
 import br.com.caelum.vraptor.Get;
 import br.com.caelum.vraptor.Post;
-import br.com.caelum.vraptor.boilerplate.AbstractController;
 import br.com.caelum.vraptor.boilerplate.NoCache;
 import br.com.caelum.vraptor.observer.upload.UploadSizeLimit;
 import br.com.caelum.vraptor.observer.upload.UploadedFile;
@@ -134,8 +135,8 @@ public class BackupAndRestoreController extends AbstractController  {
 			this.dbbackup.restore(content);
 			LOGGER.infof("Done restoration for company '%s'.", this.domain.getCompany().getName());
 			this.success("Dados importados com sucesso.");
-		} catch (IllegalArgumentException ex) {
-			this.fail(ex.getMessage());
+		} catch (BusinessRuleException ex) {
+			this.fail(ex);
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao restaurar o backup.", ex);
 			this.fail("Não foi possível importar os dados. Nenhuma alteração foi feita.");
@@ -165,8 +166,8 @@ public class BackupAndRestoreController extends AbstractController  {
 				return;
 			}
 			this.success(this.archiveBS.store(file));
-		} catch (IllegalArgumentException ex) {
-			this.fail(ex.getMessage());
+		} catch (BusinessRuleException ex) {
+			this.fail(ex);
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao gravar o anexo.", ex);
 			this.fail("Não foi possível gravar o arquivo.");

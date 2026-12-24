@@ -56,7 +56,7 @@ public class CompanyController extends AbstractController {
 			this.result.nothing();
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -79,7 +79,7 @@ public class CompanyController extends AbstractController {
 			this.success(company);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -111,7 +111,7 @@ public class CompanyController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -134,7 +134,7 @@ public class CompanyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -154,7 +154,7 @@ public class CompanyController extends AbstractController {
 			this.success(companies);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	/**
@@ -186,7 +186,7 @@ public class CompanyController extends AbstractController {
 			
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -258,7 +258,7 @@ public class CompanyController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -280,7 +280,7 @@ public class CompanyController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -300,7 +300,7 @@ public class CompanyController extends AbstractController {
 			this.success(domains);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -323,7 +323,7 @@ public class CompanyController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -343,7 +343,7 @@ public class CompanyController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	

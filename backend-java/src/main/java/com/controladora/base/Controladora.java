@@ -1,5 +1,6 @@
 package com.controladora.base;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,7 +61,7 @@ public class Controladora {
 	 */
 	public String enviaArquivo(HttpServletRequest request) throws IOException, FileUploadException {
 		if (!ServletFileUpload.isMultipartContent(request)) {
-			throw new IllegalArgumentException("Nenhum arquivo foi enviado.");
+			throw new BusinessRuleException("Nenhum arquivo foi enviado.");
 		}
 		ServletFileUpload upload = new ServletFileUpload(new DiskFileItemFactory());
 		upload.setFileSizeMax(MAX_FILE_SIZE);
@@ -77,6 +78,6 @@ public class Controladora {
 				item.delete();
 			}
 		}
-		throw new IllegalArgumentException("Nenhum arquivo foi enviado.");
+		throw new BusinessRuleException("Nenhum arquivo foi enviado.");
 	}
 }

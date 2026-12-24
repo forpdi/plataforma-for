@@ -1,5 +1,6 @@
 package org.forpdi.planning.plan;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.user.authz.PublicAccess;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -82,7 +83,7 @@ public class PlanController extends AbstractController {
 			this.success(plan);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -126,7 +127,7 @@ public class PlanController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -154,7 +155,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -186,7 +187,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -213,7 +214,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -240,7 +241,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -266,7 +267,7 @@ public class PlanController extends AbstractController {
 			this.success();
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -295,7 +296,7 @@ public class PlanController extends AbstractController {
 			this.success(plan);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -327,7 +328,7 @@ public class PlanController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -373,7 +374,7 @@ public class PlanController extends AbstractController {
 			this.success(existent);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -402,7 +403,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -440,7 +441,7 @@ public class PlanController extends AbstractController {
 			this.success(result, (long) result.size());
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -481,7 +482,7 @@ public class PlanController extends AbstractController {
 			this.success(plans);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -584,7 +585,7 @@ public class PlanController extends AbstractController {
 			this.success(levelInstances);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -619,7 +620,7 @@ public class PlanController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -657,15 +658,15 @@ public class PlanController extends AbstractController {
 				this.transactions.run(() -> {
 					copy[0] = this.bs.duplicatePlanMacro(macro);
 					if (copy[0] == null) {
-						throw new IllegalArgumentException("Não foi possível duplicar o plano.");
+						throw new BusinessRuleException("Não foi possível duplicar o plano.");
 					}
 					if (Boolean.TRUE.equals(keepPlanLevel)
 							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent)) {
-						throw new IllegalArgumentException("Não foi possível duplicar os níveis do plano.");
+						throw new BusinessRuleException("Não foi possível duplicar os níveis do plano.");
 					}
 					if (Boolean.TRUE.equals(keepDocSection)
 							&& !this.dbs.duplicateDocument(existent, copy[0], keepDocContent)) {
-						throw new IllegalArgumentException("Não foi possível duplicar as seções do documento.");
+						throw new BusinessRuleException("Não foi possível duplicar as seções do documento.");
 					}
 				});
 
@@ -688,12 +689,12 @@ public class PlanController extends AbstractController {
 				 */
 				this.success(copy[0]);
 			}
-		} catch (IllegalArgumentException e) {
+		} catch (BusinessRuleException e) {
 			LOGGER.error("Erro ao duplicar o plano.", e);
-			this.fail(e.getMessage());
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -722,7 +723,7 @@ public class PlanController extends AbstractController {
 
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -751,7 +752,7 @@ public class PlanController extends AbstractController {
 
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -777,7 +778,7 @@ public class PlanController extends AbstractController {
 			this.success();
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 

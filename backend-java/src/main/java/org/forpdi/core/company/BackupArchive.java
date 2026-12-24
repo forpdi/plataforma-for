@@ -1,5 +1,6 @@
 package org.forpdi.core.company;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,7 +36,7 @@ class BackupArchive {
 			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
 				Matcher name = ENTRY_NAME.matcher(entry.getName());
 				if (!name.matches() || archive.contents.size() >= MAX_ENTRIES) {
-					throw new IllegalArgumentException("O arquivo não é um backup válido.");
+					throw new BusinessRuleException("O arquivo não é um backup válido.");
 				}
 				byte[] content = readEntry(zip, remaining);
 				remaining -= content.length;
@@ -43,7 +44,7 @@ class BackupArchive {
 			}
 		}
 		if (archive.contents.isEmpty()) {
-			throw new IllegalArgumentException("O arquivo não é um backup válido.");
+			throw new BusinessRuleException("O arquivo não é um backup válido.");
 		}
 		return archive;
 	}
@@ -54,7 +55,7 @@ class BackupArchive {
 		byte[] buffer = new byte[8192];
 		for (int read = zip.read(buffer); read >= 0; read = zip.read(buffer)) {
 			if (output.size() + read > limit) {
-				throw new IllegalArgumentException("O conteúdo do backup excede o tamanho permitido.");
+				throw new BusinessRuleException("O conteúdo do backup excede o tamanho permitido.");
 			}
 			output.write(buffer, 0, read);
 		}

@@ -500,7 +500,7 @@ public class UserController extends AbstractController {
 			this.success();
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -641,7 +641,7 @@ public class UserController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.errorf(ex, "Unexpected error occurred.");
-			this.fail(ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -665,7 +665,7 @@ public class UserController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.errorf(ex, "Unexpected error occurred.");
-			this.fail(ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -693,7 +693,7 @@ public class UserController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.errorf(ex, "Unexpected error occurred.");
-			this.fail(ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -718,7 +718,7 @@ public class UserController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.errorf(ex, "Unexpected error occurred.");
-			this.fail(ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -884,7 +884,7 @@ public class UserController extends AbstractController {
 		try {
 			this.success(new Controladora(this.request.getServletContext()).enviaArquivo(this.request));
 		} catch (IllegalArgumentException | FileUploadException ex) {
-			LOGGER.warn("Upload recusado: " + ex.getMessage());
+			LOGGER.warn("Upload recusado.", ex);
 			this.fail("O arquivo não foi aceito. Verifique o tipo e o tamanho.");
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao gravar o arquivo enviado.", ex);

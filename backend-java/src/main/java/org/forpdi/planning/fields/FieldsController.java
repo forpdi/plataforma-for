@@ -1,5 +1,6 @@
 package org.forpdi.planning.fields;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.IOException;
 import java.text.DateFormat;
 import java.text.ParseException;
@@ -109,8 +110,8 @@ public class FieldsController extends AbstractController {
 			this.budgetElementBs.allocate(budget, budgetElement, BudgetBS.parseAmount(committed),
 					BudgetBS.parseAmount(realized));
 			this.success(this.toDTO(budget));
-		} catch (IllegalArgumentException e) {
-			this.fail(e.getMessage());
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao salvar o orçamento.", e);
 			this.fail("Não foi possível salvar o orçamento.");
@@ -171,8 +172,8 @@ public class FieldsController extends AbstractController {
 			this.budgetElementBs.allocate(budget, budgetElement, BudgetBS.requireAmount(committed),
 					newRealized == null ? 0 : newRealized);
 			this.success(this.toDTO(budget));
-		} catch (IllegalArgumentException e) {
-			this.fail(e.getMessage());
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao atualizar o orçamento.", e);
 			this.fail("Não foi possível atualizar o orçamento.");
@@ -265,7 +266,7 @@ public class FieldsController extends AbstractController {
 			this.success(existentScheduleInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -288,7 +289,7 @@ public class FieldsController extends AbstractController {
 			this.success(scheduleInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao deletar o orçamento", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -325,7 +326,7 @@ public class FieldsController extends AbstractController {
 			this.success(existentTableInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -360,7 +361,7 @@ public class FieldsController extends AbstractController {
 			this.success(tableFields);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -384,7 +385,7 @@ public class FieldsController extends AbstractController {
 			this.success(tableInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao deletar o orçamento", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -432,7 +433,7 @@ public class FieldsController extends AbstractController {
 			this.success(actionPlan);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao salvar o plano de ação no banco", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -462,7 +463,7 @@ public class FieldsController extends AbstractController {
 			this.success(actionPlan);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao deletar o plano de ação", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -510,7 +511,7 @@ public class FieldsController extends AbstractController {
 			this.success(exist);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -546,7 +547,7 @@ public class FieldsController extends AbstractController {
 			this.success(exist);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um ao tentar atualizar o checkbox: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -572,7 +573,7 @@ public class FieldsController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -593,7 +594,7 @@ public class FieldsController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -626,7 +627,7 @@ public class FieldsController extends AbstractController {
 			this.success(schedule);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -679,7 +680,7 @@ public class FieldsController extends AbstractController {
 
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -715,7 +716,7 @@ public class FieldsController extends AbstractController {
 			this.success(attachment);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -734,7 +735,7 @@ public class FieldsController extends AbstractController {
 			this.success(result);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -763,7 +764,7 @@ public class FieldsController extends AbstractController {
 			this.success(attachment);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -791,7 +792,7 @@ public class FieldsController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -822,7 +823,7 @@ public class FieldsController extends AbstractController {
 			this.success(attachmentList);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 

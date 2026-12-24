@@ -1,5 +1,6 @@
 package org.forpdi.core.user;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -62,7 +63,7 @@ public class UserBS extends HibernateBusiness {
 	 */
 	public void save(User user) {
 		if (this.existsByEmail(user.getEmail()) != null) {
-			throw new IllegalArgumentException("Já existe um usuários cadastrado com este e-mail.");
+			throw new BusinessRuleException("Já existe um usuários cadastrado com este e-mail.");
 		}
 		user.setPassword(PasswordHasher.hash(user.getPassword()));
 		user.setActive(true);

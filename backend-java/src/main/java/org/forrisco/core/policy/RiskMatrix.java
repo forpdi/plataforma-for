@@ -1,5 +1,7 @@
 package org.forrisco.core.policy;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
+
 /**
  * Matriz de risco de uma política, gravada como texto no formato
  * <code>[linha,coluna]rótulo;</code>. Cada linha começa pelo rótulo da probabilidade,
@@ -16,17 +18,17 @@ public class RiskMatrix {
 		this.lines = policy.getNline();
 		this.columns = policy.getNcolumn();
 		if (policy.getMatrix() == null || this.lines <= 0 || this.columns <= 0) {
-			throw new IllegalArgumentException("A matriz de risco da política não é válida.");
+			throw new BusinessRuleException("A matriz de risco da política não é válida.");
 		}
 		String[] raw = policy.getMatrix().split(";");
 		if (raw.length != this.lines * this.columns + this.lines + this.columns) {
-			throw new IllegalArgumentException("A matriz de risco da política não é válida.");
+			throw new BusinessRuleException("A matriz de risco da política não é válida.");
 		}
 		this.cells = new String[raw.length];
 		for (int i = 0; i < raw.length; i++) {
 			int end = raw[i].indexOf(']');
 			if (end < 0) {
-				throw new IllegalArgumentException("A matriz de risco da política não é válida.");
+				throw new BusinessRuleException("A matriz de risco da política não é válida.");
 			}
 			this.cells[i] = raw[i].substring(end + 1);
 		}

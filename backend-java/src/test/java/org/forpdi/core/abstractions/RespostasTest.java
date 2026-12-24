@@ -1,5 +1,7 @@
 package org.forpdi.core.abstractions;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -51,6 +53,37 @@ public class RespostasTest {
 			}
 		}
 		assertTrue("fail() sem return: " + falhas, falhas.isEmpty());
+	}
+
+	/** Mensagens de exceção podem revelar SQL, classes e caminhos do servidor. */
+	@Test
+	public void mensagemDeExcecaoNaoVaiParaOCliente() throws IOException {
+		List<String> falhas = new ArrayList<>();
+		for (Path arquivo : controllers()) {
+			String codigo = new String(Files.readAllBytes(arquivo), StandardCharsets.UTF_8);
+			if (!"AbstractController.java".equals(arquivo.getFileName().toString()) && codigo.matches("(?s).*\\b(ex|e|e1|t)\\.(getMessage|toString|getLocalizedMessage)\\(\\).*")) {
+				falhas.add(arquivo.getFileName().toString());
+			}
+		}
+		assertTrue("Controllers que devolvem a mensagem da exceção: " + falhas, falhas.isEmpty());
+	}
+
+	@Test
+	public void soMensagensDeRegrasDeNegocioSaoExibidas() {
+		assertEquals("O tipo do valor não é aceito.", resposta(new BusinessRuleException("O tipo do valor não é aceito.")));
+		assertFalse(resposta(new IllegalStateException("tabela fpdi_user")).contains("fpdi_user"));
+		assertFalse(resposta(new NumberFormatException("segredo")).contains("segredo"));
+	}
+
+	private static String resposta(Throwable erro) {
+		StringBuilder mensagem = new StringBuilder();
+		new AbstractController() {
+			@Override
+			protected void fail(String texto) {
+				mensagem.append(texto);
+			}
+		}.fail(erro);
+		return mensagem.toString();
 	}
 
 	/** Segue a execução a partir da linha, saindo dos blocos, até um return ou o fim do método. */

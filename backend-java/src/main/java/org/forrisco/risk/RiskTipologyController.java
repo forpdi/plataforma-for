@@ -52,7 +52,7 @@ public class RiskTipologyController extends AbstractController {
 			this.success();
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -71,7 +71,7 @@ public class RiskTipologyController extends AbstractController {
 			this.success(bs.getAll(company));
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 }

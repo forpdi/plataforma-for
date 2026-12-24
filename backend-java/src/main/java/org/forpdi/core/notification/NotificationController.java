@@ -133,7 +133,7 @@ public class NotificationController extends AbstractController {
 			this.success(messageHistory);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -160,7 +160,7 @@ public class NotificationController extends AbstractController {
 			this.success(messageHistoryList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 		

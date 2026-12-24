@@ -1,5 +1,6 @@
 package org.forrisco.risk;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -225,13 +226,13 @@ public class RiskBS extends HibernateBusiness {
 			StructureLevelInstance structure = this.dao.exists(strategy.getStructure().getId(),
 					StructureLevelInstance.class);
 			if (structure == null) {
-				throw new Exception("Objetivo do PDI não foi encontrado");
+				throw new BusinessRuleException("Objetivo do PDI não foi encontrado");
 			}
 
 			Plan plan = this.dao.exists(structure.getPlan().getId(), Plan.class);
 
 			if (plan == null) {
-				throw new Exception("Plano do PDI não foi encontrado");
+				throw new BusinessRuleException("Plano do PDI não foi encontrado");
 			}
 
 			// pegar link correto do Objetivo na Plataforma ForPDI.

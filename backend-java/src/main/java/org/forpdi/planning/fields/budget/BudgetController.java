@@ -1,5 +1,6 @@
 package org.forpdi.planning.fields.budget;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import javax.inject.Inject;
 import javax.validation.constraints.NotNull;
 
@@ -64,11 +65,11 @@ public class BudgetController extends AbstractController {
 
 			this.bs.saveBudgetElement(budgetElement);
 			this.success(budgetElement);
-		} catch (IllegalArgumentException e) {
-			this.fail(e.getMessage());
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -99,7 +100,7 @@ public class BudgetController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -161,11 +162,11 @@ public class BudgetController extends AbstractController {
 
 			this.success(budgetElement);
 
-		} catch (IllegalArgumentException e) {
-			this.fail(e.getMessage());
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -198,7 +199,7 @@ public class BudgetController extends AbstractController {
 			this.success(budgetElement);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao deletar o orçamento", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 

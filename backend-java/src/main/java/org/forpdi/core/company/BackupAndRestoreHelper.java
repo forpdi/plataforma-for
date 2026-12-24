@@ -1,5 +1,6 @@
  	package org.forpdi.core.company;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -458,7 +459,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	public void restore(InputStream file) throws IOException {
 		final Company company = this.domain.getCompany();
 		if (company == null) {
-			throw new IllegalArgumentException("Você precisa criar uma instituição e um domínio antes de importar dados.");
+			throw new BusinessRuleException("Você precisa criar uma instituição e um domínio antes de importar dados.");
 		}
 		
 		final BackupArchive files = BackupArchive.read(file);

@@ -1,5 +1,6 @@
 package org.forpdi.planning.fields.budget;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -172,7 +173,7 @@ public class BudgetBS extends HibernateBusiness {
 		requireAmount(committed);
 		requireAmount(realized);
 		if (realized > committed) {
-			throw new IllegalArgumentException("Valor do realizado não pode ser maior que o valor do empenhado!");
+			throw new BusinessRuleException("Valor do realizado não pode ser maior que o valor do empenhado!");
 		}
 		this.dao.execute(session -> {
 			if (budget.getId() != null) {
@@ -180,7 +181,7 @@ public class BudgetBS extends HibernateBusiness {
 			}
 			lock(session, target);
 			if (committed > target.getBalanceAvailable()) {
-				throw new IllegalArgumentException("Valor do empenhado não pode ser maior que o saldo disponível!");
+				throw new BusinessRuleException("Valor do empenhado não pode ser maior que o saldo disponível!");
 			}
 			target.setBalanceAvailable(target.getBalanceAvailable() - committed);
 			target.setLinkedObjects(target.getLinkedObjects() + 1);
@@ -221,7 +222,7 @@ public class BudgetBS extends HibernateBusiness {
 	/** @throws IllegalArgumentException se o valor for negativo ou não for um número */
 	public static double requireAmount(Double value) {
 		if (value == null || value.isNaN() || value.isInfinite() || value < 0) {
-			throw new IllegalArgumentException("Informe um valor válido, maior ou igual a zero.");
+			throw new BusinessRuleException("Informe um valor válido, maior ou igual a zero.");
 		}
 		return value;
 	}
@@ -234,7 +235,7 @@ public class BudgetBS extends HibernateBusiness {
 		try {
 			return requireAmount(Double.valueOf(text.trim().replace(',', '.')));
 		} catch (NumberFormatException ex) {
-			throw new IllegalArgumentException("Informe um valor válido, maior ou igual a zero.");
+			throw new BusinessRuleException("Informe um valor válido, maior ou igual a zero.");
 		}
 	}
 }

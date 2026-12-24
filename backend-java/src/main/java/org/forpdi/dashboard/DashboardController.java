@@ -69,7 +69,7 @@ public class DashboardController extends AbstractController {
 			this.success(this.bs.retrieveAdminGoalsInfo(list.getList()));
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -101,7 +101,7 @@ public class DashboardController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -138,7 +138,7 @@ public class DashboardController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -192,7 +192,7 @@ public class DashboardController extends AbstractController {
 			this.success(planDetails);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 
 		}
 	}
@@ -244,7 +244,7 @@ public class DashboardController extends AbstractController {
 			this.success(budgets);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 
 		}
 	}
@@ -280,7 +280,7 @@ public class DashboardController extends AbstractController {
 			this.success(indicatorsList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -314,7 +314,7 @@ public class DashboardController extends AbstractController {
 			this.success(goalsList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -342,7 +342,7 @@ public class DashboardController extends AbstractController {
 			this.success(objectivesList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -400,7 +400,7 @@ public class DashboardController extends AbstractController {
 			this.success(goals);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -426,7 +426,7 @@ public class DashboardController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -464,7 +464,7 @@ public class DashboardController extends AbstractController {
 			this.success(list);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -496,7 +496,7 @@ public class DashboardController extends AbstractController {
 			this.success(goalsList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -556,7 +556,7 @@ public class DashboardController extends AbstractController {
 			this.success(planDetails);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 
 		}
 	}
@@ -600,7 +600,7 @@ public class DashboardController extends AbstractController {
 			this.success(goalsList);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 

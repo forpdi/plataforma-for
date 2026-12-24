@@ -50,4 +50,12 @@ public abstract class AbstractController extends br.com.caelum.vraptor.boilerpla
 		}
 		this.result.nothing();
 	}
+
+	/**
+	 * Responde a um erro sem revelar detalhes internos. Registre a exceção no log antes.
+	 */
+	protected void fail(Throwable error) {
+		this.fail(error instanceof BusinessRuleException ? error.getMessage()
+				: "Ocorreu um erro inesperado. Tente novamente mais tarde.");
+	}
 }

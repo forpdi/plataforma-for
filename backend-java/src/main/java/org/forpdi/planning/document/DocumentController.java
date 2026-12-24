@@ -51,7 +51,7 @@ public class DocumentController extends AbstractController {
 			this.success(dto);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -80,7 +80,7 @@ public class DocumentController extends AbstractController {
 			}
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -107,7 +107,7 @@ public class DocumentController extends AbstractController {
 			this.success(documentSection);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -136,7 +136,7 @@ public class DocumentController extends AbstractController {
 			this.success(new DocumentSectionDTO(sec, this.bs));
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -166,7 +166,7 @@ public class DocumentController extends AbstractController {
 			this.success(section);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -195,7 +195,7 @@ public class DocumentController extends AbstractController {
 			this.success(attr);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -221,7 +221,7 @@ public class DocumentController extends AbstractController {
 			this.success(sections);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 
@@ -299,7 +299,7 @@ public class DocumentController extends AbstractController {
 			
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}
@@ -329,7 +329,7 @@ public class DocumentController extends AbstractController {
 			this.success(exist);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 
 	}

@@ -89,7 +89,7 @@ public class RiskController extends AbstractController {
 			this.success(risk);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	
@@ -122,7 +122,7 @@ public class RiskController extends AbstractController {
 			this.success(action);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	
@@ -171,7 +171,7 @@ public class RiskController extends AbstractController {
 			this.success(monitor);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	
@@ -216,7 +216,7 @@ public class RiskController extends AbstractController {
 			this.success(incident);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	
@@ -250,7 +250,7 @@ public class RiskController extends AbstractController {
 			this.success(contingency);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			this.fail(e);
 		}
 	}
 	
@@ -287,7 +287,7 @@ public class RiskController extends AbstractController {
 			}
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -323,7 +323,7 @@ public class RiskController extends AbstractController {
 			this.success(risks);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -345,7 +345,7 @@ public class RiskController extends AbstractController {
 			this.success(risks);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 
@@ -373,7 +373,7 @@ public class RiskController extends AbstractController {
 			this.success(risks);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -406,7 +406,7 @@ public class RiskController extends AbstractController {
 			this.success(risks.getList(), risks.getTotal());
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -442,7 +442,7 @@ public class RiskController extends AbstractController {
 
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -475,7 +475,7 @@ public class RiskController extends AbstractController {
 			this.success(monitor);
 		} catch (Throwable ex) {
 				LOGGER.error("Unexpected runtime error", ex);
-				this.fail("Erro inesperado: " + ex.getMessage());
+				this.fail(ex);
 		}
 	}
 	
@@ -528,7 +528,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -560,7 +560,7 @@ public class RiskController extends AbstractController {
 			this.success(incident);
 		} catch (Throwable ex) {
 				LOGGER.error("Unexpected runtime error", ex);
-				this.fail("Erro inesperado: " + ex.getMessage());
+				this.fail(ex);
 		}
 	}
 	
@@ -612,7 +612,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -633,7 +633,7 @@ public class RiskController extends AbstractController {
 			this.success(this.riskBS.pagitaneIncidents(incidentsId, page, pageSize));
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -673,7 +673,7 @@ public class RiskController extends AbstractController {
 			this.success(incident);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 		
 	}
@@ -711,7 +711,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -764,7 +764,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -795,7 +795,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -849,7 +849,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -920,7 +920,7 @@ public class RiskController extends AbstractController {
 			this.success(oldrisk);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -958,7 +958,7 @@ public class RiskController extends AbstractController {
 			this.success(oldaction);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1018,7 +1018,7 @@ public class RiskController extends AbstractController {
 			this.success(oldmonitor);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1065,7 +1065,7 @@ public class RiskController extends AbstractController {
 			this.success(oldincident);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1101,7 +1101,7 @@ public class RiskController extends AbstractController {
 			this.success(oldcontingency);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1159,7 +1159,7 @@ public class RiskController extends AbstractController {
 				 this.success(risk);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1206,7 +1206,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1232,7 +1232,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1258,7 +1258,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 	
@@ -1284,7 +1284,7 @@ public class RiskController extends AbstractController {
 			
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Ocorreu um erro inesperado: " + ex.getMessage());
+			this.fail(ex);
 		}
 	}
 }

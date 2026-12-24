@@ -1,5 +1,6 @@
 package org.forpdi.system;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -82,7 +83,7 @@ public class FileStorage {
 		String extension = extensionOf(originalName);
 		byte[][] signatures = ALLOWED_TYPES.get(extension);
 		if (signatures == null) {
-			throw new IllegalArgumentException("Tipo de arquivo não permitido.");
+			throw new BusinessRuleException("Tipo de arquivo não permitido.");
 		}
 		Files.createDirectories(this.baseDir.toPath());
 		String storedName = UUID.randomUUID().toString() + "." + extension;
@@ -109,7 +110,7 @@ public class FileStorage {
 			headerLength += read;
 		}
 		if (!matches(header, headerLength, signatures)) {
-			throw new IllegalArgumentException("O conteúdo do arquivo não corresponde à extensão.");
+			throw new BusinessRuleException("O conteúdo do arquivo não corresponde à extensão.");
 		}
 		long total = headerLength;
 		try (OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
@@ -124,7 +125,7 @@ public class FileStorage {
 			}
 		}
 		if (total > maxBytes) {
-			throw new IllegalArgumentException("O arquivo excede o tamanho máximo permitido.");
+			throw new BusinessRuleException("O arquivo excede o tamanho máximo permitido.");
 		}
 	}
 
@@ -150,11 +151,11 @@ public class FileStorage {
 		if (storedName == null || storedName.isEmpty() || storedName.indexOf(0) >= 0
 				|| storedName.indexOf('/') >= 0 || storedName.indexOf('\\') >= 0
 				|| storedName.equals(".") || storedName.equals("..")) {
-			throw new IllegalArgumentException("Nome de arquivo inválido.");
+			throw new BusinessRuleException("Nome de arquivo inválido.");
 		}
 		File file = new File(this.baseDir, storedName);
 		if (!file.getCanonicalFile().getParentFile().equals(this.baseDir.getCanonicalFile())) {
-			throw new IllegalArgumentException("Nome de arquivo inválido.");
+			throw new BusinessRuleException("Nome de arquivo inválido.");
 		}
 		return file;
 	}

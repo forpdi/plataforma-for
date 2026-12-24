@@ -2,6 +2,7 @@ package org.forrisco.core.process;
 
 
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -40,7 +41,7 @@ public class ProcessBS extends HibernateBusiness {
 		
 		if(process.getFileLink() != null && process.getFile()==null||
 				process.getFileLink() ==null && process.getFile() !=null) {
-			throw new Exception("Link do arquivo inconsistente");
+			throw new BusinessRuleException("Link do arquivo inconsistente");
 		}
 		this.persist(process);	
 	}
