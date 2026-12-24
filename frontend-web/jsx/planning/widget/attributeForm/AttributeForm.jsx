@@ -218,10 +218,10 @@ var VerticalForm =  React.createClass({
 				} else if(field.type == AttributeTypes.ACTION_PLAN_FIELD){
 					return(<ActionPlanField key={field.name} responsible={this.props.userResponsible}
 						newFunc={field.extraActionPlans} dataIniPlan={this.props.dataIniPlan} dataFimPlan={this.props.dataFimPlan} dateBegin={this.props.dateBegin} dateEnd={this.props.dateEnd} levelInstanceId = {this.props.levelInstanceIdActionPlan}/>);
-				} else if(field.type == AttributeTypes.SCHEDULE_FIELD){
+				} else if(field.type == AttributeTypes.SCHEDULE_FIELD && field.schedule){
 					return(<ScheduleField key={field.name} data={field.schedule} newFunc={field.extraSchedule} title={field.label}
 						editFunc={this.props.editFunc} index={idx} isDocument={this.props.isDocument}/>);
-				} else if(field.type == AttributeTypes.TABLE_FIELD){
+				} else if(field.type == AttributeTypes.TABLE_FIELD && field.tableFields){
 					return(<TableField key={field.name} data={field.tableFields} newFunc={field.extraTableFields} title={field.label}
 						editFunc={this.props.editFunc} index={idx} isDocument={this.props.isDocument} deleteFunc={this.props.deleteFunc}/>);
 				} else if(field.type == AttributeTypes.ATTACHMENT_FIELD){

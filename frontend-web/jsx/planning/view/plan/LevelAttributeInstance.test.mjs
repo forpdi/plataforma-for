@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { abrir } from "../../../../jsx_forrisco/core/util/tela.mjs";
 
 const RESPONSAVEL = "org.forpdi.planning.attribute.types.ResponsibleField";
+globalThis.EnvInfo = { company: null };
+
 const DATA = "org.forpdi.planning.attribute.types.DateField";
 const SELECAO = "org.forpdi.planning.attribute.types.SelectField";
 
@@ -51,4 +53,31 @@ test("uma data que nunca foi preenchida abre em branco", async () => {
 		{ id: 30, type: DATA, label: "Início", beginField: true, attributeInstance: { value } }] } } })[1].value;
 	assert.equal(campo(undefined), "");
 	assert.equal(campo("01/02/2026"), "01/02/2026");
+});
+
+/** Abre a edição de um nível com estes campos, com os componentes de verdade. */
+async function editar(...attributes) {
+	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", {
+		location: { pathname: "/x" }, params: { id: 1, levelInstanceId: 5 }
+	}, ["AttributeForm", "AttributeInput", "AttributeTypes", "TableField", "ScheduleField"]);
+	tela.store("Structure").responder("levelAttributeRetrieved", { data: {
+		id: 5, name: "Eixo", aggregate: false, closed: false, favoriteTotal: 0, parents: [], sons: { list: [] },
+		plan: { id: 2, name: "Plano", begin: "01/01/2026", end: "31/12/2026", parent: { id: 1, name: "PDI" } },
+		level: { id: 3, name: "Eixo", goal: false, indicator: false, attributes }
+	} });
+	tela.instancia.editingAttributes();
+	tela.salvo = () => {
+		tela.enviar();
+		const envio = tela.store("Structure").enviados.filter(pedido => pedido.data && pedido.data.levelInstance).pop();
+		return envio && envio.data.levelInstance.level.attributes.map(({ id, attributeInstance }) => [id, attributeInstance.value]);
+	};
+	return tela;
+}
+
+const TIPO = "org.forpdi.planning.attribute.types.";
+
+test("um nível com tabela ou plano de metas sem dados abre e pode ser salvo", async () => {
+	const tela = await editar({ id: 30, label: "Tabela", type: TIPO + "TableField" }, { id: 31, label: "Cronograma", type: TIPO + "ScheduleField" },
+		{ id: 32, label: "Plano", type: TIPO + "SelectPlan" }, { id: 33, label: "Texto", type: TIPO + "TextField", attributeInstance: { value: "x" } });
+	assert.deepEqual(tela.salvo(), [[32, null], [33, "x"]]);
 });

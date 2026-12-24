@@ -57,6 +57,10 @@ export default React.createClass({
 			strategicObjectivesPlansParam: -1
 		};
 	},
+	/** Só o documento recebe a lista de planos: em uma estrutura própria, o campo pode estar em um nível do plano. */
+	hasPlans() {
+		return (this.props.fieldDef.selectPlans || []).length > 0;
+	},
 	getValue() {
 		var el = this.refs[this.state.fieldId];
 
@@ -74,16 +78,8 @@ export default React.createClass({
 			el.type == AttributeTypes.PERCENTAGE_FIELD ||
 			el.type == AttributeTypes.TOTAL_FIELD)
 			return el.valueAsNumber;
-		if (this.props.fieldDef.type == AttributeTypes.SELECT_PLAN_FIELD) {
-			if (this.props.fieldDef.selectPlans.length > 0) {
-				for (var i = 0; i < this.props.fieldDef.selectPlans.length; i++) {
-					if (this.props.fieldDef.selectPlans[i].name == el.value) {
-						return this.props.fieldDef.selectPlans[i].id.toString();
-					}
-				}
-			} else {
-				return null;
-			}
+		if (this.props.fieldDef.type == AttributeTypes.SELECT_PLAN_FIELD && !this.hasPlans()) {
+			return null;
 		}
 		if (el.mask) {
 			return maskedText(el.mask);
@@ -443,7 +439,7 @@ export default React.createClass({
 				);
 			}
 		} else if (this.props.fieldDef.type == AttributeTypes.SELECT_PLAN_FIELD) {
-			if (this.props.fieldDef.selectPlans.length > 0) {
+			if (this.hasPlans()) {
 				fieldEl = (
 					<select
 						className="form-control"
@@ -640,7 +636,7 @@ export default React.createClass({
 
 		var strategicObjectivesPlans = "";
 		if (this.props.fieldDef.type == AttributeTypes.STRATEGIC_OBJECTIVE_FIELD) {
-			if (this.props.fieldDef.selectPlans.length > 0) {
+			if (this.hasPlans()) {
 				strategicObjectivesPlans = (
 					<select
 						className="marginLeft10"
