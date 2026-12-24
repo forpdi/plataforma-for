@@ -572,6 +572,20 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void cadaNomeFicaComAVersaoQueSoElePodeTer() throws Exception {
+		for (String nome : new String[] { "relatório.pdf", "relatõrio.pdf" }) {
+			Files.setLastModifiedTime(arquivo(nome, StandardCharsets.UTF_8, nome), FileTime.fromMillis(1000));
+		}
+		arquivo("relatório.pdf", StandardCharsets.US_ASCII, "de um dos dois");
+		Archive x = anexoDoForRisco("relatório.pdf", a);
+		Archive y = anexoDoForRisco("relatõrio.pdf", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertEquals("relatório.pdf", conteudo(ler(x)));
+		assertEquals("relatõrio.pdf", conteudo(ler(y)));
+		assertEquals("Nada se perde", 3, privada.list().length);
+	}
+
+	@Test
 	public void aFotoMaisNovaDeNomeParecidoNaoVaiParaOAnexo() throws Exception {
 		Files.setLastModifiedTime(arquivo("báp.png", StandardCharsets.UTF_8, "anexo"), FileTime.fromMillis(1000));
 		arquivo("bíp.png", StandardCharsets.US_ASCII, "foto");
