@@ -6,13 +6,25 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.core.utils.BrazilianDate;
 import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forrisco.core.policy.Policy;
+import org.forrisco.core.process.ProcessUnit;
+import org.forrisco.core.unit.Unit;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import com.itextpdf.text.pdf.PdfReader;
+import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 
 public class PDFgenerateTest {
 
@@ -40,5 +52,43 @@ public class PDFgenerateTest {
 		primeira.cleanWorkspace();
 		assertFalse(daPrimeira.exists());
 		assertTrue("Não apaga a de outra requisição", segunda.workspace().exists());
+	}
+
+	private static String texto(File pdf) throws IOException {
+		PdfReader leitor = new PdfReader(pdf.getPath());
+		StringBuilder texto = new StringBuilder();
+		for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+			texto.append(PdfTextExtractor.getTextFromPage(leitor, pagina)).append('\n');
+		}
+		leitor.close();
+		return texto.toString();
+	}
+
+	@Test
+	public void relatorioDaUnidadeAceitaProcessoSemAnexo() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("Process.name", "Matrícula").com("Process.fileLink", "")
+				.com("Process.file", null);
+		massa.um(ProcessUnit.class);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = texto(cenario.executarBS(PDFgenerate.class).exportUnitReport("Unidade", "Chefe",
+				massa.um(Unit.class).getId().toString(), ""));
+		assertTrue(texto, texto.contains("Matrícula"));
+		assertFalse("Sem anexo, não há link", texto.contains("(link)"));
+	}
+
+	@Test
+	public void vigenciaDaPoliticaUsaODiaOMesEOAno() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Policy politica = new Massa(cenario, a, chefe).com("Policy.validityBegin", BrazilianDate.parse("01/02/2026"))
+				.com("Policy.validityEnd", BrazilianDate.parse("31/12/2027")).um(Policy.class);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(politica.getId(), "Política",
+				"Chefe", "0", ""));
+		assertTrue(texto, texto.contains("01/02/2026 à 31/12/2027"));
 	}
 }
