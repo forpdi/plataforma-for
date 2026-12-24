@@ -2,10 +2,15 @@ package org.forpdi.system.factory;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -27,6 +32,7 @@ import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
 import org.hibernate.service.spi.ServiceRegistryImplementor;
 import org.forrisco.core.process.Process;
+import org.forrisco.core.process.ProcessUnit;
 import org.junit.Assert;
 import org.junit.Rule;
 import org.junit.Test;
@@ -125,6 +131,12 @@ public class ApplicationSetupTest {
 		elemento.setLinkedObjects(3L);
 		elemento.setCompany(a);
 		banco.salvar(elemento);
+		new Massa(banco, a, ana).com("ProcessUnit.process", new Massa(banco, banco.salvar(instituicao()), ana).um(Process.class)).um(ProcessUnit.class);
+		List<String> avisos = new ArrayList<>();
+		Handler coletor = Mockito.mock(Handler.class);
+		Mockito.doAnswer(aviso -> avisos.add(new SimpleFormatter().formatMessage(aviso.getArgument(0)))).when(coletor).publish(Mockito.any());
+		Logger log = Logger.getLogger(CrossedLinks.class.getName());
+		log.addHandler(coletor);
 		System.setProperty("store.files", pasta.newFolder("privada").getPath());
 		try {
 			SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
@@ -141,7 +153,9 @@ public class ApplicationSetupTest {
 			InOrder ordem = Mockito.inOrder(contexto);
 			ordem.verify(contexto).setAttribute(SecurityFilter.UPDATING, true);
 			ordem.verify(contexto).removeAttribute(SecurityFilter.UPDATING);
+			Assert.assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.contains(ProcessUnit.TABLE)));
 		} finally {
+			log.removeHandler(coletor);
 			System.clearProperty("store.files");
 		}
 

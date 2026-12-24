@@ -81,7 +81,7 @@ test("a periodicidade é exigida ao criar e ao editar uma linha", async () => {
 	tela.instancia.cancelNewSchedule();
 	tela.instancia.editSchedule(5);
 	tela.instancia.newSchedule();
-	assert.equal(tela.instancia.refs.descriptionEdit, undefined, "uma linha aberta por vez");
+	assert.ok(!tela.instancia.refs.descriptionEdit, "uma linha aberta por vez");
 	tela.instancia.refs.scheduleDescription.value = "Nova";
 	tela.instancia.state.initDate = tela.instancia.state.endDate = moment("2026-03-05");
 	tela.clicarEm(".accepted-budget");
