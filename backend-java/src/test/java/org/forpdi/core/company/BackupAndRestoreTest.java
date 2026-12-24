@@ -359,6 +359,22 @@ public class BackupAndRestoreTest {
 		assertElemento(ultimo(BudgetElement.class), 700, 1);
 	}
 
+	/** Um arquivo de uma versão anterior pode trazer orçamentos de níveis que não estão nele. */
+	@Test
+	public void orcamentoDeNivelForaDoArquivoEhIgnorado() throws Exception {
+		Massa massa = new Massa(cenario, a, ana);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(Budget.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(alterar(saida.toByteArray(), "Budget.json",
+				json -> json.replaceAll("(\"exportStructureLevelInstanceId\":\\s*)\\d+", "$1999999"))).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(1, cenario.dao().newCriteria(Budget.class).list().size());
+	}
+
 	@Test
 	public void planoSemMetasNaoLevaOsOrcamentosDosOutros() throws Exception {
 		Massa massa = new Massa(cenario, a, ana);

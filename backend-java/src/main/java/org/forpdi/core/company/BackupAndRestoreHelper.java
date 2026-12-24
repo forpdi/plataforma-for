@@ -771,6 +771,11 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			List<Budget> budgetsList = this.reader.fromJson(content, new TypeToken<List<Budget>>() {}.getType());
 			if (!GeneralUtils.isEmpty(budgetsList)) {
 				budgetsList.forEach((budget) -> {
+					if (!structureLevelInstances.containsKey(budget.getExportStructureLevelInstanceId())) {
+						// As versões anteriores exportavam os orçamentos de todos os planos quando os escolhidos não tinham metas.
+						LOGGER.warnf("O orçamento \"%s\" não foi importado, porque o nível dele não está no arquivo.", budget.getName());
+						return;
+					}
 					budget.setId(null);
 					budget.setBudgetElement(budgetElements.get(budget.getExportBudgetElementId()));
 					budget.setSubAction(budget.getBudgetElement().getSubAction());
