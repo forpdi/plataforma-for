@@ -118,6 +118,15 @@ public class UserSessionTest {
 	}
 
 	@Test
+	public void logoutDepoisDeASessaoExpirarTambemRevogaOToken() {
+		entrar();
+		String resumo = cenario.login().getTokenDigest();
+		cenario.sessaoExpirada();
+		assertTrue(cenario.executar(UserController.class, "logoutAjax").sucesso());
+		assertNull(cenario.executarBS(UserBS.class).retrieveValidToken(resumo));
+	}
+
+	@Test
 	public void cookieDeAcessoEhProtegidoERestauraASessao() {
 		entrar();
 		for (String atributo : new String[] { "; HttpOnly", "; Secure", "; SameSite=Strict", "; Path=/plataforma-for" }) {

@@ -54,6 +54,11 @@ public class UserSession {
 			this.bs.revokeToken(digest);
 			this.state.setTokenDigest(null);
 		}
+		// A sessão HTTP pode ter expirado antes do token, que continua no cookie.
+		String rawToken = AccessCookie.read(this.request);
+		if (rawToken != null) {
+			this.bs.revokeToken(SecureTokens.digest(rawToken));
+		}
 		AccessCookie.clear(this.request, this.response);
 		this.reset();
 	}
