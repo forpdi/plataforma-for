@@ -671,6 +671,7 @@ public class PlanController extends AbstractController {
 				PlanMacro[] copy = new PlanMacro[1];
 				Map<String, Plan> planCopies = new HashMap<>();
 				this.transactions.run(() -> {
+					this.budgetBS.settlePlan(existent); // bloqueia os elementos na ordem, antes de copiar os orçamentos
 					copy[0] = this.bs.duplicatePlanMacro(macro);
 					if (copy[0] == null) {
 						throw new BusinessRuleException("Não foi possível duplicar o plano.");

@@ -22,6 +22,12 @@ import org.forpdi.core.company.Company;
 import org.forpdi.core.tenancy.Transactions;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.types.BudgetField;
+import org.forpdi.planning.fields.budget.Budget;
+import org.forpdi.planning.fields.budget.BudgetElement;
+import org.forpdi.planning.plan.PlanController;
+import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -486,6 +492,30 @@ public class ItensTest {
 			outra.createQuery("from " + Unit.class.getName(), Unit.class).setLockMode(LockModeType.PESSIMISTIC_WRITE).list();
 		}, () -> cenario.executar(ProcessController.class, metodo, pedido));
 		assertTrue(metodo + ": " + resposta, resposta.sucesso());
+	}
+
+	@Test
+	public void copiaDoPdiBloqueiaOsElementosOrcamentariosNaOrdem() throws Exception {
+		massa.com("Attribute.type", BudgetField.class.getCanonicalName()).um(Attribute.class);
+		BudgetElement primeiro = massa.um(BudgetElement.class);
+		BudgetElement segundo = cenario.salvar(massa.novo(BudgetElement.class));
+		for (BudgetElement elemento : new BudgetElement[] { segundo, primeiro }) {
+			Budget orcamento = massa.novo(Budget.class);
+			orcamento.setBudgetElement(elemento);
+			cenario.salvar(orcamento);
+		}
+		PlanMacro copia = massa.novo(PlanMacro.class);
+		copia.setId(massa.um(PlanMacro.class).getId());
+		Resposta resposta = durante(outra -> outra.get(BudgetElement.class, primeiro.getId(), LockOptions.UPGRADE),
+				outra -> {
+					outra.get(BudgetElement.class, segundo.getId(), LockOptions.UPGRADE);
+					// No MySQL, copiar um orçamento já bloquearia o elemento dele, fora da ordem.
+					assertEquals("A cópia ainda não começou", 0, ((Number) outra.createNativeQuery("select count(*) from"
+							+ " information_schema.locks where lower(table_name) = '" + PlanMacro.TABLE + "'").uniqueResult()).intValue());
+				},
+				() -> cenario.executar(PlanController.class, "duplicate", copia, true, true, false, false));
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(4, ativos(Budget.class));
 	}
 
 	@Test
