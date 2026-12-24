@@ -30,17 +30,20 @@ public class Percentage extends AttributeType {
 
 	public static class Wrapper extends NumberField.Wrapper {
 		
-		NumberFormat formatter = NumberFormat.getPercentInstance(CoreMessages.DEFAULT_LOCALE);
+		/** NumberFormat não pode ser compartilhado entre threads. */
+		private static NumberFormat formatter() {
+			return NumberFormat.getPercentInstance(CoreMessages.DEFAULT_LOCALE);
+		}
 		
 		@Override
 		public String fromDatabaseNumerical(Double databaseValue) {
-			return this.formatter.format(databaseValue);
+			return formatter().format(databaseValue);
 		}
 
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
-				return this.formatter.parse(viewValue).doubleValue();
+				return formatter().parse(viewValue).doubleValue();
 			} catch(Exception ex) {
 				throw new UnexpectedTypeException(ex);
 			}

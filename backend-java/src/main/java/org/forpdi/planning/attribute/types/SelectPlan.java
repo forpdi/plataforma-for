@@ -33,7 +33,10 @@ public class SelectPlan extends AttributeType {
 	
 	public static class Wrapper implements AttributeTypeWrapper {
 		
-		NumberFormat formatter = NumberFormat.getNumberInstance(CoreMessages.DEFAULT_LOCALE);
+		/** NumberFormat não pode ser compartilhado entre threads. */
+		private static NumberFormat formatter() {
+			return NumberFormat.getNumberInstance(CoreMessages.DEFAULT_LOCALE);
+		}
 
 		@Override
 		public String fromDatabase(String databaseValue) {
@@ -42,7 +45,7 @@ public class SelectPlan extends AttributeType {
 
 		@Override
 		public String fromDatabaseNumerical(Double databaseValue) {
-			return formatter.format(databaseValue);
+			return formatter().format(databaseValue);
 		}
 
 		@Override
@@ -53,7 +56,7 @@ public class SelectPlan extends AttributeType {
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
-				return formatter.parse(viewValue).doubleValue();
+				return formatter().parse(viewValue).doubleValue();
 			} catch(Exception ex) {
 				throw new UnexpectedTypeException(ex);
 			}

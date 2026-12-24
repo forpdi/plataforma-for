@@ -55,7 +55,8 @@ public enum FormatValue {
 	}
 
 	
-	public String format(String value) {
+	/** Os formatadores do enum são compartilhados e não aceitam uso simultâneo. */
+	public synchronized String format(String value) {
 		if (value != null) {
 			Double valor = value.length() == 0 ? 0.0d:Double.valueOf(value);
 			switch (this.value) {

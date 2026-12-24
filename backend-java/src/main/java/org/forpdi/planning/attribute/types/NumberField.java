@@ -31,7 +31,10 @@ public class NumberField extends AttributeType {
 
 	public static class Wrapper implements AttributeTypeWrapper {
 		
-		NumberFormat formatter = NumberFormat.getNumberInstance(CoreMessages.DEFAULT_LOCALE);
+		/** NumberFormat não pode ser compartilhado entre threads. */
+		private static NumberFormat formatter() {
+			return NumberFormat.getNumberInstance(CoreMessages.DEFAULT_LOCALE);
+		}
 		
 		@Override
 		public String fromDatabase(String databaseValue) {
@@ -40,7 +43,7 @@ public class NumberField extends AttributeType {
 
 		@Override
 		public String fromDatabaseNumerical(Double databaseValue) {
-			return formatter.format(databaseValue);
+			return formatter().format(databaseValue);
 		}
 
 		@Override
