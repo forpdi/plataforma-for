@@ -32,6 +32,7 @@ export default React.createClass({
 	},
 
 	onSaved(response) {
+		this.sending = false;
 		const error = saveError(response, Messages.get("label.errorNewItem"));
 		if (error) {
 			this.context.toastr.addAlertError(error);
@@ -132,6 +133,9 @@ export default React.createClass({
 		var submitFields = [];
 
 		event.preventDefault();
+		if (this.sending) { // outro clique antes da resposta criaria outro item
+			return;
+		}
 		const formData = new FormData(event.target);
 
 		if (formData.get('description') === '') {
@@ -151,6 +155,7 @@ export default React.createClass({
 			})
 		});
 
+		this.sending = true;
 		PlanRiskItemStore.dispatch({
 			action: PlanRiskItemStore.ACTION_SAVE_ITENS,
 			data: {

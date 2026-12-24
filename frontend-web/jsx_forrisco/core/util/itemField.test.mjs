@@ -306,6 +306,17 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 		}
 	});
 
+	test("cadastro de " + nome + ": dois cliques em Salvar criam um só item", async () => {
+		const tela = await comCampos();
+		tela.enviados.splice(0);
+		tela.salvar();
+		tela.salvar();
+		assert.equal(tela.enviados.length, 1);
+		tela.recusar();
+		tela.salvar();
+		assert.equal(tela.enviados.length, 2, "Depois de um erro, dá para tentar de novo");
+	});
+
 	test("cadastro de " + nome + ": campo de anexo sem arquivo é recusado", async () => {
 		const tela = await abrirTela();
 		tela.novoCampo();

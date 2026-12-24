@@ -136,6 +136,7 @@ export default React.createClass({
 		}, me);
 
 		ItemStore.on("subitemUpdated", (model) => {
+			this.sending = false;
 			if(model !=null){
 				var mod = this.state.subitemModel;
 				mod.data.name = model.data.name;
@@ -192,6 +193,7 @@ export default React.createClass({
 
 
 		ItemStore.on("newSubItem", (itemModel) => {
+			this.sending = false;
 			const error = saveError(itemModel, Messages.get("label.errorNewItem"));
 			if (error) {
 				me.context.toastr.addAlertError(error);
@@ -463,6 +465,9 @@ export default React.createClass({
 
 	onSubmit(event) {
 		event && event.preventDefault();
+		if (this.sending) { // outro clique antes da resposta criaria outro item
+			return;
+		}
 
 		// confirma se ha algum campo de edição ou cadastro de novo item aberto
 		const editingFields = _.filter(this.state.fields, field => field.edit);
@@ -480,6 +485,7 @@ export default React.createClass({
 		}
 
 		if(this.state.subitemModel){
+			this.sending = true;
 			ItemStore.dispatch({
 				action: ItemStore.ACTION_CUSTOM_UPDATE_SUB,
 				data: {
@@ -496,6 +502,7 @@ export default React.createClass({
 				this.context.toastr.addAlertError(Messages.get("label.error.form"));
 			} else {
 
+				this.sending = true;
 				ItemStore.dispatch({
 					action: ItemStore.ACTION_NEW_SUBITEM,
 					data: {
