@@ -242,6 +242,40 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void arquivoPendenteECitadoPorOutroRegistroEhCopiadoAntesDeSerApagado() throws Exception {
+		arquivo("contrato.pdf");
+		Files.write(new File(privada, "pronta.antigo").toPath(), new byte[] { 1 });
+		Archive pendente = new Archive();
+		pendente.setName("contrato.pdf");
+		pendente.setStoredName("pronta.antigo");
+		pendente.setPublishedName("contrato.pdf");
+		cenario.salvar(pendente);
+		Attachment naoMovido = anexo(a, ana, "/upload/contrato.pdf");
+		mover();
+		assertEquals("contrato.pdf", conteudo(arquivoDe(naoMovido)));
+		assertEquals(0, publica.list().length);
+	}
+
+	@Test
+	public void desligamentoInterrompeATentativaArquivoPorArquivo() throws Exception {
+		for (int i = 0; i < 3; i++) {
+			arquivo("levelinstance-5_" + i + ".pdf");
+			anexo(a, ana, "/upload/levelinstance-5_" + i + ".pdf");
+		}
+		cenario.novaRequisicao();
+		FileStorage privados = Mockito.spy(new FileStorage(privada.getPath()));
+		LegacyUploads mudanca = new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), privados);
+		Mockito.doAnswer(chamada -> {
+			mudanca.stop();
+			throw new IOException("sem espaço");
+		}).doCallRealMethod().when(privados).copyOf(Mockito.any());
+		mudanca.move();
+		assertEquals(3, publica.list().length);
+		mover();
+		assertEquals(0, publica.list().length);
+	}
+
+	@Test
 	public void desligamentoInterrompeEntreDoisLotes() throws Exception {
 		for (int i = 0; i < 205; i++) {
 			arquivo("levelinstance-5_" + i + ".pdf");
