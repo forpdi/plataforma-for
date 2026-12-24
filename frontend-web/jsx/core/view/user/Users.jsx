@@ -129,6 +129,9 @@ export default React.createClass({
 			this.context.toastr.addAlertSuccess(Messages.get("label.success.invitionUserAgain"));
 		}, me);
 		UserStore.on("sync", (model) => {
+			if (this.props.children) {
+				return; // o convite é da tela aberta no lugar desta
+			}
 			//Toastr.remove();
 			this.setState({
 				loadingSend: false
@@ -157,9 +160,14 @@ export default React.createClass({
 			this.getUsers(this.refs.pagination.state.page, this.refs.pagination.state.pageSize);
 		}, me);
 		UserStore.on("fail", msg =>{
-			UserStore.dispatch({
-				action: UserStore.ACTION_RETRIEVE
+			if (this.props.children) {
+				return;
+			}
+			this.setState({
+				loadingSend: false,
+				loadingCreate: false
 			});
+			this.context.toastr.addAlertError(msg);
 		},me)
 		UserStore.on("users-imported", (data) =>{
 			this.context.toastr.addAlertSuccess(Messages.get("label.success.importedUser"));

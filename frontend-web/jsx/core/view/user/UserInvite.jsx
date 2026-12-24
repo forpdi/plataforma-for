@@ -65,11 +65,6 @@ export default React.createClass({
 			this.context.toastr.addAlertSuccess(Messages.get("label.success.userInvitation"));
 			me.context.router.push("/users");
 		}, me);
-		UserStore.on("fail", msg =>{
-			UserStore.dispatch({
-				action: UserStore.ACTION_RETRIEVE
-			});
-		},me)
 	},
 	componentWillUnmount() {
 		UserStore.off(null, null, this);
