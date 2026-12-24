@@ -1,23 +1,61 @@
-version: "3.5"
-
+# Copie o .env.exemplo para .env e defina as senhas antes de subir.
+# O sistema fica em http://localhost. Em produção, coloque um proxy com HTTPS à frente.
 services:
-        forpdi-database:
-                image: mysql:5.7
-                environment:
-                        MYSQL_ROOT_PASSWORD: docker12345
-                        MYSQL_DATABASE: plataformafor
-        forpdi-backend:
-                build: ./backend-java
-                image: platfor-backend
-                depends_on:
-                        - forpdi-database
-                ports:
-                        - 8009:8009
-                        - 8080:8080
-        forpdi-frontend:
-                build: ./frontend-web
-                image: platfor-front
-                depends_on:
-                        - forpdi-backend
-                ports:
-                        - 80:80
+  forpdi-database:
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    command: ["--character-set-server=utf8mb3", "--collation-server=utf8mb3_general_ci"]
+    environment:
+      MYSQL_DATABASE: plataformafor
+      MYSQL_USER: forpdi
+      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TZ: America/Sao_Paulo
+    volumes:
+      - banco:/var/lib/mysql
+    networks: [dados]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 60
+    restart: unless-stopped
+
+  forpdi-backend:
+    build: ./backend-java
+    image: platfor-backend
+    env_file: .env
+    volumes:
+      - arquivos:/var/forpdi
+      - imagens:/var/www/html/forpdi/upload
+    networks: [dados, web]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      forpdi-database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  forpdi-frontend:
+    build: ./frontend-web
+    image: platfor-front
+    ports:
+      - "${HTTP_BIND:-127.0.0.1:80}:8080"
+    volumes:
+      - imagens:/usr/local/apache2/htdocs/upload:ro
+    networks: [web]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on: [forpdi-backend]
+    restart: unless-stopped
+
+networks:
+  dados:
+    internal: true
+  web:
+
+volumes:
+  banco:
+  arquivos:
+  imagens:
