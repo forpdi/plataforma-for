@@ -6,21 +6,27 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.jobs.NotificationEmail;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.RateLimiter;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.permission.ExportDataPermission;
 import org.forpdi.core.user.authz.permission.ManageUsersPermission;
+import org.forpdi.core.utils.BrazilianDate;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Resposta;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 public class UserControllerTest {
@@ -37,11 +43,13 @@ public class UserControllerTest {
 	private User colaborador;
 	private User deFora;
 	private User raiz;
+	private EmailSenderTask emails;
 
 	@Before
 	public void preparar() {
 		cenario.fixar(RateLimiter.class, new RateLimiter());
-		cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		emails = Mockito.mock(EmailSenderTask.class);
+		cenario.fixar(EmailSenderTask.class, emails);
 		a = cenario.instituicao("A");
 		b = cenario.instituicao("B");
 		dominioA = cenario.dominio(a, "a.edu.br");
@@ -247,6 +255,45 @@ public class UserControllerTest {
 				edicao(chefe, 50, null).replace("chefe@a.edu.br", "outro@a.edu.br")));
 		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(chefe, 50, null)).sucesso());
 		assertNotNull(cenario.executarBS(UserBS.class).authenticate("chefe@a.edu.br", "senha-atual"));
+	}
+
+	@Test
+	public void convidadoConcluiOCadastro() {
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "save", "Convidada", "nova@a.edu.br", 15).sucesso());
+		User convidada = (User) cenario.dao().newCriteria(User.class).add(Restrictions.eq("email", "nova@a.edu.br"))
+				.uniqueResult();
+		ArgumentCaptor<NotificationEmail> convite = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(emails).add(convite.capture());
+		Matcher link = Pattern.compile("#/register/([\\w-]+)").matcher(convite.getValue().getBody());
+		assertTrue(link.find());
+		String token = link.group(1);
+
+		cenario.anonimo();
+		assertTrue(cenario.executar(CONTROLLER, "canRegister", token).sucesso());
+		Resposta invalida = cenario.executar(CONTROLLER, "registerUser", cadastro(), "31/02/1980", token);
+		assertEquals("Data inválida. Use o formato dd/mm/aaaa.", invalida.json().get("message").getAsString());
+		Resposta resposta = cenario.executar(CONTROLLER, "registerUser", cadastro(), "01/01/1980", token);
+		assertTrue(resposta.toString(), resposta.sucesso());
+
+		convidada = ler(convidada);
+		assertTrue(convidada.isActive());
+		assertEquals("01/01/1980", BrazilianDate.format(convidada.getBirthdate()));
+		assertTrue(PasswordHasher.matches("senha-da-convidada", convidada.getPassword()));
+		assertRecusada(cenario.executar(CONTROLLER, "registerUser", cadastro(), "01/01/1980", token));
+
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "updateUserField", convidada.getId(), "birthdate", "02/03/1981").sucesso());
+		assertEquals("02/03/1981", BrazilianDate.format(ler(convidada).getBirthdate()));
+	}
+
+	private static User cadastro() {
+		User dados = new User();
+		dados.setName("Convidada");
+		dados.setCpf("123.456.789-09");
+		dados.setCellphone("(35) 999999999");
+		dados.setPassword("senha-da-convidada");
+		return dados;
 	}
 
 	@Test

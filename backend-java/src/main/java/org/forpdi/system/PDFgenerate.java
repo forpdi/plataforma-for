@@ -39,6 +39,7 @@ import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.properties.SystemConfigs;
 import org.forpdi.core.user.User;
+import org.forpdi.core.utils.BrazilianDate;
 import org.forpdi.core.user.UserBS;
 import org.forpdi.planning.attribute.AggregateIndicator;
 import org.forpdi.planning.attribute.Attribute;
@@ -2902,8 +2903,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 			Paragraph validity = new Paragraph(
 				String.format("%s à %s", 
-					GeneralUtils.DATE_FORMAT.format(policy.getValidityBegin()),
-					GeneralUtils.DATE_FORMAT.format(policy.getValidityEnd())
+					BrazilianDate.format(policy.getValidityBegin()),
+					BrazilianDate.format(policy.getValidityEnd())
 				)
 			);
 			validity.setIndentationLeft(firstLineIndent);
@@ -3646,8 +3647,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 				document.add(attTitle);
 				description = new Paragraph(
 					String.format("%s à %s",
-						GeneralUtils.DATE_FORMAT.format(plan.getValidityBegin()),
-						GeneralUtils.DATE_FORMAT.format(plan.getValidityEnd())
+						BrazilianDate.format(plan.getValidityBegin()),
+						BrazilianDate.format(plan.getValidityEnd())
 					)
 				);
 				description.setIndentationLeft(firstLineIndent);

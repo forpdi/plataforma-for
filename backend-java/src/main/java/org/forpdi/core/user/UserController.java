@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.bean.SessionInfo;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
@@ -33,6 +34,7 @@ import org.forpdi.core.user.authz.permission.ManageUsersPermission;
 import org.forpdi.core.user.authz.permission.ViewUsersPermission;
 import org.forpdi.planning.permissions.PermissionDTO;
 import org.forpdi.planning.structure.StructureBS;
+import org.forpdi.core.utils.BrazilianDate;
 import org.forpdi.system.IndexController;
 import jakarta.validation.constraints.NotEmpty;
 
@@ -177,13 +179,15 @@ public class UserController extends AbstractController {
 			} else if ("cellphone".equals(field)) {
 				user.setCellphone(emptyToNull(value));
 			} else if ("birthdate".equals(field)) {
-				user.setBirthdate(GeneralUtils.parseDate(value));
+				user.setBirthdate(BrazilianDate.parse(value));
 			} else {
 				this.fail("Campo inválido.");
 				return;
 			}
 			this.bs.persist(user);
 			this.success();
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao atualizar o usuário.", e);
 			this.fail("Não foi possível atualizar o usuário.");
@@ -629,7 +633,7 @@ public class UserController extends AbstractController {
 					existent.setCellphone(user.getCellphone());
 					existent.setPhone(user.getPhone());
 					existent.setDepartment(user.getDepartment());
-					existent.setBirthdate(GeneralUtils.parseDate(birthdate));
+					existent.setBirthdate(BrazilianDate.parse(birthdate));
 					existent.setPassword(PasswordHasher.hash(user.getPassword()));
 					existent.setPasswordCompany(User.OWN_PASSWORD);
 					existent.setActive(true);
