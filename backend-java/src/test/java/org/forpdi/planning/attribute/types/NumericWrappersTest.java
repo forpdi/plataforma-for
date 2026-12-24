@@ -59,8 +59,14 @@ public class NumericWrappersTest {
 	public void porcentagemDoFormatoAntigoEhReconhecida() {
 		String tipo = Percentage.class.getCanonicalName();
 		assertEquals(5, Percentage.upgrade(tipo, "5%", 0.05), DELTA);
-		assertEquals(1250.5, Percentage.upgrade(tipo, "1.250,5%", 12.505), DELTA);
+		assertEquals(100, Percentage.upgrade(tipo, "100%", 1.0), DELTA);
+		assertEquals("O texto era arredondado", 12.5, Percentage.upgrade(tipo, "12%", 0.125), DELTA);
+		assertEquals("Só converte uma vez", 0.6, Percentage.upgrade(tipo, "1%", Percentage.upgrade(tipo, "1%", 0.006)), DELTA);
+		assertEquals("Meta gerada, regravada pela tela antiga", 10, Percentage.upgrade(tipo, "1.000%", 10.0), DELTA);
+		assertEquals("Gravada pela versão atual", 0.4, Percentage.upgrade(tipo, "0,4%", 0.4), DELTA);
+		assertEquals("Gravada pela versão atual", 0.004, Percentage.upgrade(tipo, "0,004%", 0.004), DELTA);
 		assertEquals("Já convertida", 5, Percentage.upgrade(tipo, "5%", 5.0), DELTA);
+		assertEquals("Já convertida", 1, Percentage.upgrade(tipo, "1%", 1.0), DELTA);
 		assertEquals("Digitada na tela atual", 0.05, Percentage.upgrade(tipo, "0,05", 0.05), DELTA);
 		assertEquals("Outro tipo", 0.05, Percentage.upgrade(NumberField.class.getCanonicalName(), "5%", 0.05), DELTA);
 		assertEquals(0.05, Percentage.upgrade(tipo, "a definir %", 0.05), DELTA);

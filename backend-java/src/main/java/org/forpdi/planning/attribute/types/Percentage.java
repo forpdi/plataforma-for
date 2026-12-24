@@ -29,18 +29,21 @@ public class Percentage extends AttributeType {
 	}
 
 	/**
-	 * As versões anteriores gravavam 0,05 para "5%".
+	 * As versões anteriores gravavam 0,05 para "5%", e o texto podia estar arredondado. As metas geradas já
+	 * gravavam 10 para 10%, mas a tela antiga as mostrava, e regravava, como "1.000%". Por isso, um número
+	 * maior que 1 não muda, e uma porcentagem antiga acima de 100% precisa ser corrigida à mão.
 	 *
 	 * @return o número no formato atual, se este for um valor do formato antigo; senão, o próprio número
 	 */
 	public static Double upgrade(String type, String text, Double number) {
-		if (!Percentage.class.getCanonicalName().equals(type) || number == null || number == 0 || text == null
+		if (!Percentage.class.getCanonicalName().equals(type) || number == null || number <= 0 || number > 1 || text == null
 				|| !text.trim().endsWith("%")) {
 			return number;
 		}
 		try {
 			double typed = new Wrapper().toDatabaseNumerical(text);
-			return Math.abs(typed - number * 100) < 0.01 ? Double.valueOf(typed) : number;
+			double upgraded = Math.round(number * 1e8) / 1e6;
+			return Math.abs(typed - number) >= 0.01 && Math.abs(typed - upgraded) <= 0.5 ? Double.valueOf(upgraded) : number;
 		} catch (UnexpectedTypeException ex) {
 			return number;
 		}
