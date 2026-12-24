@@ -211,11 +211,11 @@ public class ArchiveBSTest {
 		assertEquals("Ainda usado pelo segundo anexo", 200, baixar(arquivo));
 		assertTrue(cenario.executar(FieldsController.class, "deleteAttachment", segundo).sucesso());
 		assertEquals(404, baixar(arquivo));
-		assertEquals("Só resta o arquivo de B", 1, new File(pasta.getRoot(), "privado").list().length);
+		assertEquals("Os dois arquivos continuam no disco", 2, new File(pasta.getRoot(), "privado").list().length);
 	}
 
 	@Test
-	public void excluirOAnexoNaoApagaOArquivoUsadoEmOutroLugar() throws Exception {
+	public void anexoUsadoEmOutroLugarContinuaAbrindo() throws Exception {
 		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
 		Massa massa = new Massa(cenario, a, gerente);
 		StructureLevelInstance nivel = massa.um(StructureLevelInstance.class);
@@ -233,6 +233,16 @@ public class ArchiveBSTest {
 	}
 
 	@Test
+	public void anexoDeProcessoSemLinkContinuaEmUso() throws Exception {
+		cenario.em(dominioA).como(ana);
+		Long arquivo = enviado("ata.pdf");
+		cenario.salvar(new Massa(cenario, a, ana).com("Process.file", cenario.dao().exists(arquivo, Archive.class))
+				.com("Process.fileLink", "").novo(Process.class));
+		cenario.executarBS(ArchiveBS.class).deleteIfUnused("/plataforma-for/api/file/" + arquivo);
+		assertEquals(200, baixar(arquivo));
+	}
+
+	@Test
 	public void nomeDoArquivoPerdeOsEmojis() throws Exception {
 		cenario.em(dominioA).como(ana);
 		Resposta resposta = enviar("ata " + new String(Character.toChars(0x1F600)) + " ação.pdf", "%PDF-1.4");
@@ -244,7 +254,7 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void arquivoDoProcessoExcluidoOuTrocadoEhApagado() throws Exception {
+	public void arquivoDoProcessoExcluidoOuTrocadoDeixaDeAbrir() throws Exception {
 		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		Unit unidade = new Massa(cenario, a, chefe).um(Unit.class);
 		cenario.em(dominioA).como(chefe);
@@ -261,7 +271,7 @@ public class ArchiveBSTest {
 		assertEquals(200, baixar(segundo));
 		assertTrue(cenario.executar(ProcessController.class, "deleteProcesses", id).sucesso());
 		assertEquals(404, baixar(segundo));
-		assertEquals(0, new File(pasta.getRoot(), "privado").list().length);
+		assertEquals("A exclusão é lógica", 2, new File(pasta.getRoot(), "privado").list().length);
 	}
 
 	private Process processo(Long id, Unit unidade, Long arquivo) {
@@ -279,7 +289,7 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void arquivoDoItemSoEhApagadoQuandoOCampoSai() throws Exception {
+	public void arquivoDoItemSoDeixaDeAbrirQuandoOCampoSai() throws Exception {
 		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		Item item = new Massa(cenario, a, chefe).um(Item.class);
 		cenario.em(dominioA).como(chefe);
@@ -317,7 +327,7 @@ public class ArchiveBSTest {
 		Resposta executar(Massa massa);
 	}
 
-	private void assertApaga(Class<?> campo, Rota rota) throws Exception {
+	private void assertExclui(Class<?> campo, Rota rota) throws Exception {
 		Company nova = cenario.instituicao("Nova " + System.nanoTime());
 		User chefe = cenario.membro("chefe@" + nova.getId(), nova, AccessLevels.COMPANY_ADMIN);
 		cenario.em(cenario.dominio(nova, "nova" + nova.getId())).como(chefe);
@@ -331,13 +341,13 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void todaRotaDeItemDePoliticaApagaOArquivo() throws Exception {
-		assertApaga(FieldItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
-		assertApaga(FieldItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
-		assertApaga(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
-		assertApaga(FieldSubItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
-		assertApaga(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteSubitem", massa.um(SubItem.class).getId()));
-		assertApaga(FieldSubItem.class, massa -> {
+	public void todaRotaDeItemDePoliticaExcluiOAnexo() throws Exception {
+		assertExclui(FieldItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
+		assertExclui(FieldItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
+		assertExclui(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteItem", massa.um(Item.class).getId()));
+		assertExclui(FieldSubItem.class, massa -> cenario.executar(PolicyController.class, "deletePolicy", massa.um(Policy.class).getId()));
+		assertExclui(FieldSubItem.class, massa -> cenario.executar(ItemController.class, "deleteSubitem", massa.um(SubItem.class).getId()));
+		assertExclui(FieldSubItem.class, massa -> {
 			SubItem pedido = new SubItem();
 			pedido.setId(massa.um(SubItem.class).getId());
 			pedido.setName("Subitem");
@@ -347,20 +357,20 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void todaRotaDeItemDePlanoDeRiscoApagaOArquivo() throws Exception {
+	public void todaRotaDeItemDePlanoDeRiscoExcluiOAnexo() throws Exception {
 		for (Class<?> campo : Arrays.asList(PlanRiskItemField.class, PlanRiskSubItemField.class)) {
-			assertApaga(campo, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskItem", massa.um(PlanRiskItem.class).getId()));
-			assertApaga(campo, massa -> cenario.executar(PlanRiskController.class, "deletePlanRisk", massa.um(PlanRisk.class).getId()));
+			assertExclui(campo, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskItem", massa.um(PlanRiskItem.class).getId()));
+			assertExclui(campo, massa -> cenario.executar(PlanRiskController.class, "deletePlanRisk", massa.um(PlanRisk.class).getId()));
 		}
-		assertApaga(PlanRiskSubItemField.class, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskSubItem", massa.um(PlanRiskSubItem.class).getId()));
-		assertApaga(PlanRiskItemField.class, massa -> {
+		assertExclui(PlanRiskSubItemField.class, massa -> cenario.executar(PlanRiskItemController.class, "deletePlanRiskSubItem", massa.um(PlanRiskSubItem.class).getId()));
+		assertExclui(PlanRiskItemField.class, massa -> {
 			PlanRiskItem pedido = new PlanRiskItem();
 			pedido.setId(massa.um(PlanRiskItem.class).getId());
 			pedido.setName("Item");
 			pedido.setPlanRiskItemField(new ArrayList<>());
 			return cenario.executar(PlanRiskItemController.class, "updatePlanRiskItem", pedido);
 		});
-		assertApaga(PlanRiskSubItemField.class, massa -> {
+		assertExclui(PlanRiskSubItemField.class, massa -> {
 			PlanRiskSubItem pedido = new PlanRiskSubItem();
 			pedido.setId(massa.um(PlanRiskSubItem.class).getId());
 			pedido.setName("Subitem");
@@ -370,7 +380,7 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void excluirAUnidadeApagaOsArquivosDosProcessosDela() throws Exception {
+	public void excluirAUnidadeExcluiOsAnexosDosProcessosDela() throws Exception {
 		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		Unit unidade = new Massa(cenario, a, chefe).um(Unit.class);
 		cenario.em(dominioA).como(chefe);

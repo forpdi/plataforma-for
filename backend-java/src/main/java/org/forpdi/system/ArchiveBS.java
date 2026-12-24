@@ -25,7 +25,6 @@ import org.forrisco.core.process.Process;
 import org.hibernate.criterion.Criterion;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
-import org.jboss.logging.Logger;
 
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
@@ -41,7 +40,6 @@ public class ArchiveBS extends HibernateBusiness {
 
 	public static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
 	private static final int MAX_NAME_LENGTH = 250;
-	private static final Logger LOGGER = Logger.getLogger(ArchiveBS.class);
 	private static final Pattern SITE = Pattern.compile("^https?://[^/]+");
 	/** Entidades que têm um fileLink. */
 	public static final List<Class<? extends SimpleLogicalDeletableEntity>> CITING = Arrays.asList(Attachment.class,
@@ -102,7 +100,7 @@ public class ArchiveBS extends HibernateBusiness {
 
 	/**
 	 * Anota que um registro deixou de citar o anexo. Uma edição exclui os campos e grava outros com
-	 * os mesmos links, por isso o arquivo só é apagado depois, em {@link #deleteReleased()}.
+	 * os mesmos links, por isso o anexo só é excluído depois, em {@link #deleteReleased()}.
 	 */
 	public void release(String link) {
 		if (link != null) {
@@ -118,20 +116,15 @@ public class ArchiveBS extends HibernateBusiness {
 		this.released.clear();
 	}
 
-	/** Exclui o anexo e o arquivo dele, se nenhum registro o citar. */
+	/**
+	 * Exclui o anexo, que deixa de abrir, se nenhum registro o citar. O arquivo continua no disco: a
+	 * exclusão é lógica, como no resto do sistema, e um erro de tela não pode destruí-lo.
+	 */
 	public void deleteIfUnused(String link) {
 		Archive archive = this.retrieveByLink(link);
-		if (archive == null || this.isInUse(archive)) {
-			return;
-		}
-		archive.setDeleted(true);
-		this.persist(archive);
-		try {
-			if (archive.getStoredName() != null) {
-				privateStorage().delete(archive.getStoredName());
-			}
-		} catch (IOException ex) {
-			LOGGER.warnf(ex, "O arquivo do anexo %s não foi apagado do disco.", archive.getId());
+		if (archive != null && !this.isInUse(archive)) {
+			archive.setDeleted(true);
+			this.persist(archive);
 		}
 	}
 
