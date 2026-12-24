@@ -123,13 +123,16 @@ public class ScheduledNotificationControllerTest {
 	}
 
 	@Test
-	public void umPlanoDeAcaoSemResponsavelNaoImpedeOAvisoDosDemais() {
+	public void soOPlanoDeAcaoPendenteComResponsavelEhAvisado() {
 		StructureLevelInstance semResponsavel = cenario.salvar(massa.novo(StructureLevelInstance.class));
 		for (StructureLevelInstance nivel : new StructureLevelInstance[] { semResponsavel, indicador }) {
-			ActionPlan acao = massa.novo(ActionPlan.class);
-			acao.setLevelInstance(nivel);
-			acao.setEnd(DateUtils.addDays(new Date(), -1));
-			cenario.salvar(acao);
+			for (boolean concluida : new boolean[] { false, true }) {
+				ActionPlan acao = massa.novo(ActionPlan.class);
+				acao.setLevelInstance(nivel);
+				acao.setChecked(concluida);
+				acao.setEnd(DateUtils.addDays(new Date(), -1));
+				cenario.salvar(acao);
+			}
 		}
 		assertEquals(java.util.Collections.singletonMap("chefe@a.edu.br", 1), avisos("inspectActionPlanMaturity"));
 	}

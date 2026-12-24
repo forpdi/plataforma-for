@@ -168,6 +168,9 @@ public class ScheduledNotificationController extends AbstractController {
 	}
 
 	private void inspectActionPlan(ActionPlan actionPlan) throws EmailException {
+		if (actionPlan.isChecked()) {
+			return;
+		}
 		StructureLevelInstance level = actionPlan.getLevelInstance();
 		NotificationType type = this.typeFor(actionPlan.getEnd(), NotificationType.ACTION_PLAN_CLOSE_TO_MATURITY,
 				NotificationType.LATE_ACTION_PLAN);
