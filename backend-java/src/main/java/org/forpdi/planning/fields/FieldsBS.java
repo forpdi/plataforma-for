@@ -995,20 +995,16 @@ public class FieldsBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Excluir lista de anexos
-	 * 
-	 * @param list
-	 */
-	/**
 	 * Indica se algum registro, de qualquer instituição, ainda aponta para o arquivo enviado.
 	 */
-	public boolean isFileInUse(String fileLink) {
-		return this.countUses(Attachment.class, "fileLink", fileLink) + this.countUses(User.class, "picture", fileLink)
-				+ this.countUses(Company.class, "logo", fileLink) > 0;
+	public boolean isFileInUse(String name) {
+		return this.countUses(Attachment.class, "fileLink", name) + this.countUses(User.class, "picture", name)
+				+ this.countUses(Company.class, "logo", name) > 0;
 	}
 
-	private long countUses(Class<? extends SimpleLogicalDeletableEntity> entity, String property, String fileLink) {
-		return (Long) this.dao.newCriteria(entity).add(Restrictions.eq(property, fileLink))
+	/** O link gravado pode ter ou não o endereço do site. */
+	private long countUses(Class<? extends SimpleLogicalDeletableEntity> entity, String property, String name) {
+		return (Long) this.dao.newCriteria(entity).add(Restrictions.like(property, "%/" + name))
 				.add(Restrictions.eq("deleted", false)).setProjection(Projections.rowCount()).uniqueResult();
 	}
 	

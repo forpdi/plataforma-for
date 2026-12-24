@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Armazenamento de arquivos enviados por usuários. O nome em disco é sempre
@@ -61,6 +62,7 @@ public class FileStorage {
 	}
 
 	private static final int SIGNATURE_LENGTH = 16;
+	private static final Pattern GENERATED_NAME = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.[a-z0-9]+");
 
 	private final File baseDir;
 
@@ -158,6 +160,11 @@ public class FileStorage {
 			throw new BusinessRuleException("Nome de arquivo inválido.");
 		}
 		return file;
+	}
+
+	/** Indica se o nome foi gerado por {@link #store}. As versões anteriores usavam o nome original. */
+	public static boolean isGeneratedName(String name) {
+		return name != null && GENERATED_NAME.matcher(name).matches();
 	}
 
 	public boolean delete(String storedName) throws IOException {

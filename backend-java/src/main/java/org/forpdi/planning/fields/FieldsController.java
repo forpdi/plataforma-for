@@ -37,6 +37,7 @@ import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.structure.LevelAccessPolicy;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.system.FileStorage;
 import jakarta.validation.constraints.NotEmpty;
 import com.controladora.base.Controladora;
 import br.com.caelum.vraptor.Consumes;
@@ -827,14 +828,18 @@ public class FieldsController extends AbstractController {
 		}
 	}
 
-	/** Exclui os anexos e os arquivos que nenhum outro registro utiliza. */
+	/**
+	 * Exclui os anexos e os arquivos que nenhum outro registro utiliza. Os arquivos das versões
+	 * anteriores ficam: têm o nome original e podem ser o mesmo de um anexo de outra instituição.
+	 */
 	private void deleteAttachments(List<Attachment> attachments) throws IOException {
 		Controladora uploads = new Controladora(this.request.getServletContext());
 		for (Attachment attachment : attachments) {
 			this.bs.deleteAttachment(attachment);
 			String link = attachment.getFileLink();
-			if (uploads.isUploadedFile(link) && !this.bs.isFileInUse(link)) {
-				uploads.removeArquivo(link.substring(link.lastIndexOf('/') + 1));
+			String name = link == null ? null : link.substring(link.lastIndexOf('/') + 1);
+			if (uploads.isUploadedFile(link) && FileStorage.isGeneratedName(name) && !this.bs.isFileInUse(name)) {
+				uploads.removeArquivo(name);
 			}
 		}
 	}

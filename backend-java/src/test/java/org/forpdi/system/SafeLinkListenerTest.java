@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.util.UUID;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
@@ -102,14 +103,16 @@ public class SafeLinkListenerTest {
 
 	@Test
 	public void arquivoSoEhApagadoQuandoNinguemMaisOUtiliza() throws Exception {
-		File arquivo = pasta.newFile("a.pdf");
-		File foto = pasta.newFile("foto.png");
-		Long primeiro = anexado("/upload/a.pdf");
-		Long segundo = anexado("/upload/a.pdf");
+		String nomeDoArquivo = UUID.randomUUID() + ".pdf";
+		String nomeDaFoto = UUID.randomUUID() + ".png";
+		File arquivo = pasta.newFile(nomeDoArquivo);
+		File foto = pasta.newFile(nomeDaFoto);
+		Long primeiro = anexado("/upload/" + nomeDoArquivo);
+		Long segundo = anexado("/upload/" + nomeDoArquivo);
 		User dono = cenario.usuario("outra@pessoa.br", AccessLevels.NONE);
-		dono.setPicture("/upload/foto.png");
+		dono.setPicture("https://a.edu.br/upload/" + nomeDaFoto);
 		cenario.dao().persist(dono);
-		Long daFoto = anexado("/upload/foto.png");
+		Long daFoto = anexado("/upload/" + nomeDaFoto);
 
 		assertTrue(cenario.executar(FieldsController.class, "deleteAttachment", primeiro).sucesso());
 		assertTrue("Ainda usado pelo segundo anexo", arquivo.exists());
@@ -117,5 +120,12 @@ public class SafeLinkListenerTest {
 				"{\"attachmentList\":{\"list\":[" + segundo + "," + daFoto + "],\"total\":2}}").sucesso());
 		assertFalse(arquivo.exists());
 		assertTrue("A foto de outra pessoa continua", foto.exists());
+	}
+
+	@Test
+	public void arquivoDeVersaoAnteriorNaoEhApagado() throws Exception {
+		File antigo = pasta.newFile("ata.pdf");
+		assertTrue(cenario.executar(FieldsController.class, "deleteAttachment", anexado("/upload/ata.pdf")).sucesso());
+		assertTrue("O nome original pode ser o de um anexo de outra instituição", antigo.exists());
 	}
 }
