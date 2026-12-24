@@ -278,12 +278,21 @@ public class LegacyUploadsTest {
 		Attachment deA = anexo(a, ana, "/upload/" + nome);
 		Attachment importado = anexo(b, bia, "/upload/" + nome, "ata.pdf", true);
 		List<String> avisos = avisos(this::mover);
-		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.contains(nome + " é da instituição " + a.getId())));
+		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.contains(
+				nome + " é da instituição " + a.getId() + ". Ele não abrirá nas outras que o citam, [" + b.getId() + "]")));
 		assertEquals(200, baixar("a.edu.br", ana, arquivoDe(deA)));
 		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(deA)));
 		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(importado)));
 		assertNull(arquivoDe(importado).getCompany());
 		assertFalse("O de A continua em uso", arquivoDe(deA).isDeleted());
+	}
+
+	@Test
+	public void anexoExcluidoNaoContaComoArquivoFaltando() {
+		anexo(a, ana, "/upload/levelinstance-5_0.pdf", "ata.pdf", true);
+		assertFalse(avisos(this::mover).stream().anyMatch(aviso -> aviso.contains("não estão na pasta de uploads")));
+		anexo(a, ana, "/upload/levelinstance-5_1.pdf");
+		assertTrue(avisos(this::mover).stream().anyMatch(aviso -> aviso.startsWith("1 arquivos")));
 	}
 
 	/** O OwnerlessRecords já deu um registro a cada uma. */

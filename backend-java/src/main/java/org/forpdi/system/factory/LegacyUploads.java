@@ -113,6 +113,11 @@ class LegacyUploads {
 			return this.owners.size() == 1 ? session.load(Company.class, this.owners.iterator().next()) : null;
 		}
 
+		/** A versão antiga apagava o arquivo ao excluir o anexo: ele não está faltando. */
+		private boolean isAbandoned() {
+			return this.archives.isEmpty() && this.attachments.stream().allMatch(attachment -> attachment.deleted);
+		}
+
 		/** O registro que cada instituição recebeu do {@link OwnerlessRecords}: o nome é o mesmo, e elas já abriam o arquivo. */
 		private boolean isSeparated() {
 			return this.cited.size() == 1 && this.attachments.isEmpty()
@@ -210,10 +215,11 @@ class LegacyUploads {
 			file.owners.addAll(owners.get(file.name));
 			file.owners.remove(null);
 			Long uploader = file.owners.size() > 1 ? this.uploaderOf(file.name) : null;
-			if (file.owners.contains(uploader)) {
+			if (file.owners.remove(uploader)) {
 				LOG.warnf("O anexo antigo %s é da instituição %s. Ele não abrirá nas outras que o citam, %s, por importação de um"
 						+ " plano: envie o arquivo de novo nelas.", this.display(file.name), uploader, file.owners);
-				file.owners.retainAll(Set.of(uploader));
+				file.owners.clear();
+				file.owners.add(uploader);
 			} else if (file.owners.size() > 1 && !file.isSeparated()) {
 				file.disputed = true;
 				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
@@ -236,7 +242,7 @@ class LegacyUploads {
 		int absent = 0;
 		for (LegacyFile record : missing) {
 			List<String> names = alike.getOrDefault(withoutAccents(record.name), List.of());
-			absent += names.isEmpty() ? 1 : 0;
+			absent += names.isEmpty() && !record.isAbandoned() ? 1 : 0;
 			for (String name : names) {
 				doubtful.add(name);
 				LOG.errorf("O arquivo %s da pasta pública pode ser o anexo antigo %s, com o nome em outra codificação."
