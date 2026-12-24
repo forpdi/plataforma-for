@@ -474,6 +474,13 @@ public class UserControllerTest {
 		assertTrue("Pode corrigir os acentos do próprio e-mail", trocarEmail("aná@a.edu.br", "senha-atual").sucesso());
 	}
 
+	@Test
+	public void emailsSoSaoIguaisComAsMesmasLetras() {
+		assertTrue(UserBS.isSameEmail(" ANA@a.edu.br", "ana@a.edu.br"));
+		assertFalse(UserBS.isSameEmail("aná@a.edu.br", "ana@a.edu.br"));
+		assertFalse("i sem pingo", UserBS.isSameEmail("m" + (char) 305 + "a@a.edu.br", "mia@a.edu.br"));
+	}
+
 	/** Qualquer pessoa pode pôr na própria conta um endereço que não é dela, à espera de um convite. */
 	@Test
 	public void contaComEmailNaoComprovadoSoEntraNaOutraInstituicaoPeloLinkDoEmail() throws Exception {

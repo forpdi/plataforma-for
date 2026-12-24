@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -351,7 +352,12 @@ public class UserBS extends HibernateBusiness {
 	 */
 	public User existsByEmail(String email) {
 		User user = this.existsBySimilarEmail(email);
-		return user != null && user.getEmail().trim().equalsIgnoreCase(email.trim()) ? user : null;
+		return user != null && isSameEmail(user.getEmail(), email) ? user : null;
+	}
+
+	/** O equalsIgnoreCase igualaria letras de outros alfabetos, como o i sem pingo. */
+	public static boolean isSameEmail(String one, String other) {
+		return one.trim().toLowerCase(Locale.ROOT).equals(other.trim().toLowerCase(Locale.ROOT));
 	}
 
 	/**
