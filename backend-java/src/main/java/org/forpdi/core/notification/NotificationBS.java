@@ -507,6 +507,8 @@ public class NotificationBS extends HibernateBusiness {
 				return "ForRisco - A sua unidade foi relacionada a um processo";
 			case FORRISCO_RISK_CLOSE_TO_MATURITY:
 				return "ForRisco - O risco está com monitoramento vencido";
+			case FORRISCO_USER_LINKED_TO_RISK:
+				return "ForRisco - Você foi atribuído como responsável por um risco";
 			default:
 				return "";
 			}

@@ -58,6 +58,20 @@ public class NotificationBSTest {
 	}
 
 	@Test
+	public void todoAvisoPorEmailTemAssunto() throws Exception {
+		for (NotificationType tipo : NotificationType.values()) {
+			if (tipo == NotificationType.SEND_MESSAGE) {
+				continue; // o assunto é de quem escreve
+			}
+			Mockito.clearInvocations(fila);
+			cenario.executarBS(NotificationBS.class).sendNotificationEmail(tipo, "texto", "", leo, null);
+			ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+			Mockito.verify(fila).add(email.capture());
+			assertFalse(tipo.name(), email.getValue().getSubject().isEmpty());
+		}
+	}
+
+	@Test
 	public void mensagemEntreUsuariosEhEnviadaComoTexto() {
 		cenario.como(ana);
 		Resposta resposta = cenario.executar(NotificationController.class, "sendMessage", "Assunto", "Oi\n" + HTML,
