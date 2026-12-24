@@ -11,8 +11,11 @@ import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.Transient;
 
 import org.forpdi.core.user.User;
+
+import br.com.caelum.vraptor.serialization.SkipSerialization;
 
 /**
  * 
@@ -46,8 +49,23 @@ public class UserAccessToken implements Serializable {
 	@ManyToOne(targetEntity=User.class, fetch=FetchType.EAGER, optional=false)
 	private User user;
 	
+	/** Valor entregue ao cliente. Só existe na requisição que criou o token. */
+	@Transient
+	@SkipSerialization
+	private String rawToken;
+
+	/** Resumo do token, usado como identificador no banco. */
 	public String getToken() {
 		return token;
+	}
+
+	public String getRawToken() {
+		return rawToken;
+	}
+
+	public void setRawToken(String rawToken) {
+		this.rawToken = rawToken;
+		this.token = SecureTokens.digest(rawToken);
 	}
 
 	public void setToken(String token) {

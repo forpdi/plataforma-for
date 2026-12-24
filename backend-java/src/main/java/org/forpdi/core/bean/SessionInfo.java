@@ -24,8 +24,8 @@ public class SessionInfo implements Serializable {
 	public SessionInfo(UserSession session) {
 		UserAccessToken accessToken = session.getToken();
 		this.user = accessToken.getUser();
-		this.token = accessToken.getToken();
-		this.ttl = (accessToken.getTtl()*1000L) - (System.currentTimeMillis()-accessToken.getCreation().getTime());
+		this.token = accessToken.getRawToken();
+		this.ttl = accessToken.getExpiration().getTime() - System.currentTimeMillis();
 		this.permissions = session.getPermissions();
 		this.accessLevel = session.getAccessLevel();
 		

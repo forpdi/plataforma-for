@@ -57,8 +57,15 @@ public class User extends SimpleLogicalDeletableEntity {
 	@Column(nullable=false)
 	private Date creation = new Date();
 	
+	/** Resumo do token de convite. O valor original só vai no e-mail. */
 	@Column(nullable=true, length=128, unique=true)
+	@SkipSerialization
 	private String inviteToken;
+
+	@Temporal(TemporalType.TIMESTAMP)
+	@Column(nullable=true)
+	@SkipSerialization
+	private Date inviteExpiration;
 
 	private boolean active = false;
 	private int accessLevel = AccessLevels.NONE.getLevel();
@@ -181,6 +188,14 @@ public class User extends SimpleLogicalDeletableEntity {
 		this.inviteToken = inviteToken;
 	}
 
+	public Date getInviteExpiration() {
+		return inviteExpiration;
+	}
+
+	public void setInviteExpiration(Date inviteExpiration) {
+		this.inviteExpiration = inviteExpiration;
+	}
+
 	public boolean isBlocked() {
 		return blocked;
 	}
@@ -191,11 +206,7 @@ public class User extends SimpleLogicalDeletableEntity {
 
 	@Override
 	public String toString() {
-		return "User [email=" + email + ", cpf=" + cpf + ", cellphone=" + cellphone + ", password=" + password
-				+ ", name=" + name + ", phone=" + phone + ", department=" + department + ", picture=" + picture
-				+ ", birthdate=" + birthdate + ", creation=" + creation + ", inviteToken=" + inviteToken + ", active="
-				+ active + ", accessLevel=" + accessLevel + ", blocked=" + blocked + ", notificationSettings="
-				+ notificationSettings + "]";
+		return "User [id=" + this.getId() + "]";
 	}
 
 	

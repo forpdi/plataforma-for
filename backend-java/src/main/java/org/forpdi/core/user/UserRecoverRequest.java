@@ -11,6 +11,9 @@ import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.Transient;
+
+import org.forpdi.core.user.auth.SecureTokens;
 
 /**
  * 
@@ -50,8 +53,22 @@ public class UserRecoverRequest implements Serializable {
 	@ManyToOne(targetEntity=User.class, fetch=FetchType.EAGER, optional=false)
 	private User user;
 	
+	/** Valor enviado por e-mail. Só existe na requisição que criou o pedido. */
+	@Transient
+	private String rawToken;
+
+	/** Resumo do token, usado como identificador no banco. */
 	public String getToken() {
 		return token;
+	}
+
+	public String getRawToken() {
+		return rawToken;
+	}
+
+	public void setRawToken(String rawToken) {
+		this.rawToken = rawToken;
+		this.token = SecureTokens.digest(rawToken);
 	}
 
 	public void setToken(String token) {

@@ -18,6 +18,7 @@ import org.forpdi.core.notification.NotificationSetting;
 import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.PasswordPolicy;
+import org.forpdi.core.user.auth.SecureTokens;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.auth.UserSession;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -618,7 +619,7 @@ public class UserController extends AbstractController {
 					} else if (companyUser == null) {
 						this.fail("Usuário não cadastrado nesse domínio.");
 					} else {
-						UserAccessToken token = this.bs.retrieveToken(companyUser.getUser());
+						UserAccessToken token = this.bs.createToken(companyUser.getUser());
 						if (token == null) {
 							this.fail("E-mail e/ou senha inválido(s).");
 						} else {
@@ -632,7 +633,7 @@ public class UserController extends AbstractController {
 						this.fail("Este endereço foi desativado. Entre em contato com o administrador da instituição para mais informações.");
 					}
 					else {
-						UserAccessToken token = this.bs.retrieveToken(user);
+						UserAccessToken token = this.bs.createToken(user);
 						if (token == null) {
 							this.fail("E-mail e/ou senha inválido(s).");
 						} else {
@@ -704,7 +705,7 @@ public class UserController extends AbstractController {
 	@NoCache
 	public void isLogged() {
 		if (this.userSession.isLogged()) {
-			this.success(this.userSession.getToken());
+			this.success();
 		} else {
 			this.fail();
 		}
@@ -727,7 +728,7 @@ public class UserController extends AbstractController {
 				if (GeneralUtils.isEmpty(auth)) {
 					this.fail("Not logged in.");
 				} else {
-					UserAccessToken token = this.bs.exists(auth, UserAccessToken.class);
+					UserAccessToken token = this.bs.retrieveValidToken(SecureTokens.digest(auth));
 					if (token == null) {
 						this.fail("Invalid token.");
 					} else {
@@ -781,7 +782,7 @@ public class UserController extends AbstractController {
 					UserRecoverRequest req = this.bs.requestRecover(user);
 
 					String url = request.getRequestURL().toString().replaceAll("forpdi/api/user/recover", "#/reset-password/")
-							+ req.getToken();
+							+ req.getRawToken();
 					this.notificationBS.sendNotificationEmail(NotificationType.RECOVER_PASSWORD, url, "", user, null);
 					this.success(email);
 				}
@@ -842,6 +843,7 @@ public class UserController extends AbstractController {
 					existent.setPassword(PasswordHasher.hash(user.getPassword()));
 					existent.setActive(true);
 					existent.setInviteToken(null);
+					existent.setInviteExpiration(null);
 
 					this.bs.persist(existent);
 					CompanyUser companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());

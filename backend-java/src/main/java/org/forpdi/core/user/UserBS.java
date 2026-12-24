@@ -17,6 +17,7 @@ import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationSetting;
 import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.auth.PasswordHasher;
+import org.forpdi.core.user.auth.SecureTokens;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
@@ -36,7 +37,6 @@ import org.hibernate.sql.JoinType;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
-import br.com.caelum.vraptor.boilerplate.util.CryptManager;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
 /**
@@ -50,6 +50,8 @@ public class UserBS extends HibernateBusiness {
 	private CompanyDomain domain;
 	@Inject
 	private NotificationBS notificationBS;
+
+	private static final long INVITE_TTL = 7L * 24 * 60 * 60 * 1000;
 
 	/**
 	 * Salvar o usuário no banco de dados.
@@ -112,30 +114,52 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Retorna o token de acesso do usuário.
-	 * 
-	 * @param user
-	 *            Usuário para recuperar o token.
-	 * @return token Token de acesso do usuário.
+	 * Cria um token de acesso para o usuário. Cada login tem o seu.
 	 */
-	public UserAccessToken retrieveToken(User user) {
-		if (user == null)
+	public UserAccessToken createToken(User user) {
+		this.dao.execute(session -> session
+				.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user and expiration <= :now")
+				.setParameter("user", user).setParameter("now", new Date()).executeUpdate());
+
+		UserAccessToken token = new UserAccessToken();
+		token.setUser(user);
+		token.setCreation(new Date());
+		token.setCreationIp(this.request.getRemoteAddr());
+		token.setExpiration(new Date(token.getCreation().getTime() + token.getTtl()));
+		token.setRawToken(SecureTokens.generate());
+		this.dao.persist(token);
+		return token;
+	}
+
+	/**
+	 * Localiza um token de acesso pelo resumo gravado no banco.
+	 * 
+	 * @return o token, ou null se não existir, estiver vencido ou for de usuário excluído
+	 */
+	public UserAccessToken retrieveValidToken(String digest) {
+		UserAccessToken token = this.dao.exists(digest, UserAccessToken.class);
+		if (token == null || !token.getExpiration().after(new Date()) || token.getUser().isDeleted()) {
 			return null;
-		Criteria criteria = this.dao.newCriteria(UserAccessToken.class).add(Restrictions.eq("user", user))
-				.add(Restrictions.gt("expiration", new Date())).addOrder(Order.desc("expiration"));
-		List<UserAccessToken> tokens = this.dao.findByCriteria(criteria, UserAccessToken.class);
-		if (GeneralUtils.isEmpty(tokens)) {
-			UserAccessToken token = new UserAccessToken();
-			token.setUser(user);
-			token.setCreation(new Date());
-			token.setCreationIp(this.request.getRemoteAddr());
-			token.setExpiration(new Date(token.getCreation().getTime() + token.getTtl()));
-			token.setToken(CryptManager.digest(user.getEmail() + "#" + String.valueOf(token.getCreation().getTime())
-					+ "@" + String.valueOf(Math.random())));
-			this.dao.persist(token);
-			return token;
 		}
-		return tokens.get(0);
+		return token;
+	}
+
+	/** Encerra uma sessão do usuário. */
+	public void revokeToken(String digest) {
+		UserAccessToken token = this.dao.exists(digest, UserAccessToken.class);
+		if (token != null) {
+			this.dao.delete(token);
+		}
+	}
+
+	/** Encerra todas as sessões do usuário e invalida os pedidos de recuperação de senha. */
+	public void revokeAllTokens(User user) {
+		this.dao.execute(session -> {
+			session.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user")
+					.setParameter("user", user).executeUpdate();
+			session.createQuery("update " + UserRecoverRequest.TABLE + " set used = true where user = :user")
+					.setParameter("user", user).executeUpdate();
+		});
 	}
 
 	/**
@@ -158,7 +182,6 @@ public class UserBS extends HibernateBusiness {
 			user.setName(name);
 			user.setEmail(email);
 		}
-		user.setInviteToken(CryptManager.token("inv-" + user.getId() + "-" + domain.getCompany().getId()));
 		user.setName(name);
 		user.setDeleted(false);
 		this.dao.persist(user);
@@ -187,7 +210,11 @@ public class UserBS extends HibernateBusiness {
 	 *             Exceção e-mail já está cadastrado no sistema.
 	 */
 	public void sendInvitationEmail(User user) throws EmailException {
-		String url = this.domain.getBaseUrl() + "#/register/" + user.getInviteToken();
+		String token = SecureTokens.generate();
+		user.setInviteToken(SecureTokens.digest(token));
+		user.setInviteExpiration(new Date(System.currentTimeMillis() + INVITE_TTL));
+		this.dao.persist(user);
+		String url = this.domain.getBaseUrl() + "#/register/" + token;
 		this.notificationBS.sendNotificationEmail(NotificationType.INVITE_USER, url, "", user, null);
 	}
 
@@ -247,7 +274,12 @@ public class UserBS extends HibernateBusiness {
 	 * @return User Usuário que contém o token.
 	 */
 	public User existsByInviteToken(String token) {
-		Criteria criteria = this.dao.newCriteria(User.class).add(Restrictions.eq("inviteToken", token));
+		if (GeneralUtils.isEmpty(token)) {
+			return null;
+		}
+		Criteria criteria = this.dao.newCriteria(User.class)
+				.add(Restrictions.eq("inviteToken", SecureTokens.digest(token)))
+				.add(Restrictions.gt("inviteExpiration", new Date())).add(Restrictions.eq("deleted", false));
 		return (User) criteria.uniqueResult();
 	}
 
@@ -387,7 +419,7 @@ public class UserBS extends HibernateBusiness {
 		req.setCreation(new Date());
 		req.setCreationIp(this.request.getRemoteAddr());
 		req.setExpiration(new Date(System.currentTimeMillis() + 1800000L));
-		req.setToken(CryptManager.digest(Math.random() + "@" + System.currentTimeMillis() + "#" + user.getEmail()));
+		req.setRawToken(SecureTokens.generate());
 		this.dao.persist(req);
 		// TODO Send the recovering email.
 		return req;
@@ -413,6 +445,7 @@ public class UserBS extends HibernateBusiness {
 		req.setRecoverIp(this.request.getRemoteAddr());
 		req.setUsed(true);
 		this.dao.persist(req);
+		this.revokeAllTokens(user);
 		return true;
 	}
 
@@ -428,7 +461,7 @@ public class UserBS extends HibernateBusiness {
 	public boolean changePassword(String password, User user) {
 		user.setPassword(PasswordHasher.hash(password));
 		this.dao.persist(user);
-
+		this.revokeAllTokens(user);
 		return true;
 	}
 
@@ -441,7 +474,9 @@ public class UserBS extends HibernateBusiness {
 	 * 
 	 */
 	public UserRecoverRequest retrieveRecoverRequest(String token) {
-		UserRecoverRequest req = this.dao.exists(token, UserRecoverRequest.class);
+		if (GeneralUtils.isEmpty(token))
+			return null;
+		UserRecoverRequest req = this.dao.exists(SecureTokens.digest(token), UserRecoverRequest.class);
 		if (req == null)
 			return null;
 		if (req.getExpiration().getTime() < System.currentTimeMillis())
