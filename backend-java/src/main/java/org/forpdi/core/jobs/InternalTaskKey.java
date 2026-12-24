@@ -9,6 +9,8 @@ import org.forpdi.core.user.auth.SecureTokens;
 public final class InternalTaskKey {
 
 	public static final String HEADER = "X-Tarefa-Interna";
+	/** Id do domínio em nome do qual a tarefa é executada. */
+	public static final String DOMAIN_HEADER = "X-Tarefa-Interna-Dominio";
 	private static final String KEY = SecureTokens.generate();
 
 	private InternalTaskKey() {

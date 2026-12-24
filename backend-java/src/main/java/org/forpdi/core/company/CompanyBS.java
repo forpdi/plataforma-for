@@ -7,6 +7,7 @@ import java.util.Map;
 
 import javax.enterprise.context.RequestScoped;
 
+import org.forpdi.core.jobs.InternalTaskKey;
 import org.hibernate.Criteria;
 import org.hibernate.Session;
 import org.hibernate.criterion.Order;
@@ -31,14 +32,25 @@ public class CompanyBS extends HibernateBusiness {
 	 * 
 	 * @return Domínio ativo no momento
 	 */
+	/**
+	 * Recupera o domínio da requisição pelo cabeçalho Host. As tarefas internas
+	 * informam o domínio de cada instituição que processam.
+	 * 
+	 * @return Domínio ativo no momento, ou null se o endereço não estiver cadastrado
+	 */
 	public CompanyDomain currentDomain() {
-		try {
-		Criteria criteria = this.dao.newCriteria(CompanyDomain.class)
-				.add(Restrictions.eq("host", this.request.getHeader("Host")));
-			return (CompanyDomain) criteria.uniqueResult();
-		}catch(NullPointerException ex) {
+		if (this.request == null) {
 			return null;
 		}
+		if (InternalTaskKey.matches(this.request.getHeader(InternalTaskKey.HEADER))) {
+			String domainId = this.request.getHeader(InternalTaskKey.DOMAIN_HEADER);
+			if (domainId != null) {
+				return this.dao.exists(Long.valueOf(domainId), CompanyDomain.class);
+			}
+		}
+		String host = this.request.getHeader("Host");
+		return host == null ? null : (CompanyDomain) this.dao.newCriteria(CompanyDomain.class)
+				.add(Restrictions.eq("host", host)).uniqueResult();
 	}
 
 	/**
