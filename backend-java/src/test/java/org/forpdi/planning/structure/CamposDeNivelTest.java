@@ -84,4 +84,34 @@ public class CamposDeNivelTest {
 		assertEquals(FormatValue.NUMERIC, FormatValue.forAttributeInstance(null));
 		assertEquals(FormatValue.NUMERIC, FormatValue.forAttributeInstance(new AttributeInstance()));
 	}
+
+	private void responsavel(User pessoa) {
+		Attribute campo = massa.novo(Attribute.class);
+		campo.setType(ResponsibleField.class.getCanonicalName());
+		AttributeInstance valor = massa.novo(AttributeInstance.class);
+		valor.setAttribute(cenario.salvar(campo));
+		valor.setValue(pessoa.getId().toString());
+		cenario.salvar(valor);
+	}
+
+	/** O responsável é avisado. Isso não pode impedir a conclusão se ele não for membro da instituição ou se houver mais de um. */
+	@Test
+	public void planoDeAcaoPodeSerConcluidoSemQuemAvisar() {
+		Company b = cenario.instituicao("B");
+		User administradorDoSistema = cenario.membro("sistema@b.edu.br", b, AccessLevels.COLABORATOR);
+		administradorDoSistema.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
+		responsavel(cenario.salvar(administradorDoSistema));
+		ActionPlan acao = massa.um(ActionPlan.class);
+		this.concluir(acao);
+		responsavel(cenario.membro("outra@a.edu.br", a, AccessLevels.COLABORATOR));
+		this.concluir(acao);
+	}
+
+	private void concluir(ActionPlan acao) {
+		Resposta resposta = cenario.executar(FieldsController.class, "updateActionPlan", acao.getId(), "01/02/2026", "02/02/2026", true,
+				"Ana", "Ação");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		cenario.novaRequisicao();
+		assertTrue(cenario.dao().exists(acao.getId(), ActionPlan.class).isChecked());
+	}
 }

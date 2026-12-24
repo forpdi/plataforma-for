@@ -836,6 +836,7 @@ public class UserBS extends HibernateBusiness {
 		criteria.createAlias("attribute", "attribute");
 		criteria.add(Restrictions.eq("levelInstance", levelInstance));
 		criteria.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()));
+		criteria.addOrder(Order.asc("id")).setMaxResults(1); // uma estrutura própria pode ter mais de um campo desse tipo
 
 		AttributeInstance instance = (AttributeInstance) criteria.uniqueResult();
 		User user;

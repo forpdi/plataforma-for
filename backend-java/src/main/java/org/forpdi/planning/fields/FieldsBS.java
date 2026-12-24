@@ -626,7 +626,9 @@ public class FieldsBS extends HibernateBusiness {
 			if (responsible != null) {
 				String url = this.nbs.urlOf(actionPlan.getLevelInstance());
 				CompanyUser companyUser = this.ubs.retrieveCompanyUser(responsible, this.domain.getCompany());
-				if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
+				if (companyUser == null) {
+					LOGGER.warnf("Notificação ignorada: o usuário %s não participa da instituição.", responsible.getId());
+				} else if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 						.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
 					this.nbs.sendNotification(NotificationType.ACTION_PLAN_CLOSED, actionPlan.getDescription(),
 							actionPlan.getLevelInstance().getName(), responsible.getId(), url);
