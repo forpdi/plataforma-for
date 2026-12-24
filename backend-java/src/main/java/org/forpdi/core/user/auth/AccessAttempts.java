@@ -1,0 +1,81 @@
+package org.forpdi.core.user.auth;
+
+import java.text.Normalizer;
+import java.util.Locale;
+
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserBS;
+
+/**
+ * Limita as tentativas de login e de recuperação de senha. Cada tentativa é reservada
+ * antes de ser avaliada: contar as falhas só depois deixaria passar as simultâneas.
+ */
+@RequestScoped
+public class AccessAttempts {
+
+	private static final long LOGIN_WINDOW = 15L * 60 * 1000;
+	private static final long RECOVER_WINDOW = 60L * 60 * 1000;
+	private static final int MAX_FAILURES_PER_ACCOUNT_AND_IP = 5;
+	/** Maior que o limite por conta, porque uma instituição inteira pode sair pelo mesmo IP. */
+	private static final int MAX_FAILURES_PER_IP = 100;
+	/** Alto o bastante para que terceiros não bloqueiem a conta com facilidade. */
+	private static final int MAX_FAILURES_PER_ACCOUNT = 50;
+	private static final int MAX_RECOVERIES_PER_IP = 20;
+	private static final int MAX_RECOVERIES_PER_ACCOUNT = 3;
+
+	@Inject private RateLimiter limiter;
+	@Inject private UserBS bs;
+	@Inject private HttpServletRequest request;
+
+	/** @return false se algum limite foi atingido e a senha nem deve ser conferida */
+	public boolean startLogin(String email) {
+		User user = this.bs.existsByEmail(email);
+		String ip = this.request.getRemoteAddr();
+		String account = accountKey(user, email);
+		if (!this.limiter.tryAcquire("login:" + ip + ":" + account, MAX_FAILURES_PER_ACCOUNT_AND_IP, LOGIN_WINDOW)) {
+			return false;
+		}
+		if (!this.limiter.tryAcquire("login-ip:" + ip, MAX_FAILURES_PER_IP, LOGIN_WINDOW)) {
+			this.limiter.release("login:" + ip + ":" + account);
+			return false;
+		}
+		// Tentativas de terceiros não podem bloquear quem já usa a conta neste endereço.
+		if (!this.limiter.tryAcquire("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT, LOGIN_WINDOW)
+				&& (user == null || !this.bs.hasRecentAccessFrom(user, ip))) {
+			this.limiter.release("login:" + ip + ":" + account);
+			this.limiter.release("login-ip:" + ip);
+			return false;
+		}
+		return true;
+	}
+
+	/** A senha estava certa: a tentativa reservada não conta como falha. */
+	public void loginSucceeded(User user) {
+		String ip = this.request.getRemoteAddr();
+		String account = accountKey(user, user.getEmail());
+		this.limiter.reset("login:" + ip + ":" + account);
+		this.limiter.release("login-ip:" + ip);
+		this.limiter.release("login-conta:" + account);
+	}
+
+	/** @return false se algum limite de pedidos de recuperação de senha foi atingido */
+	public boolean startRecovery(String email) {
+		String account = accountKey(this.bs.existsByEmail(email), email);
+		return this.limiter.tryAcquire("recuperar-ip:" + this.request.getRemoteAddr(), MAX_RECOVERIES_PER_IP, RECOVER_WINDOW)
+				&& this.limiter.tryAcquire("recuperar-conta:" + account, MAX_RECOVERIES_PER_ACCOUNT, RECOVER_WINDOW);
+	}
+
+	/**
+	 * O MySQL ignora acentos, maiúsculas e espaços ao comparar e-mails. A chave usa o e-mail
+	 * cadastrado, para que as variações dele não contem como contas diferentes.
+	 */
+	static String accountKey(User user, String email) {
+		String text = String.valueOf(user == null ? email : user.getEmail());
+		return SecureTokens.digest(Normalizer.normalize(text, Normalizer.Form.NFKD)
+				.replaceAll("[\\p{M}\\p{Z}\\p{C}]", "").toLowerCase(Locale.ROOT));
+	}
+}

@@ -158,10 +158,10 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/** Informa se a conta foi acessada deste IP nos últimos 30 dias. */
-	public boolean hasRecentAccessFrom(String email, String ip) {
+	public boolean hasRecentAccessFrom(User user, String ip) {
 		Date since = new Date(System.currentTimeMillis() - KNOWN_ADDRESS_PERIOD);
-		Criteria criteria = this.dao.newCriteria(UserAccessToken.class).createAlias("user", "user")
-				.add(Restrictions.eq("user.email", email).ignoreCase()).add(Restrictions.eq("creationIp", ip))
+		Criteria criteria = this.dao.newCriteria(UserAccessToken.class)
+				.add(Restrictions.eq("user", user)).add(Restrictions.eq("creationIp", ip))
 				.add(Restrictions.gt("creation", since)).setProjection(Projections.rowCount());
 		return (Long) criteria.uniqueResult() > 0;
 	}

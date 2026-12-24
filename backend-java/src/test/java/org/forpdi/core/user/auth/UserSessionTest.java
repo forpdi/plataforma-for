@@ -33,6 +33,7 @@ public class UserSessionTest {
 
 	@Before
 	public void preparar() {
+		cenario.fixar(RateLimiter.class, new RateLimiter());
 		a = cenario.instituicao("A");
 		dominioA = cenario.dominio(a, "a.edu.br");
 		dominioB = cenario.dominio(cenario.instituicao("B"), "b.edu.br");

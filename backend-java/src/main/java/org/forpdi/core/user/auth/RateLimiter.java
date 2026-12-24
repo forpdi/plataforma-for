@@ -17,7 +17,7 @@ public class RateLimiter {
 
 	private final Map<String, Window> windows = new LinkedHashMap<String, Window>();
 
-	/** Registra uma tentativa e informa se ela está dentro do limite. */
+	/** Reserva uma tentativa, se o limite ainda não foi atingido. */
 	public synchronized boolean tryAcquire(String key, int limit, long windowMs) {
 		long now = this.now();
 		Window window = this.windows.get(key);
@@ -27,14 +27,19 @@ public class RateLimiter {
 			window = new Window(now + windowMs);
 			this.windows.put(key, window);
 		}
+		if (window.count >= limit) {
+			return false;
+		}
 		window.count++;
-		return window.count <= limit;
+		return true;
 	}
 
-	/** Informa se a chave já atingiu o limite, sem registrar uma tentativa. */
-	public synchronized boolean isExhausted(String key, int limit) {
+	/** Devolve uma tentativa reservada que não deve contar. */
+	public synchronized void release(String key) {
 		Window window = this.windows.get(key);
-		return window != null && window.end > this.now() && window.count >= limit;
+		if (window != null && window.count > 0) {
+			window.count--;
+		}
 	}
 
 	public synchronized void reset(String key) {

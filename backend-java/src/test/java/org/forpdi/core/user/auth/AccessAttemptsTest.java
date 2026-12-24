@@ -1,0 +1,76 @@
+package org.forpdi.core.user.auth;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserBS;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.Mockito;
+
+public class AccessAttemptsTest {
+
+	private static final char ESPACO_FIXO = (char) 0xA0;
+	private static final char ACENTO_COMBINADO = (char) 0x301;
+	private static final String[] VARIACOES = { "ANA@A.EDU.BR", "aná@a.edu.br", " ana@a.edu.br",
+			"ana@a.edu.br" + ESPACO_FIXO, "a" + ACENTO_COMBINADO + "na@a.edu.br" };
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private User ana;
+
+	@Before
+	public void preparar() {
+		cenario.fixar(RateLimiter.class, new RateLimiter());
+		ana = cenario.usuario("ana@a.edu.br", AccessLevels.NONE);
+	}
+
+	private boolean tentar(String email) {
+		return cenario.executarBS(AccessAttempts.class).startLogin(email);
+	}
+
+	@Test
+	public void tentativasSimultaneasTambemContam() {
+		int avaliadas = 0;
+		for (int i = 0; i < 30; i++) {
+			avaliadas += tentar("ana@a.edu.br") ? 1 : 0; // nenhuma terminou ainda
+		}
+		assertEquals(5, avaliadas);
+	}
+
+	@Test
+	public void variacoesDoMesmoEmailContamComoUmaConta() {
+		for (String email : VARIACOES) {
+			assertEquals(email, AccessAttempts.accountKey(null, "ana@a.edu.br"), AccessAttempts.accountKey(null, email));
+		}
+		assertNotEquals(AccessAttempts.accountKey(null, "ana@a.edu.br"), AccessAttempts.accountKey(null, "bia@a.edu.br"));
+
+		// O banco pode aceitar outras variações: vale o e-mail cadastrado.
+		UserBS usuarios = Mockito.mock(UserBS.class);
+		Mockito.when(usuarios.existsByEmail(Mockito.any())).thenReturn(ana);
+		cenario.fixar(UserBS.class, usuarios);
+		for (int i = 0; i < 5; i++) {
+			assertTrue(tentar("variacao-" + i));
+		}
+		assertFalse(tentar("variacao-5"));
+		for (int i = 0; i < 3; i++) {
+			assertTrue(cenario.executarBS(AccessAttempts.class).startRecovery("variacao-" + i));
+		}
+		assertFalse(cenario.executarBS(AccessAttempts.class).startRecovery("variacao-3"));
+	}
+
+	@Test
+	public void acertarASenhaDevolveATentativa() {
+		for (int i = 0; i < 200; i++) {
+			assertTrue("Tentativa " + i, tentar("ana@a.edu.br"));
+			cenario.executarBS(AccessAttempts.class).loginSucceeded(ana);
+		}
+	}
+}

@@ -2,7 +2,6 @@ package org.forpdi.core.user;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import org.forpdi.core.user.authz.PublicAccess;
 import java.net.UnknownHostException;
@@ -23,7 +22,7 @@ import org.forpdi.core.notification.NotificationSetting;
 import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.PasswordPolicy;
-import org.forpdi.core.user.auth.RateLimiter;
+import org.forpdi.core.user.auth.AccessAttempts;
 import org.forpdi.core.user.auth.SecureTokens;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.auth.UserSession;
@@ -52,13 +51,6 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 @Controller
 public class UserController extends AbstractController {
 
-	private static final long LOGIN_WINDOW = 15L * 60 * 1000;
-	private static final long RECOVER_WINDOW = 60L * 60 * 1000;
-	private static final int MAX_FAILURES_PER_ACCOUNT_AND_IP = 5;
-	/** Maior que o limite por conta, porque uma instituição inteira pode sair pelo mesmo IP. */
-	private static final int MAX_FAILURES_PER_IP = 100;
-	/** Alto o bastante para que terceiros não bloqueiem a conta com facilidade. */
-	private static final int MAX_FAILURES_PER_ACCOUNT = 50;
 	private static final int MAX_IMPORTED_USERS = 500;
 	private static final String ACCOUNT_DENIED =
 			"Este usuário também pertence a outra instituição. Só ele pode alterar os próprios dados.";
@@ -71,7 +63,7 @@ public class UserController extends AbstractController {
 	@Inject
 	private UserAccessPolicy policy;
 	@Inject
-	private RateLimiter limiter;
+	private AccessAttempts attempts;
 	@Inject
 	private StructureBS sbs;
 	@Inject
@@ -438,26 +430,16 @@ public class UserController extends AbstractController {
 	public void login(@NotEmpty(message = "email.notempty") String email,
 			@NotEmpty(message = "password.notempty") String password) {
 		try {
-			String ip = this.request.getRemoteAddr();
-			String account = String.valueOf(email).trim().toLowerCase(Locale.ROOT);
-			String accountFromIp = "login:" + ip + ":" + account;
-			if (this.limiter.isExhausted(accountFromIp, MAX_FAILURES_PER_ACCOUNT_AND_IP)
-					|| this.limiter.isExhausted("login-ip:" + ip, MAX_FAILURES_PER_IP)
-					|| this.limiter.isExhausted("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT)
-							// Tentativas de terceiros não podem bloquear quem já usa a conta neste endereço.
-							&& !this.bs.hasRecentAccessFrom(account, ip)) {
+			if (!this.attempts.startLogin(email)) {
 				this.fail("Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.");
 				return;
 			}
 			User user = this.bs.authenticate(email, password);
 			if (user == null) {
-				this.limiter.tryAcquire(accountFromIp, MAX_FAILURES_PER_ACCOUNT_AND_IP, LOGIN_WINDOW);
-				this.limiter.tryAcquire("login-ip:" + ip, MAX_FAILURES_PER_IP, LOGIN_WINDOW);
-				this.limiter.tryAcquire("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT, LOGIN_WINDOW);
 				this.fail("E-mail e/ou senha inválido(s).");
 				return;
 			}
-			this.limiter.reset(accountFromIp);
+			this.attempts.loginSucceeded(user);
 			if (user.getAccessLevel() < AccessLevels.SYSTEM_ADMIN.getLevel()) {
 				if (this.domain == null) {
 					this.fail("Este endereço foi desativado. Entre em contato com o administrador da instituição para mais informações.");
@@ -561,10 +543,7 @@ public class UserController extends AbstractController {
 	@PublicAccess
 	public void requestRecover(String email) {
 		try {
-			String account = String.valueOf(email).trim().toLowerCase(Locale.ROOT);
-			boolean allowed = this.limiter.tryAcquire("recuperar-ip:" + this.request.getRemoteAddr(), 20, RECOVER_WINDOW)
-					&& this.limiter.tryAcquire("recuperar-conta:" + account, 3, RECOVER_WINDOW);
-			User user = allowed && this.domain != null ? this.bs.existsByEmail(email) : null;
+			User user = this.attempts.startRecovery(email) && this.domain != null ? this.bs.existsByEmail(email) : null;
 			if (user != null && !user.isDeleted() && user.isActive()) {
 				CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
 				if (companyUser != null && !companyUser.isBlocked()) {

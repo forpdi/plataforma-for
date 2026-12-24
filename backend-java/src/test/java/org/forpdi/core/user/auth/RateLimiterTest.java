@@ -18,14 +18,11 @@ public class RateLimiterTest {
 	@Test
 	public void bloqueiaDepoisDoLimiteELiberaAoFimDaJanela() {
 		assertTrue(limiter.tryAcquire("a", 2, 500));
-		assertFalse(limiter.isExhausted("a", 2));
 		assertTrue(limiter.tryAcquire("a", 2, 500));
-		assertTrue(limiter.isExhausted("a", 2));
 		assertFalse(limiter.tryAcquire("a", 2, 500));
 		assertTrue("Outra chave não é afetada", limiter.tryAcquire("b", 2, 500));
 
 		agora += 500;
-		assertFalse(limiter.isExhausted("a", 2));
 		assertTrue(limiter.tryAcquire("a", 2, 500));
 	}
 
@@ -34,7 +31,16 @@ public class RateLimiterTest {
 		for (int i = 0; i < RateLimiter.MAX_KEYS + 10; i++) {
 			limiter.tryAcquire("chave-" + i, 1, 1000000);
 		}
-		assertFalse("As chaves mais antigas saem primeiro", limiter.isExhausted("chave-0", 1));
-		assertTrue(limiter.isExhausted("chave-" + RateLimiter.MAX_KEYS, 1));
+		assertFalse(limiter.tryAcquire("chave-" + RateLimiter.MAX_KEYS, 1, 1000000));
+		assertTrue("As chaves mais antigas saem primeiro", limiter.tryAcquire("chave-0", 1, 1000000));
+	}
+
+	@Test
+	public void tentativaDevolvidaNaoConta() {
+		assertTrue(limiter.tryAcquire("a", 1, 500));
+		assertFalse(limiter.tryAcquire("a", 1, 500));
+		limiter.release("a");
+		assertTrue("A recusa não foi contada", limiter.tryAcquire("a", 1, 500));
+		limiter.release("inexistente");
 	}
 }
