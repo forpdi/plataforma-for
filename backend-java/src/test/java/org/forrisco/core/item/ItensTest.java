@@ -3,6 +3,7 @@ package org.forrisco.core.item;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -50,7 +51,7 @@ public class ItensTest {
 
 	private long ativos(Class<?> tipo) {
 		cenario.novaRequisicao();
-		return cenario.dao().newCriteria(tipo.asSubclass(java.io.Serializable.class))
+		return cenario.dao().newCriteria(tipo.asSubclass(Serializable.class))
 				.add(Restrictions.eq("deleted", false)).list().size();
 	}
 
@@ -148,8 +149,7 @@ public class ItensTest {
 	}
 
 	/** Executa a rota enquanto outra pessoa altera o mesmo registro. A rota precisa esperar por ela. */
-	private Resposta durante(SimpleLogicalDeletableEntity dono, Alteracao alteracao, Class<?> controller, String metodo,
-			Object pedido) throws Exception {
+	private Resposta durante(Alteracao alteracao, Class<?> controller, String metodo, Object... pedido) throws Exception {
 		cenario.novaRequisicao();
 		Session outra = cenario.factory().openSession();
 		outra.beginTransaction();
@@ -175,13 +175,13 @@ public class ItensTest {
 
 	private void salvarDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
 			Class<?> controller, String metodo, Object pedido) throws Exception {
-		assertTrue(durante(dono, outra -> {
+		assertTrue(durante(outra -> {
 			outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
 			outra.persist(campoDaOutra);
 		}, controller, metodo, pedido).sucesso());
 		assertEquals("Só ficam os campos de quem salvou por último", 1, ativos(campoDaOutra.getClass()));
 
-		assertEquals("Outra pessoa excluiu", 400, durante(dono, outra -> outra
+		assertEquals("Outra pessoa excluiu", 400, durante(outra -> outra
 				.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE).setDeleted(true), controller, metodo, pedido).status());
 		cenario.novaRequisicao();
 		assertTrue("Continua excluído", cenario.dao().exists(dono.getId(), dono.getClass()).isDeleted());
@@ -189,7 +189,7 @@ public class ItensTest {
 
 	private void excluirDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
 			Class<?> controller, String metodo) throws Exception {
-		assertTrue(durante(dono, outra -> {
+		assertTrue(durante(outra -> {
 			outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
 			outra.persist(campoDaOutra);
 		}, controller, metodo, dono.getId()).sucesso());
@@ -206,30 +206,40 @@ public class ItensTest {
 				PlanRiskItemController.class, "deletePlanRiskItem");
 	}
 
-	@Test
-	public void itemESubitemDaPoliticaSaoCriadosComOsCamposOuNaoSaoCriados() {
-		Item item = new Item();
-		item.setName("Item");
-		item.setPolicy(massa.um(Policy.class));
-		item.setFieldItem(Arrays.asList(campo("um"), campo(null)));
-		assertEquals(400, cenario.executar(ItemController.class, "saveItem", item).status());
-		assertEquals(0, ativos(Item.class));
-		item.setFieldItem(Arrays.asList(campo("um"), campo("dois")));
-		assertTrue(cenario.executar(ItemController.class, "saveItem", item).sucesso());
-		assertEquals(1, ativos(Item.class));
-		assertEquals(2, ativos(FieldItem.class));
+	/** As telas mandam só o id do registro acima. */
+	private Resposta criar(Class<?> controller, String metodo, String parametro, String dono, Long idDoDono, String campos) {
+		cenario.novaRequisicao();
+		return cenario.enviarJson(controller, metodo, "{\"" + parametro + "\":{\"name\":\"Novo\",\"" + dono + "\":{\"id\":" + idDoDono + "},"
+				+ campos + "}}");
+	}
 
-		SubItem subitem = new SubItem();
-		subitem.setName("Subitem");
-		subitem.setItem(cenario.dao().exists(item.getId(), Item.class));
-		FieldSubItem bom = new FieldSubItem();
-		bom.setValue("um");
-		subitem.setFieldSubItem(Arrays.asList(bom, new FieldSubItem()));
-		assertEquals(400, cenario.executar(ItemController.class, "saveSubitem", subitem).status());
-		assertEquals(0, ativos(SubItem.class));
-		subitem.setFieldSubItem(Arrays.asList(bom));
-		assertTrue(cenario.executar(ItemController.class, "saveSubitem", subitem).sucesso());
-		assertEquals(1, ativos(FieldSubItem.class));
+	private void assertCriadoPorInteiroOuNao(Class<?> controller, String metodo, String parametro, String dono, Long idDoDono,
+			String lista, Class<? extends Serializable> tipo, Class<? extends Serializable> campo) {
+		String valido = "{\"name\":\"um\",\"value\":\"um\",\"isText\":true,\"description\":\"x\"}";
+		long existentes = ativos(tipo);
+		long camposExistentes = ativos(campo);
+		assertEquals(metodo, 400,
+				criar(controller, metodo, parametro, dono, idDoDono, "\"" + lista + "\":[" + valido + ",{}]").status());
+		assertEquals(metodo, 400, criar(controller, metodo, parametro, dono, 999L, "\"" + lista + "\":[" + valido + "]").status());
+		assertEquals(metodo, existentes, ativos(tipo));
+		assertEquals(metodo, camposExistentes, ativos(campo));
+
+		Resposta resposta = criar(controller, metodo, parametro, dono, idDoDono, "\"" + lista + "\":[" + valido + "," + valido + "]");
+		assertTrue(metodo + ": " + resposta, resposta.sucesso());
+		assertEquals(metodo, existentes + 1, ativos(tipo));
+		assertEquals(metodo, camposExistentes + 2, ativos(campo));
+	}
+
+	@Test
+	public void itensESubitensSaoCriadosComOsCamposOuNaoSaoCriados() {
+		assertCriadoPorInteiroOuNao(ItemController.class, "saveItem", "item", "policy", massa.um(Policy.class).getId(),
+				"fieldItem", Item.class, FieldItem.class);
+		assertCriadoPorInteiroOuNao(ItemController.class, "saveSubitem", "subitem", "item", massa.um(Item.class).getId(),
+				"fieldSubItem", SubItem.class, FieldSubItem.class);
+		assertCriadoPorInteiroOuNao(PlanRiskItemController.class, "saveItem", "planRiskItem", "planRisk",
+				massa.um(PlanRisk.class).getId(), "planRiskItemField", PlanRiskItem.class, PlanRiskItemField.class);
+		assertCriadoPorInteiroOuNao(PlanRiskItemController.class, "saveSubItem", "planRiskSubItem", "planRiskItem",
+				massa.um(PlanRiskItem.class).getId(), "planRiskSubItemField", PlanRiskSubItem.class, PlanRiskSubItemField.class);
 	}
 
 	@Test

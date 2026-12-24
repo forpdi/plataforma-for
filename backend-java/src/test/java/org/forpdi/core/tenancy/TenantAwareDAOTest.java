@@ -27,6 +27,9 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.planning.fields.schedule.ScheduleInstance;
 import org.forpdi.planning.fields.schedule.ScheduleValues;
 import org.forpdi.testes.Massa;
+import org.forrisco.core.item.FieldItem;
+import org.forrisco.core.item.Item;
+import org.forrisco.core.policy.Policy;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.risk.Risk;
 import org.hibernate.criterion.Restrictions;
@@ -259,5 +262,54 @@ public class TenantAwareDAOTest {
 	public void semInstituicaoNaoHaRegistrosAcessiveis() {
 		Long id = massaA.um(PlanMacro.class).getId();
 		assertNull(cenario.em(null).executarBS(HibernateDAO.class).exists(id, PlanMacro.class));
+	}
+
+	private static Item itemDa(Long politica) {
+		Policy referencia = new Policy();
+		referencia.setId(politica);
+		Item item = new Item();
+		item.setName("Item");
+		item.setPolicy(referencia);
+		return item;
+	}
+
+	private static FieldItem campoDe(Item item) {
+		FieldItem campo = new FieldItem();
+		campo.setName("Campo");
+		campo.setValue("x");
+		campo.setItem(item);
+		return campo;
+	}
+
+	/** O JSON só traz o id do registro acima, e o campo novo aponta para um item também novo. */
+	@Test
+	public void filhoDeUmRegistroNovoEhConferidoPelaInclusaoDele() {
+		Long deA = massaA.um(Policy.class).getId();
+		Long deB = massaB.um(Policy.class).getId();
+		HibernateDAO dao = daoDeA();
+		Item item = itemDa(deA);
+		dao.persist(item);
+		dao.persist(campoDe(item));
+		assertRecusa(() -> daoDeA().persist(itemDa(deB)));
+		assertRecusa(() -> daoDeA().persist(campoDe(itemDa(deA)))); // o item nunca foi incluído
+		assertRecusa(() -> {
+			HibernateDAO outro = daoDeA();
+			Item trocado = itemDa(deA);
+			outro.persist(trocado);
+			trocado.setPolicy(itemDa(deB).getPolicy());
+			outro.persist(campoDe(trocado));
+		});
+		cenario.novaRequisicao();
+		assertEquals(2, cenario.dao().newCriteria(Item.class).list().size());
+		assertEquals(1, cenario.dao().newCriteria(FieldItem.class).list().size());
+	}
+
+	private static void assertRecusa(Runnable gravacao) {
+		try {
+			gravacao.run();
+		} catch (RuntimeException esperada) {
+			return;
+		}
+		fail("Deveria recusar");
 	}
 }

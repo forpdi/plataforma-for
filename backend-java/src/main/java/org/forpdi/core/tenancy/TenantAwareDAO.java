@@ -82,6 +82,8 @@ public class TenantAwareDAO extends HibernateDAO {
 	private final Map<String, Long> attributeOwners = new HashMap<String, Long>();
 	/** Registros da instituição atual lidos ou incluídos nesta requisição. */
 	private final Set<Object> verified = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+	/** Os que foram incluídos. O dono deles pode ser só o id que veio no JSON, sem a instituição. */
+	private final Set<Object> created = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 
 	@Deprecated
 	protected TenantAwareDAO() {
@@ -321,6 +323,7 @@ public class TenantAwareDAO extends HibernateDAO {
 			this.checkOwner(session, entity, type);
 		});
 		this.verified.add(entity);
+		this.created.add(entity);
 	}
 
 	/** Chamado antes de cada UPDATE e DELETE. O registro precisa ter sido lido nesta requisição. */
@@ -404,7 +407,7 @@ public class TenantAwareDAO extends HibernateDAO {
 		if (this.companyId == null) {
 			throw new TenantViolationException("Não há instituição definida para gravar " + type.getSimpleName() + ".");
 		}
-		Long owner = TenantOwnership.companyOf(this.withLoadedOwner(session, entity, type), this::companyOfAttribute);
+		Long owner = this.ownerOf(session, entity, type);
 		if (!this.companyId.equals(owner)) {
 			throw this.violation(type, "novo");
 		}
@@ -414,9 +417,10 @@ public class TenantAwareDAO extends HibernateDAO {
 	 * As associações recebidas no JSON só têm o id preenchido. Depois de conferidas
 	 * pelo {@link #checkReferences}, basta uma delas para saber a instituição.
 	 */
-	private Object withLoadedOwner(SessionImplementor session, Object entity, Class<?> type) {
-		if (TenantOwnership.companyOf(entity, this::companyOfAttribute) != null) {
-			return entity;
+	private Long ownerOf(SessionImplementor session, Object entity, Class<?> type) {
+		Long owner = TenantOwnership.companyOf(entity, this::companyOfAttribute);
+		if (owner != null) {
+			return owner;
 		}
 		ClassMetadata metadata = session.getFactory().getClassMetadata(type);
 		Type[] types = metadata.getPropertyTypes();
@@ -425,12 +429,16 @@ public class TenantAwareDAO extends HibernateDAO {
 			if (types[i].isEntityType() && TenantOwnership.isOwned(types[i].getReturnedClass())) {
 				Serializable id = this.identifierOf(session, metadata.getPropertyValue(entity, names[i]));
 				Object loaded = this.find(types[i].getReturnedClass(), (Long) id);
-				if (loaded != null && TenantOwnership.companyOf(loaded, this::companyOfAttribute) != null) {
-					return loaded;
+				if (this.created.contains(loaded)) {
+					return this.companyId; // conferido na inclusão, como um item e os campos dele
+				}
+				owner = loaded == null ? null : TenantOwnership.companyOf(loaded, this::companyOfAttribute);
+				if (owner != null) {
+					return owner;
 				}
 			}
 		}
-		return entity;
+		return null;
 	}
 
 	private void checkReferences(SessionImplementor session, Object entity, EntityEntry entry) {
