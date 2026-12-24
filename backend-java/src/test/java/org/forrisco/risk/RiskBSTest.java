@@ -1,14 +1,28 @@
 package org.forrisco.risk;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.junit.Rule;
 import org.junit.Test;
 
 public class RiskBSTest {
 
 	private static final long HORA = 1000 * 60 * 60;
+
+	@Rule
+	public Cenario cenario = new Cenario();
 
 	private static int situacao(String periodicidade, long horas) {
 		return RiskBS.riskState(periodicidade, new Date(System.currentTimeMillis() - horas * HORA));
@@ -31,5 +45,30 @@ public class RiskBSTest {
 		assertEquals(0, situacao("Diária", 16));
 		assertEquals(1, situacao("Diária", 18));
 		assertEquals(2, situacao("Diária", 25));
+	}
+
+	@Test
+	public void incidentesSaoContadosSoNaInstituicao() {
+		Company a = cenario.instituicao("A");
+		Company b = cenario.instituicao("B");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		User ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		Massa deA = new Massa(cenario, a, ana);
+		Long incidente = deA.um(Incident.class).getId();
+		Incident excluido = deA.novo(Incident.class);
+		excluido.setDeleted(true);
+		cenario.salvar(excluido);
+		Long deB = new Massa(cenario, b, cenario.membro("bia@b.edu.br", b, AccessLevels.COLABORATOR)).um(Incident.class).getId();
+		cenario.como(ana);
+		assertIncidentes(1, Arrays.asList(incidente, excluido.getId(), deB), 1);
+		assertIncidentes(0, Arrays.asList(deB), 2);
+		assertIncidentes(0, Collections.emptyList(), 1);
+	}
+
+	private void assertIncidentes(int total, List<Long> ids, int pagina) {
+		Resposta resposta = cenario.executar(RiskController.class, "listIncidentsPaginated", ids, pagina, 5);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(resposta.toString(), total, resposta.json().get("total").getAsInt());
+		assertEquals(resposta.toString(), total, resposta.json().getAsJsonArray("data").size());
 	}
 }

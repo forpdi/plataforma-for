@@ -36,6 +36,7 @@ import org.hibernate.criterion.Restrictions;
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
+import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
 /**
  * @author Matheus Nascimento
@@ -533,21 +534,23 @@ public class RiskBS extends HibernateBusiness {
 
 		PaginatedList<Incident> results = new PaginatedList<Incident>();
 
-		Criteria criteria = this.dao.newCriteria(Incident.class);
-		criteria.setFirstResult((page - 1) * pageSize);
-		criteria.setMaxResults(pageSize).addOrder(Order.asc("description"));
-		criteria.add(Restrictions.in("id", incidentsId));
-
-		Criteria counting = this.dao.newCriteria(Incident.class);
-		counting.add(Restrictions.in("id", incidentsId));
-		counting.setProjection(Projections.countDistinct("id"));
-
-		List<Incident> findCriteria = this.dao.findByCriteria(criteria, Incident.class);
-
-		results.setList(findCriteria);
-		results.setTotal((Long) counting.uniqueResult());
+		if (GeneralUtils.isEmpty(incidentsId)) {
+			results.setList(new ArrayList<>());
+			results.setTotal(0L);
+			return results;
+		}
+		results.setList(this.filter.filterAndList(this.incidentsById(incidentsId).setFirstResult((page - 1) * pageSize)
+				.setMaxResults(pageSize).addOrder(Order.asc("description")), Incident.class, "policy.company"));
+		results.setTotal((Long) this.filter.filterAndFind(
+				this.incidentsById(incidentsId).setProjection(Projections.countDistinct("id")), "policy.company"));
 
 		return results;
+	}
+
+	private Criteria incidentsById(List<Long> ids) {
+		return this.dao.newCriteria(Incident.class).add(Restrictions.in("id", ids)).add(Restrictions.eq("deleted", false))
+				.createAlias("risk", "risk").createAlias("risk.unit", "unit").createAlias("unit.planRisk", "planRisk")
+				.createAlias("planRisk.policy", "policy");
 	}
 
 	// recuperar o risklevel do risco
