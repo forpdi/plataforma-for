@@ -10,6 +10,7 @@ import { Router, Route, IndexRedirect, IndexRoute, hashHistory } from 'react-rou
 import Messages from 'forpdi/jsx/core/util/Messages.jsx';
 import { explainErrors } from 'forpdi/jsx/core/util/ajax.js';
 
+import createElement from "forpdi/jsx/core/util/routes.js";
 import Application from 'forpdi/jsx/Application.jsx';
 import ForPDIApplication from 'forpdi/jsx/ForPDI.jsx';
 import ForRiscoApplication from 'forpdi/jsx/ForRisco.jsx';
@@ -93,7 +94,7 @@ Toastr.options.timeOut = 4000;
 Toastr.options.extendedTimeOut = 8000;
 
 ReactDOM.render((
-	<Router history={hashHistory}>
+	<Router history={hashHistory} createElement={createElement}>
 		<Route path="/login" component={Login} />
 		<Route path="/comunidade" component={Community} />
 		<Route path="/recover-password" component={RecoverPassword} />
