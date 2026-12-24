@@ -59,3 +59,8 @@ test("todo campo com máscara é lido sem os sublinhados", () => {
 	assert.deepEqual(linhas(/getRawValue\(/).map((linha) => linha.split(":")[0]), ["jsx/core/util/string.js"]);
 	assert.equal(linhas(/maskedText\(el\.mask\)/).length, 5);
 });
+
+test("a recuperação de senha mostra a mensagem do servidor sem emendas", () => {
+	const tela = readFileSync("jsx/core/view/user/RecoverPassword.jsx", "utf8");
+	assert.match(tela, /\n\s*model\.message \+ " " \+ Messages\.get\("label\.recoveryPasswordRecoverySpam"\),/);
+});

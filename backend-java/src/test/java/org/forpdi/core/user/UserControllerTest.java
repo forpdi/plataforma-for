@@ -247,6 +247,17 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void senhaTrocadaPeloAdministradorSoValeNaInstituicaoDele() throws Exception {
+		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
+		User leo = cenario.membro("leo@exemplo.br", a, AccessLevels.COLABORATOR);
+		cenario.em(dominioA).como(chefe);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(leo, 15, "senha-do-chefe")).sucesso());
+		cenario.vincular(leo, b, AccessLevels.COLABORATOR);
+		assertRecusada(entrar(dominioB, "senha-do-chefe"));
+		assertTrue(entrar(dominioA, "senha-do-chefe").sucesso());
+	}
+
+	@Test
 	public void aPropriaContaSoTrocaEmailESenhaPeloPerfil() {
 		definirSenha(chefe, "senha-atual");
 		cenario.como(chefe);
@@ -278,6 +289,7 @@ public class UserControllerTest {
 
 		convidada = ler(convidada);
 		assertTrue(convidada.isActive());
+		assertNull("O telefone em branco não pode impedir o próximo cadastro", convidada.getCellphone());
 		assertEquals("01/01/1980", BrazilianDate.format(convidada.getBirthdate()));
 		assertTrue(PasswordHasher.matches("senha-da-convidada", convidada.getPassword()));
 		assertRecusada(cenario.executar(CONTROLLER, "registerUser", cadastro(), "01/01/1980", token));
@@ -291,7 +303,7 @@ public class UserControllerTest {
 		User dados = new User();
 		dados.setName("Convidada");
 		dados.setCpf("123.456.789-09");
-		dados.setCellphone("(35) 999999999");
+		dados.setCellphone("");
 		dados.setPassword("senha-da-convidada");
 		return dados;
 	}
