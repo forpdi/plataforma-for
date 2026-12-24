@@ -42,7 +42,6 @@ class InitialAccounts {
 			admin.setEmail(ADMIN_EMAIL);
 			admin.setName("Administrador ForPDI");
 			admin.setCreation(new Date());
-			admin.setActive(true);
 			admin.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
 			this.replacePassword(admin, this.initialPassword());
 		} else if (PasswordHasher.matches(PUBLISHED_PASSWORD, admin.getPassword())) {

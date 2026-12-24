@@ -89,6 +89,17 @@ public class InitialAccountsTest {
 				PasswordHasher.matches("senha-pessoal", buscar("everton@forpdi.org").getPassword()));
 	}
 
+	@Test
+	public void administradorQueJaTrocouASenhaTambemEhAtivado() {
+		User admin = cenario.usuario(InitialAccounts.ADMIN_EMAIL, AccessLevels.SYSTEM_ADMIN);
+		admin.setPassword(PasswordHasher.hash("senha-pessoal"));
+		admin.setActive(false);
+		cenario.dao().persist(admin);
+		iniciar();
+		assertTrue(buscar(InitialAccounts.ADMIN_EMAIL).isActive());
+		assertTrue(PasswordHasher.matches("senha-pessoal", buscar(InitialAccounts.ADMIN_EMAIL).getPassword()));
+	}
+
 	private Long senhaDe(User user) {
 		cenario.novaRequisicao();
 		return cenario.dao().exists(user.getId(), User.class).getPasswordCompany();
