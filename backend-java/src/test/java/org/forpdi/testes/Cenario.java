@@ -1,0 +1,453 @@
+package org.forpdi.testes;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.enterprise.context.ApplicationScoped;
+import javax.enterprise.inject.Instance;
+import javax.enterprise.inject.spi.CDI;
+import javax.enterprise.inject.spi.CDIProvider;
+import javax.inject.Inject;
+import javax.servlet.ServletContext;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.company.CompanyUser;
+import org.forpdi.core.user.User;
+import org.forpdi.core.event.Current;
+import org.forpdi.core.user.UserBS;
+import org.forpdi.core.user.auth.UserAccessToken;
+import org.forpdi.core.user.auth.UserSession;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.core.user.authz.Permission;
+import org.forpdi.core.user.authz.PermissionInterceptor;
+import org.forpdi.core.user.authz.UserPermission;
+import org.forpdi.system.factory.CalculationEnumConverter;
+import org.forpdi.system.factory.GsonBrazilianDateConverter;
+import org.mockito.Mockito;
+
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonSerializer;
+
+import br.com.caelum.vraptor.Result;
+import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
+import br.com.caelum.vraptor.controller.ControllerMethod;
+import br.com.caelum.vraptor.controller.DefaultControllerMethod;
+import br.com.caelum.vraptor.core.InterceptorStack;
+import br.com.caelum.vraptor.http.Parameter;
+import br.com.caelum.vraptor.http.ParanamerNameProvider;
+import br.com.caelum.vraptor.interceptor.DefaultTypeNameExtractor;
+import br.com.caelum.vraptor.serialization.JSONSerialization;
+import br.com.caelum.vraptor.serialization.Serializee;
+import br.com.caelum.vraptor.serialization.gson.GsonBuilderWrapper;
+import br.com.caelum.vraptor.serialization.gson.GsonJSONSerialization;
+import br.com.caelum.vraptor.serialization.gson.GsonSerializerBuilder;
+import br.com.caelum.vraptor.util.test.MockInstanceImpl;
+import br.com.caelum.vraptor.view.Results;
+
+/**
+ * Executa os controllers reais, com os BS reais, contra o {@link BancoDeTeste},
+ * passando antes pelo {@link PermissionInterceptor}. Cada chamada equivale a uma
+ * requisição: sessão nova do Hibernate e objetos novos.
+ */
+public class Cenario extends BancoDeTeste {
+
+	/** O CDI só aceita um provider por JVM; ele delega para o cenário em execução. */
+	private static Cenario atual;
+
+	static {
+		registrarCDI();
+	}
+
+	private final Map<Class<?>, Object> fixos = new HashMap<>();
+	private final Map<String, String> cabecalhos = new HashMap<>();
+	private Map<Class<?>, Object> escopo = new HashMap<>();
+	private Long dominioId;
+	private UserSession sessao;
+	private String ip = "10.0.0.1";
+	private HttpServletRequest request;
+	private HttpServletResponse response;
+	private StringWriter corpo;
+	private int status;
+	private int sequencia = 0;
+
+	@Override
+	protected void before() {
+		super.before();
+		this.anonimo();
+		this.iniciarRequisicao();
+		atual = this;
+	}
+
+	// ---------------------------------------------------------------- massa de dados
+
+	public Company instituicao(String nome) {
+		Company company = new Company();
+		company.setName(nome);
+		company.setLogo("logo.png");
+		return this.salvar(company);
+	}
+
+	public CompanyDomain dominio(Company company, String host) {
+		CompanyDomain domain = new CompanyDomain();
+		domain.setCompany(company);
+		domain.setHost(host);
+		domain.setBaseUrl("https://" + host + "/");
+		return this.salvar(domain);
+	}
+
+	public User usuario(String email, AccessLevels nivelGlobal) {
+		User user = new User();
+		user.setName("Usuário " + email);
+		user.setEmail(email);
+		user.setCpf("cpf-" + (++this.sequencia));
+		user.setCellphone("cel-" + this.sequencia);
+		user.setActive(true);
+		user.setAccessLevel(nivelGlobal.getLevel());
+		return this.salvar(user);
+	}
+
+	public CompanyUser vincular(User user, Company company, AccessLevels nivel) {
+		CompanyUser vinculo = new CompanyUser();
+		vinculo.setUser(user);
+		vinculo.setCompany(company);
+		vinculo.setAccessLevel(nivel.getLevel());
+		return this.salvar(vinculo);
+	}
+
+	public User membro(String email, Company company, AccessLevels nivel) {
+		User user = this.usuario(email, AccessLevels.NONE);
+		this.vincular(user, company, nivel);
+		return user;
+	}
+
+	public void conceder(User user, Company company, Class<? extends Permission> permissao) {
+		UserPermission permission = new UserPermission();
+		permission.setUser(user);
+		permission.setCompany(company);
+		permission.setPermission(permissao.getCanonicalName());
+		permission.setRevoked(false);
+		this.salvar(permission);
+	}
+
+	// ---------------------------------------------------------------- contexto da requisição
+
+	public Cenario em(CompanyDomain domain) {
+		this.dominioId = domain == null ? null : domain.getId();
+		if (domain != null) {
+			this.cabecalho("Host", domain.getHost());
+		}
+		return this;
+	}
+
+	public Cenario anonimo() {
+		this.sessao = new UserSession();
+		return this;
+	}
+
+	/** Autentica o usuário no domínio atual, com o nível e as permissões gravados no banco. */
+	public Cenario como(User user) {
+		this.iniciarRequisicao();
+		UserAccessToken token = new UserAccessToken();
+		token.setToken("sessao-" + user.getId());
+		token.setUser(this.dao().exists(user.getId(), User.class));
+		token.setCreation(new Date());
+		token.setCreationIp(this.ip);
+		token.setExpiration(new Date(System.currentTimeMillis() + 3600000L));
+		UserBS bs = this.obter(UserBS.class);
+		List<String> permissoes = new ArrayList<>();
+		for (UserPermission permission : bs.retrievePermissions(token.getUser())) {
+			permissoes.add(permission.getPermission());
+		}
+		this.sessao = new UserSession();
+		definir(this.sessao, "accessToken", token);
+		definir(this.sessao, "permissions", permissoes);
+		definir(this.sessao, "accessLevel", bs.retrieveAccessLevel(token.getUser()));
+		return this;
+	}
+
+	public Cenario cabecalho(String nome, String valor) {
+		this.cabecalhos.put(nome, valor);
+		return this;
+	}
+
+	public Cenario ip(String ip) {
+		this.ip = ip;
+		return this;
+	}
+
+	/** Substitui uma dependência em todas as requisições do cenário. */
+	public <T> T fixar(Class<T> tipo, T objeto) {
+		this.fixos.put(tipo, objeto);
+		return objeto;
+	}
+
+	public UserSession sessao() {
+		return this.sessao;
+	}
+
+	public HttpServletRequest request() {
+		return this.request;
+	}
+
+	// ---------------------------------------------------------------- execução
+
+	/** Chama o método do controller com os argumentos já convertidos. */
+	public Resposta executar(Class<?> controller, String metodo, Object... args) {
+		this.iniciarRequisicao();
+		return this.invocar(controller, metodo(controller, metodo, args.length), args);
+	}
+
+	/** Chama o método convertendo o JSON nos parâmetros, como faz o VRaptor. */
+	public Resposta enviarJson(Class<?> controller, String metodo, String json, Object... argsDaUrl) {
+		this.iniciarRequisicao();
+		Method method = metodo(controller, metodo, -1);
+		JsonObject raiz = new JsonParser().parse(json).getAsJsonObject();
+		Parameter[] parametros = new ParanamerNameProvider().parametersFor(method);
+		Object[] args = new Object[parametros.length];
+		int daUrl = 0;
+		for (int i = 0; i < parametros.length; i++) {
+			JsonElement valor = raiz.get(parametros[i].getName());
+			if (valor != null) {
+				args[i] = gsonWrapper().create().fromJson(valor, parametros[i].getParameterizedType());
+			} else if (daUrl < argsDaUrl.length) {
+				args[i] = argsDaUrl[daUrl++];
+			} else if (method.getParameterTypes()[i].isPrimitive()) {
+				throw new IllegalArgumentException("Falta o parâmetro " + parametros[i].getName());
+			}
+		}
+		return this.invocar(controller, method, args);
+	}
+
+	private Resposta invocar(Class<?> controller, Method method, Object[] args) {
+		ControllerMethod controllerMethod = DefaultControllerMethod.instanceFor(controller, method);
+		PermissionInterceptor permissoes = this.obter(PermissionInterceptor.class);
+		final boolean[] liberado = { !permissoes.accepts(controllerMethod) };
+		if (!liberado[0]) {
+			permissoes.intercept(new InterceptorStack() {
+				@Override
+				public void next(ControllerMethod metodo, Object instancia) {
+					liberado[0] = true;
+				}
+
+				@Override
+				public void start() {
+					liberado[0] = true;
+				}
+			}, controllerMethod, null);
+		}
+		if (liberado[0]) {
+			try {
+				method.setAccessible(true);
+				method.invoke(this.obter(controller), args);
+			} catch (InvocationTargetException ex) {
+				throw new AssertionError("O controller lançou uma exceção", ex.getCause());
+			} catch (IllegalAccessException ex) {
+				throw new AssertionError(ex);
+			}
+		}
+		Resposta resposta = new Resposta(this.status, this.corpo.toString());
+		this.novaRequisicao();
+		return resposta;
+	}
+
+	private static Method metodo(Class<?> controller, String nome, int quantidade) {
+		Method encontrado = null;
+		for (Method method : controller.getDeclaredMethods()) {
+			if (method.getName().equals(nome) && !method.isSynthetic()
+					&& (quantidade < 0 || method.getParameterTypes().length == quantidade)) {
+				if (encontrado != null) {
+					throw new IllegalArgumentException("Método ambíguo: " + nome);
+				}
+				encontrado = method;
+			}
+		}
+		if (encontrado == null) {
+			throw new IllegalArgumentException("Método não encontrado: " + controller.getSimpleName() + "." + nome);
+		}
+		return encontrado;
+	}
+
+	// ---------------------------------------------------------------- injeção de dependências
+
+	/** Obtém um componente da aplicação com as dependências injetadas. */
+	@SuppressWarnings("unchecked")
+	public <T> T obter(Class<T> tipo) {
+		if (tipo == HibernateDAO.class) {
+			return (T) this.dao();
+		}
+		if (tipo == SessionManager.class) {
+			return (T) this.sessionManager();
+		}
+		if (tipo == UserSession.class) {
+			return (T) this.sessao;
+		}
+		if (tipo == GsonSerializerBuilder.class) {
+			return (T) gsonWrapper();
+		}
+		if (this.fixos.containsKey(tipo)) {
+			return (T) this.fixos.get(tipo);
+		}
+		if (this.escopo.containsKey(tipo)) {
+			return (T) this.escopo.get(tipo);
+		}
+		Object objeto;
+		if (instanciavel(tipo)) {
+			objeto = instanciar(tipo);
+			this.escopo.put(tipo, objeto);
+			this.injetar(objeto);
+		} else {
+			objeto = Mockito.mock(tipo);
+			this.escopo.put(tipo, objeto);
+		}
+		return (T) objeto;
+	}
+
+	private void injetar(Object objeto) {
+		for (Class<?> classe = objeto.getClass(); classe != Object.class; classe = classe.getSuperclass()) {
+			for (Field campo : classe.getDeclaredFields()) {
+				if (!campo.isAnnotationPresent(Inject.class)) {
+					continue;
+				}
+				Object valor = campo.isAnnotationPresent(Current.class) ? this.dominioAtual()
+						: this.obter(campo.getType());
+				definir(objeto, campo, valor);
+			}
+		}
+	}
+
+	private CompanyDomain dominioAtual() {
+		return this.dominioId == null ? null : this.dao().exists(this.dominioId, CompanyDomain.class);
+	}
+
+	private static boolean instanciavel(Class<?> tipo) {
+		if (tipo.isInterface() || Modifier.isAbstract(tipo.getModifiers()) || Modifier.isFinal(tipo.getModifiers())
+				|| !(tipo.getName().startsWith("org.forpdi.") || tipo.getName().startsWith("org.forrisco."))
+				|| (tipo.isAnnotationPresent(ApplicationScoped.class))) {
+			return false;
+		}
+		for (Constructor<?> construtor : tipo.getDeclaredConstructors()) {
+			if (construtor.getParameterTypes().length == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Object instanciar(Class<?> tipo) {
+		try {
+			Constructor<?> construtor = tipo.getDeclaredConstructor();
+			construtor.setAccessible(true);
+			return construtor.newInstance();
+		} catch (ReflectiveOperationException ex) {
+			throw new AssertionError("Não foi possível instanciar " + tipo, ex);
+		}
+	}
+
+	/** Define um campo privado, inclusive de superclasses. */
+	public static void definir(Object objeto, String nome, Object valor) {
+		for (Class<?> classe = objeto.getClass(); classe != null; classe = classe.getSuperclass()) {
+			try {
+				definir(objeto, classe.getDeclaredField(nome), valor);
+				return;
+			} catch (NoSuchFieldException ex) {
+				// procura na superclasse
+			}
+		}
+		throw new IllegalArgumentException("Campo inexistente: " + nome);
+	}
+
+	private static void definir(Object objeto, Field campo, Object valor) {
+		try {
+			campo.setAccessible(true);
+			campo.set(objeto, valor);
+		} catch (IllegalAccessException ex) {
+			throw new AssertionError(ex);
+		}
+	}
+
+	// ---------------------------------------------------------------- infraestrutura web
+
+	private void iniciarRequisicao() {
+		this.novaRequisicao();
+		this.escopo = new HashMap<>();
+		this.status = 200;
+		this.corpo = new StringWriter();
+
+		this.request = Mockito.mock(HttpServletRequest.class);
+		HttpSession http = Mockito.mock(HttpSession.class);
+		Mockito.when(this.request.getSession()).thenReturn(http);
+		Mockito.when(this.request.getSession(Mockito.anyBoolean())).thenReturn(http);
+		Mockito.when(this.request.getRemoteAddr()).thenReturn(this.ip);
+		Mockito.when(this.request.getServletContext()).thenReturn(Mockito.mock(ServletContext.class));
+		Mockito.when(this.request.getHeader(Mockito.anyString()))
+				.thenAnswer(chamada -> this.cabecalhos.get(chamada.<String>getArgument(0)));
+
+		this.response = Mockito.mock(HttpServletResponse.class);
+		try {
+			Mockito.when(this.response.getWriter()).thenReturn(new PrintWriter(this.corpo));
+		} catch (java.io.IOException ex) {
+			throw new AssertionError(ex);
+		}
+		Mockito.doAnswer(chamada -> this.status = chamada.<Integer>getArgument(0)).when(this.response)
+				.setStatus(Mockito.anyInt());
+
+		Result result = Mockito.mock(Result.class, Mockito.RETURNS_DEEP_STUBS);
+		Mockito.doAnswer(chamada -> this.status = 404).when(result).notFound();
+		Mockito.when(result.use(Results.json())).thenAnswer(chamada -> this.serializacao());
+
+		this.escopo.put(HttpServletRequest.class, this.request);
+		this.escopo.put(HttpServletResponse.class, this.response);
+		this.escopo.put(Result.class, result);
+	}
+
+	private JSONSerialization serializacao() {
+		return new GsonJSONSerialization(this.response, new DefaultTypeNameExtractor(), gsonWrapper(),
+				Mockito.mock(br.com.caelum.vraptor.environment.Environment.class));
+	}
+
+	private static GsonBuilderWrapper gsonWrapper() {
+		List<JsonSerializer<?>> serializers = Arrays.<JsonSerializer<?>>asList(new GsonBrazilianDateConverter(),
+				new CalculationEnumConverter());
+		List<JsonDeserializer<?>> deserializers = Arrays.<JsonDeserializer<?>>asList(
+				new GsonBrazilianDateConverter(), new CalculationEnumConverter());
+		return new GsonBuilderWrapper(new MockInstanceImpl<JsonSerializer<?>>(serializers),
+				new MockInstanceImpl<JsonDeserializer<?>>(deserializers), new Serializee());
+	}
+
+	/** Atende às chamadas a CDI.current() feitas pelo código da aplicação. */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static void registrarCDI() {
+		final CDI cdi = Mockito.mock(CDI.class);
+		Mockito.when(cdi.select(Mockito.any(Class.class))).thenAnswer(chamada -> {
+			Instance instancia = Mockito.mock(Instance.class);
+			Object objeto = atual.obter(chamada.<Class<?>>getArgument(0));
+			Mockito.when(instancia.get()).thenReturn(objeto);
+			return instancia;
+		});
+		CDI.setCDIProvider(new CDIProvider() {
+			@Override
+			public CDI<Object> getCDI() {
+				return cdi;
+			}
+		});
+	}
+}
