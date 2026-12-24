@@ -1130,33 +1130,23 @@ public class RiskController extends AbstractController {
 				this.fail("O risco solicitado não foi encontrado.");
 				return;
 			} 
-			
+			this.transactions.runExclusively(risk, () -> {
 				this.riskBS.deleteAPS(risk);
-				
-				PaginatedList<Monitor> monitors = this.riskBS.listMonitorByRisk(risk);
-				PaginatedList<Incident> incidents = this.riskBS.listIncidentsByRisk(risk);
-				PaginatedList<Contingency> contingencies = this.riskBS.listContingenciesByRisk(risk);
-				PaginatedList<PreventiveAction> actions = this.riskBS.listPreventiveActionByRisk(risk);
-			
-				 for(Monitor monitor : monitors.getList()) {
-					 this.riskBS.delete(monitor);
-				 }
-				 
-				 for(Incident incident : incidents.getList()) {
-					 this.riskBS.delete(incident);
-				 }
-				 
-				 for(Contingency contingency : contingencies.getList()) {
-					 this.riskBS.delete(contingency);
-				 }
-				 
-				 for( PreventiveAction action : actions.getList()) {
-					 this.riskBS.delete(action);
-				 }
-				 
-			 
-				 this.riskBS.delete(risk);
-				 this.success(risk);
+				for (Monitor monitor : this.riskBS.listMonitorByRisk(risk).getList()) {
+					this.riskBS.delete(monitor);
+				}
+				for (Incident incident : this.riskBS.listIncidentsByRisk(risk).getList()) {
+					this.riskBS.delete(incident);
+				}
+				for (Contingency contingency : this.riskBS.listContingenciesByRisk(risk).getList()) {
+					this.riskBS.delete(contingency);
+				}
+				for (PreventiveAction action : this.riskBS.listPreventiveActionByRisk(risk).getList()) {
+					this.riskBS.delete(action);
+				}
+				this.riskBS.delete(risk);
+			});
+			this.success(risk);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
 			this.fail(ex);

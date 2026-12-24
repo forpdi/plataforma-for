@@ -89,8 +89,10 @@ public class PolicyController extends AbstractController {
 			}
 			policy.setCompany(this.domain.getCompany());
 			policy.setId(null);
-			this.policyBS.save(policy);
-			this.riskBS.saveRiskLevel(policy);
+			this.transactions.run(() -> {
+				this.policyBS.save(policy);
+				this.riskBS.saveRiskLevel(policy);
+			});
 			this.success(policy);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -224,26 +226,19 @@ public class PolicyController extends AbstractController {
 				this.fail("Impossível excluir política com Plano(s) de Risco vinculado(s)");
 			}else {
 
-				PaginatedList<Item> itens = this.itemBS.listItensByPolicy(policy);
-
-				for(Item item : itens.getList()){
-
-					PaginatedList<FieldItem> fields = this.itemBS.listFieldsByItem(item);
-					for(FieldItem field : fields.getList()){
-						this.itemBS.delete(field);
+				this.transactions.runExclusively(policy, () -> {
+					for (Item item : this.itemBS.listItensByPolicy(policy).getList()) {
+						for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
+							this.itemBS.delete(field);
+						}
+						this.itemBS.deleteSubitens(item);
+						this.itemBS.delete(item);
 					}
-					
-					this.itemBS.deleteSubitens(item);
-
-					this.itemBS.delete(item);
-				}
-
-				for(RiskLevel riskLevel : riskLevels.getList()){
-					this.riskBS.delete(riskLevel);
-				}
-
-				//policy.setDeleted(true);
-				this.policyBS.delete(policy);
+					for (RiskLevel riskLevel : riskLevels.getList()) {
+						this.riskBS.delete(riskLevel);
+					}
+					this.policyBS.delete(policy);
+				});
 				this.archives.deleteReleased();
 				this.success();
 			}

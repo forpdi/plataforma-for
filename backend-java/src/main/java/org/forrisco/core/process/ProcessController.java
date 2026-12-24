@@ -1,5 +1,6 @@
 package org.forrisco.core.process;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -74,29 +75,22 @@ public class ProcessController extends AbstractController{
 			}
 			process.setCompany(this.domain.getCompany());
 			process.setUnitCreator(unit);
-			this.processBS.save(process);
-
-			ProcessUnit processUnit = new ProcessUnit();
-			processUnit.setProcess(process);
-			processUnit.setUnit(unit);
-			this.processBS.save(processUnit);
-
-			if (process.getRelatedUnits() != null) {
-				for (Unit singleunit : process.getRelatedUnits()) {
-					
-					Unit relatedUnit = this.processBS.exists(singleunit.getId(), Unit.class);
-					
-					if (relatedUnit != null && !relatedUnit.isDeleted()) {
-
-						processUnit = new ProcessUnit();
-						processUnit.setProcess(process);
-						processUnit.setUnit(relatedUnit);
-						this.processBS.save(processUnit);
-			
-						sendMail(relatedUnit, unit, relatedUnit.getUser(), process);
-							
+			List<Unit> related = new ArrayList<>();
+			this.transactions.run(() -> {
+				this.processBS.save(process);
+				this.link(process, unit);
+				if (process.getRelatedUnits() != null) {
+					for (Unit requested : process.getRelatedUnits()) {
+						Unit relatedUnit = this.processBS.exists(requested.getId(), Unit.class);
+						if (relatedUnit != null && !relatedUnit.isDeleted()) {
+							this.link(process, relatedUnit);
+							related.add(relatedUnit);
+						}
 					}
 				}
+			});
+			for (Unit relatedUnit : related) {
+				this.sendMail(relatedUnit, unit, relatedUnit.getUser(), process);
 			}
 
 			this.success(process);
@@ -104,6 +98,13 @@ public class ProcessController extends AbstractController{
 			LOGGER.error("Unexpected runtime error", ex);
 			this.fail(ex);
 		}
+	}
+
+	private void link(Process process, Unit unit) {
+		ProcessUnit processUnit = new ProcessUnit();
+		processUnit.setProcess(process);
+		processUnit.setUnit(unit);
+		this.processBS.save(processUnit);
 	}
 	
 	/**

@@ -155,74 +155,76 @@ public class PlanRiskItemController extends AbstractController {
 			
 			List<PlanRiskItem> result = new ArrayList<>();
 			
-			for(PlanRiskItem planRiskItem : itens) {
-				
-				PlanRiskItem item = this.planRiskItemBS.exists(planRiskItem.getId(), PlanRiskItem.class);
-				
-				if(item == null || item.isDeleted()) {
-					//this.fail("Item não encontrado");
-					//return;
-					continue;
-				}
-				
-				planRiskItem.setId(null);
-				planRiskItem.setDescription(item.getDescription());
-				planRiskItem.setName(item.getName());
-				planRiskItem.setPlanRisk(plan);
-				
-				this.planRiskItemBS.save(planRiskItem);
-				
-				result.add(planRiskItem);
-				
-				PaginatedList<PlanRiskItemField> fields = this.planRiskItemBS.listFieldsByPlanRiskItem(item);
-				PaginatedList<PlanRiskSubItem> subitens = this.planRiskItemBS.listSubItemByItem(item);
-				
-				
-				//fields
-				for(PlanRiskItemField field :fields.getList()) {
-					
-					PlanRiskItemField f= new PlanRiskItemField();
-					f.setPlanRiskItem(planRiskItem);
-					f.setDescription(field.getDescription());
-					f.setFileLink(field.getFileLink());
-					f.setName(field.getName());
-					f.setText(field.isText());
-					f.setValue(field.getValue());
-					f.setId(null);
-					this.planRiskItemBS.save(f);
-				}
-				
-				//subitens
-				for(PlanRiskSubItem subitem :subitens.getList()) {
-					
-					PlanRiskSubItem sub = new PlanRiskSubItem();
-					
-					sub.setId(null);
-					sub.setPlanRiskItem(planRiskItem);
-					sub.setDescription(subitem.getDescription());
-					sub.setName(subitem.getName());	
-					this.planRiskItemBS.save(sub);
-					
-					//subfields
-					 PaginatedList<PlanRiskSubItemField> subfields = this.planRiskItemBS.listSubFieldsBySubItem(subitem);
-					
-					for( PlanRiskSubItemField subfield : subfields.getList()) {
-						
-						PlanRiskSubItemField sf= new PlanRiskSubItemField();
-						sf.setPlanRiskSubItem(sub);
-						sf.setDescription(subfield.getDescription());
-						sf.setFileLink(subfield.getFileLink());
-						sf.setName(subfield.getName());
-						sf.setText(subfield.isText());
-						sf.setValue(subfield.getValue());
-						sf.setId(null);
-						this.planRiskItemBS.save(sf);
+			this.transactions.run(() -> {
+				for(PlanRiskItem planRiskItem : itens) {
+
+					PlanRiskItem item = this.planRiskItemBS.exists(planRiskItem.getId(), PlanRiskItem.class);
+
+					if(item == null || item.isDeleted()) {
+						//this.fail("Item não encontrado");
+						//return;
+						continue;
 					}
-					
+
+					planRiskItem.setId(null);
+					planRiskItem.setDescription(item.getDescription());
+					planRiskItem.setName(item.getName());
+					planRiskItem.setPlanRisk(plan);
+
+					this.planRiskItemBS.save(planRiskItem);
+
+					result.add(planRiskItem);
+
+					PaginatedList<PlanRiskItemField> fields = this.planRiskItemBS.listFieldsByPlanRiskItem(item);
+					PaginatedList<PlanRiskSubItem> subitens = this.planRiskItemBS.listSubItemByItem(item);
+
+
+					//fields
+					for(PlanRiskItemField field :fields.getList()) {
+
+						PlanRiskItemField f= new PlanRiskItemField();
+						f.setPlanRiskItem(planRiskItem);
+						f.setDescription(field.getDescription());
+						f.setFileLink(field.getFileLink());
+						f.setName(field.getName());
+						f.setText(field.isText());
+						f.setValue(field.getValue());
+						f.setId(null);
+						this.planRiskItemBS.save(f);
+					}
+
+					//subitens
+					for(PlanRiskSubItem subitem :subitens.getList()) {
+
+						PlanRiskSubItem sub = new PlanRiskSubItem();
+
+						sub.setId(null);
+						sub.setPlanRiskItem(planRiskItem);
+						sub.setDescription(subitem.getDescription());
+						sub.setName(subitem.getName());	
+						this.planRiskItemBS.save(sub);
+
+						//subfields
+						 PaginatedList<PlanRiskSubItemField> subfields = this.planRiskItemBS.listSubFieldsBySubItem(subitem);
+
+						for( PlanRiskSubItemField subfield : subfields.getList()) {
+
+							PlanRiskSubItemField sf= new PlanRiskSubItemField();
+							sf.setPlanRiskSubItem(sub);
+							sf.setDescription(subfield.getDescription());
+							sf.setFileLink(subfield.getFileLink());
+							sf.setName(subfield.getName());
+							sf.setText(subfield.isText());
+							sf.setValue(subfield.getValue());
+							sf.setId(null);
+							this.planRiskItemBS.save(sf);
+						}
+
+					}
+
 				}
-				
-			}
-			
+			});
+
 			PaginatedList<PlanRiskItem> list = new PaginatedList<PlanRiskItem>();
 			list.setList(result);
 			list.setTotal((long) result.size());

@@ -160,21 +160,23 @@ public class UnitController extends AbstractController {
 
 			// Cada cópia e a unidade que deu origem a ela
 			Map<Unit, Unit> originals = new IdentityHashMap<>();
-			for (Unit requested : units) {
-				Unit unit = this.unitBS.exists(requested.getId(), Unit.class);
-				if (unit == null || unit.isDeleted()) {
-					continue;
+			this.transactions.run(() -> {
+				for (Unit requested : units) {
+					Unit unit = this.unitBS.exists(requested.getId(), Unit.class);
+					if (unit == null || unit.isDeleted()) {
+						continue;
+					}
+					Unit newUnit = this.copyUnit(unit, null, plan);
+					originals.put(newUnit, unit);
+					for (Unit subunit : this.unitBS.listSubunitByUnit(unit).getList()) {
+						originals.put(this.copyUnit(subunit, newUnit, plan), subunit);
+					}
 				}
-				Unit newUnit = this.copyUnit(unit, null, plan);
-				originals.put(newUnit, unit);
-				for (Unit subunit : this.unitBS.listSubunitByUnit(unit).getList()) {
-					originals.put(this.copyUnit(subunit, newUnit, plan), subunit);
+				for (Entry<Unit, Unit> entry : originals.entrySet()) {
+					this.duplicateProcess(entry.getValue(), entry.getKey());
+					this.duplicateRisk(entry.getValue(), entry.getKey());
 				}
-			}
-			for (Entry<Unit, Unit> entry : originals.entrySet()) {
-				this.duplicateProcess(entry.getValue(), entry.getKey());
-				this.duplicateRisk(entry.getValue(), entry.getKey());
-			}
+			});
 
 			this.success("successfully duplicated plan risk");
 		} catch (Throwable ex) {
