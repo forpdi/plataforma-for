@@ -1,7 +1,9 @@
 package org.forpdi.planning.attribute.types;
 
 import java.text.NumberFormat;
+import java.text.ParseException;
 import java.util.Date;
+import java.util.regex.Pattern;
 
 import jakarta.validation.UnexpectedTypeException;
 
@@ -30,6 +32,14 @@ public class NumberField extends AttributeType {
 	}
 
 	public static class Wrapper implements AttributeTypeWrapper {
+
+		private static final Pattern PLAIN = Pattern.compile("(\\d+|\\d{1,3}(\\.\\d{3})+)(,\\d+)?");
+
+		/** @return o número digitado na tela, com vírgula e sem símbolo, ou null se não estiver nesse formato */
+		protected static Double parsePlain(String viewValue) throws ParseException {
+			String text = viewValue.trim();
+			return PLAIN.matcher(text).matches() ? formatter().parse(text).doubleValue() : null;
+		}
 		
 		/** NumberFormat não pode ser compartilhado entre threads. */
 		private static NumberFormat formatter() {

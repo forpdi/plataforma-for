@@ -45,6 +45,10 @@ public class Currency extends AttributeType {
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
+				Double plain = parsePlain(viewValue);
+				if (plain != null) {
+					return plain;
+				}
 				// O Java 9 passou a separar o "R$" com um espaço que não quebra a linha.
 				return formatter().parse(viewValue.trim().replace(' ', NO_BREAK_SPACE)).doubleValue();
 			} catch(Exception ex) {

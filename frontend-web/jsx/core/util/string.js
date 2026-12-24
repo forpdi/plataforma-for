@@ -53,3 +53,6 @@ export default function string(value) {
 
 /** Texto digitado em um campo com máscara, sem os sublinhados das posições vazias. */
 export const maskedText = mask => mask.getRawValue().replace(/_/g, "").trim();
+
+/** O número sem o símbolo, como em "R$ 1.234,56" ou "5%", para um campo que só aceita dígitos e vírgula. */
+export const numberToEdit = text => String(text === null || text === undefined ? "" : text).replace(/[^\d,]/g, "");

@@ -32,7 +32,9 @@ public class Percentage extends AttributeType {
 		
 		/** NumberFormat não pode ser compartilhado entre threads. */
 		private static NumberFormat formatter() {
-			return NumberFormat.getPercentInstance(CoreMessages.DEFAULT_LOCALE);
+			NumberFormat format = NumberFormat.getPercentInstance(CoreMessages.DEFAULT_LOCALE);
+			format.setMaximumFractionDigits(2);
+			return format;
 		}
 		
 		@Override
@@ -43,7 +45,8 @@ public class Percentage extends AttributeType {
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
-				return formatter().parse(viewValue).doubleValue();
+				Double plain = parsePlain(viewValue);
+				return plain != null ? plain / 100 : formatter().parse(viewValue).doubleValue();
 			} catch(Exception ex) {
 				throw new UnexpectedTypeException(ex);
 			}

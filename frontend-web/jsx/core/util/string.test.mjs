@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import string, { maskedText } from "./string.js";
+import string, { maskedText, numberToEdit } from "./string.js";
 
 test("reconhece textos vazios", () => {
 	for (const vazio of [null, undefined, "", "  \t"]) {
@@ -28,4 +28,12 @@ test("campo com máscara em branco ou incompleto não envia sublinhados", () => 
 	assert.equal(maskedText(mascara("___________")), "");
 	assert.equal(maskedText(mascara("3533334444_")), "3533334444");
 	assert.equal(maskedText(mascara("35999999999")), "35999999999");
+});
+
+test("moeda e porcentagem voltam para a edição sem o símbolo", () => {
+	assert.equal(numberToEdit("R$ 1.234,56"), "1234,56");
+	assert.equal(numberToEdit("5,5%"), "5,5");
+	assert.equal(numberToEdit("12"), "12");
+	assert.equal(numberToEdit(null), "");
+	assert.equal(numberToEdit(undefined), "");
 });

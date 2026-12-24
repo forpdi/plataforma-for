@@ -17,6 +17,7 @@ import AttributeForm from "forpdi/jsx/planning/widget/attributeForm/AttributeFor
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import { numberToEdit } from "forpdi/jsx/core/util/string.js";
 //import Toastr from 'toastr';
 import moment from 'moment';
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
@@ -115,6 +116,10 @@ export default React.createClass({
 						editModeValue = value;
 					}
 
+				}
+
+				if (model.type == AttributeTypes.CURRENCY_FIELD || model.type == AttributeTypes.PERCENTAGE_FIELD) {
+					editModeValue = numberToEdit(value);
 				}
 
 				if (model.type == AttributeTypes.RESPONSIBLE_FIELD && model.attributeInstance && model.attributeInstance.valueAsNumber) {
