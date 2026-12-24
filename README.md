@@ -54,7 +54,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 
 - Backend: Java 25, WildFly 42 (Jakarta EE 10), VRaptor 4, Hibernate 5.6 e MySQL 8.4.
 - Frontend: React 15, Backbone, Flux e webpack 5.
-- Build: Maven 3.9 com JDK 17 ou mais novo, Node.js 24 e Yarn 1.22.
+- Build: Maven 3.9 ou mais novo, com JDK 17 ou mais novo, Node.js 24 e Yarn 1.22.
 
 ## Instalação sem Docker
 
