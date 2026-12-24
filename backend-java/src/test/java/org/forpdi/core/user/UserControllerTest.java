@@ -475,6 +475,16 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void importacaoRecusaEmailsQuaseIguaisAntesDeCadastrar() {
+		cenario.como(chefe);
+		Resposta resposta = cenario.executar(CONTROLLER, "importUsers", new String[] { "João", "Joao" },
+				new String[] { "joão@a.edu.br", "joao@a.edu.br" }, new Integer[] { 15, 15 });
+		assertRecusada(resposta);
+		assertTrue(resposta.toString(), resposta.corpo().contains("quase iguais"));
+		assertNull(cenario.executarBS(UserBS.class).existsByEmail("joão@a.edu.br"));
+	}
+
+	@Test
 	public void emailsSoSaoIguaisComAsMesmasLetras() {
 		assertTrue(UserBS.isSameEmail(" ANA@a.edu.br", "ana@a.edu.br"));
 		assertFalse(UserBS.isSameEmail("aná@a.edu.br", "ana@a.edu.br"));

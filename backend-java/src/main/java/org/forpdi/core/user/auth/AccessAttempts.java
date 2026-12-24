@@ -74,8 +74,12 @@ public class AccessAttempts {
 	 * cadastrado, para que as variações dele não contem como contas diferentes.
 	 */
 	static String accountKey(User user, String email) {
-		String text = String.valueOf(user == null ? email : user.getEmail());
-		return SecureTokens.digest(Normalizer.normalize(text, Normalizer.Form.NFKD)
-				.replaceAll("[\\p{M}\\p{Z}\\p{C}]", "").toLowerCase(Locale.ROOT));
+		return SecureTokens.digest(simplify(user == null ? email : user.getEmail()));
+	}
+
+	/** O texto sem acentos, espaços nem maiúsculas: o que o MySQL compara. */
+	public static String simplify(String email) {
+		return Normalizer.normalize(String.valueOf(email), Normalizer.Form.NFKD)
+				.replaceAll("[\\p{M}\\p{Z}\\p{C}]", "").toLowerCase(Locale.ROOT);
 	}
 }

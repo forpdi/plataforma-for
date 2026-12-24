@@ -1,5 +1,7 @@
 package org.forpdi.core.user;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -1030,9 +1032,15 @@ public class UserController extends AbstractController {
 				this.fail("A lista de usuários é inválida ou tem mais de " + MAX_IMPORTED_USERS + " linhas.");
 				return;
 			}
+			Map<String, String> emails = new HashMap<>();
 			for (int i = 0; i < nameList.length; i++) {
 				if (GeneralUtils.isEmpty(nameList[i]) || GeneralUtils.isEmpty(emailList[i])) {
 					this.fail("O nome e o e-mail são obrigatórios em todas as linhas.");
+					return;
+				}
+				String repeated = emails.putIfAbsent(AccessAttempts.simplify(emailList[i]), emailList[i]);
+				if (repeated != null && !UserBS.isSameEmail(repeated, emailList[i])) {
+					this.fail("Os e-mails " + repeated + " e " + emailList[i] + " são quase iguais. Confira os endereços.");
 					return;
 				}
 				if (!this.canAddUser(emailList[i], accessList[i])) {
