@@ -45,7 +45,7 @@ public class SelectPlan extends AttributeType {
 
 		@Override
 		public String fromDatabaseNumerical(Double databaseValue) {
-			return formatter().format(databaseValue);
+			return String.valueOf(databaseValue.longValue()); // é um id: com separador de milhar, não seria encontrado
 		}
 
 		@Override

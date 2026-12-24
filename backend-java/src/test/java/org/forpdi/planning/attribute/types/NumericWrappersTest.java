@@ -73,6 +73,13 @@ public class NumericWrappersTest {
 		assertNull(Percentage.upgrade(tipo, "5%", null));
 	}
 
+	/** O PDF e a tela procuram o plano por este valor. */
+	@Test
+	public void idDoPlanoNaoTemSeparadorDeMilhar() {
+		assertEquals("1234", new SelectPlan().getWrapper().fromDatabaseNumerical(1234.0));
+		assertEquals(1234, new SelectPlan().getWrapper().toDatabaseNumerical("1234"), DELTA);
+	}
+
 	/** O texto pode ter vírgula, ponto ou símbolo, conforme a tela em que foi digitado. */
 	@Test
 	public void valorDaMetaEhFormatadoPeloNumero() {
