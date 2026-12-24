@@ -12,6 +12,8 @@ import TablePagination from "forpdi/jsx/core/widget/TablePagination.jsx";
 import { MED_PAGE_SIZE } from "forpdi/jsx/core/util/const.js";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 
+const NEW_ROW = "new";
+
 export default React.createClass({
 	contextTypes: {
 		roles: React.PropTypes.object.isRequired,
@@ -25,8 +27,8 @@ export default React.createClass({
 			dataTotal: null,
 			users: [],
 			action: null,
-			newRowDisplayed: false,
-			updateRowDisplayed: false,
+			editing: null, // o id da ação em edição, ou NEW_ROW
+			attempts: 0,
 			isLoading: true,
 		}
 	},
@@ -35,17 +37,11 @@ export default React.createClass({
 		RiskStore.on('preventiveActionsListed', (response) => {
 			if (response !== null) {
 				this.setState({
-					data: _.map(response.data, (value, idx) => (
-						_.assign(value, {
-							tools: this.isPermissionedUser() ? this.renderRowTools(value.id, idx) : null,
-						})
-					)),
+					data: response.data || [],
 					dataTotal: response.total,
 					isLoading: false,
-					newRowDisplayed: false,
-					updateRowDisplayed: false,
+					editing: null,
 				});
-				this.changeAccomplishmentData();
 			}
 		}, this);
 
@@ -82,6 +78,7 @@ export default React.createClass({
 				this.getData(this.props.risk.id);
 			} else {
 				this.context.toastr.addAlertError(response.msg || "Erro ao atualizar ação de prevenção.");
+				this.setState({ attempts: this.state.attempts + 1 }); // desmarca o que não foi gravado
 			}
 		}, this);
 
@@ -150,27 +147,37 @@ export default React.createClass({
 		this.getData(this.props.risk.id, page, pageSize);
 	},
 
-	changeAccomplishmentData() {
+	edit(row) {
 		this.setState({
-			data: _.map(this.state.data, (action, idx) => (
-				_.assign(action, {
-					accomplished: this.renderAccomplishmentOnList(action.accomplished, action.id, idx),
-				})
-			)),
+			editing: row.id || NEW_ROW,
+			action: {
+				...row,
+				risk: this.props.risk,
+			},
 		});
 	},
 
 	insertNewRow() {
-		if (this.state.newRowDisplayed || this.state.updateRowDisplayed) {
-			return;
+		if (this.state.editing === null) {
+			this.edit({ user: this.state.users.length > 0 ? this.state.users[0] : null, accomplished: false });
 		}
-        const newRow = {
+	},
+
+	cancel() {
+		this.setState({ editing: null });
+	},
+
+	/** As chaves separam os campos de cada ação: a tabela reaproveitaria os da mesma posição. */
+	renderForm(row) {
+		const id = row.id || NEW_ROW;
+		return {
 			action: <VerticalInput
 				className="padding7"
 				fieldDef={{
 					name: "new-preventive-action-action",
 					type: "textarea",
 					rows: "3",
+					value: row.action,
 					onChange: this.actionChangeHandler
 				}}
 			/>,
@@ -182,18 +189,20 @@ export default React.createClass({
 						options: _.map(this.state.users, user => user.name),
 						keepValue: true,
 						renderDisplay: value => value,
+						value: row.user ? row.user.name : undefined,
 						onChange: this.userChangeHandler
 					}}
 				/>
 			},
 			accomplished: <VerticalInput
+				key={"accomplished-" + id}
 				className="padding7 accomplishment-radio"
 				fieldDef={{
 					name: "new-preventive-action-accomplishment",
 					type: "radio",
 					options: [{ label: "Sim", value: true }, { label: "Não", value: false }],
 					valueField: 'value',
-					value: false,
+					value: !!row.accomplished,
 					renderDisplay: value => value.label,
 					onClick: this.accomplishmentChangeHandler
 				}}
@@ -202,106 +211,24 @@ export default React.createClass({
 				<span
 					className="mdi mdi-check btn btn-sm btn-success"
 					title="Salvar"
-					onClick={this.newPreventiveAction}
+					onClick={row.id ? () => this.updatePreventiveAction(this.state.action) : this.newPreventiveAction}
 				/>
 				<span
 					className="mdi mdi-close btn btn-sm btn-danger"
 					title="Cancelar"
-					onClick={() =>
-						this.setState({
-							data: this.state.data.slice(1),
-							newRowDisplayed: false,
-						})
-					}
+					onClick={this.cancel}
 				/>
 			</div>,
-		}
-		const { data } = this.state;
-		data.unshift(newRow);
-        this.setState({
-			data,
-			newRowDisplayed: true,
-			action: {
-				risk: this.props.risk,
-				user: this.state.users.length > 0 ? this.state.users[0] : null,
-			},
-		});
-    },
-
-	enableUpdateMode(idx) {
-		if (this.state.updateRowDisplayed || this.state.newRowDisplayed) {
-			return;
-		}
-		const { data } = this.state;
-		const action = {
-			...data[idx],
 		};
-		data[idx] = {
-			action: <VerticalInput
-				fieldDef={{
-					name: "new-preventive-action-action",
-					type: "textarea",
-					rows: "3",
-					value: data[idx].action,
-					onChange: this.actionChangeHandler,
-				}}
-			/>,
-			user: {
-				name: <VerticalInput
-					fieldDef={{
-						name: "new-preventive-action-user",
-						type: "select",
-						options: _.map(this.state.users, user => user.name),
-						keepValue: true,
-						renderDisplay: value => value,
-						value: data[idx].user.name,
-						onChange: this.userChangeHandler
-					}}
-				/>
-			},
-			accomplished: <VerticalInput
-				className="padding7 accomplishment-radio"
-				fieldDef={{
-					name: "new-preventive-action-accomplishment",
-					type: "radio",
-					options: [{ label: "Sim", value: true }, { label: "Não", value: false }],
-					valueField: 'value',
-					value: data[idx].accomplished,
-					renderDisplay: value => value.label,
-					onClick: this.accomplishmentChangeHandler
-				}}
-			/>,
-			tools: <div className="row-tools-box">
-				<span
-					className="mdi mdi-check btn btn-sm btn-success"
-					title="Salvar"
-					onClick={() => {
-						this.updatePreventiveAction({
-							...this.state.action,
-							accomplished: this.state.action.accomplished.props.fieldDef.value,
-							tools: undefined,
-						})
-					}}
-				/>
-				<span
-					className="mdi mdi-close btn btn-sm btn-danger"
-					title="Cancelar"
-					onClick={() => {
-						const { data } = this.state;
-						data[idx] = action;
-						this.setState({
-							data,
-							updateRowDisplayed: false,
-						})
-					}}
-				/>
-			</div>,
-		}
-		this.setState({
-			data,
-			action,
-			updateRowDisplayed: true,
+	},
+
+	rows() {
+		const rows = this.state.data.map(row => row.id === this.state.editing ? this.renderForm(row) : {
+			...row,
+			accomplished: this.renderAccomplishmentOnList(row),
+			tools: this.isPermissionedUser() ? this.renderRowTools(row) : null,
 		});
+		return this.state.editing === NEW_ROW ? [this.renderForm({ user: this.state.users[0] }), ...rows] : rows;
 	},
 
 	newPreventiveAction() {
@@ -367,51 +294,43 @@ export default React.createClass({
 		this.setState({
 			action: {
 				...this.state.action,
-				accomplished: e.target.value,
+				accomplished: String(e.target.value) === "true",
 			}
 		});
 	},
 
-	updateOnAccomplishmentChange(e, idx) {
-		const { data } = this.state;
-		this.updatePreventiveAction({
-			...data[idx],
-			accomplished: e.target.value,
-		});
-
-	},
-
-	renderAccomplishmentOnList(accomplished, id, idx) {
+	renderAccomplishmentOnList(row) {
 		return (
-			this.isPermissionedUser()
+			this.isPermissionedUser() && this.state.editing === null
 				? <VerticalInput
+					key={"accomplished-" + row.id + "-" + this.state.attempts}
 					className="accomplishment-radio"
 					fieldDef={{
-						name: `new-preventive-action-accomplishment${idx}`,
+						name: "new-preventive-action-accomplishment" + row.id,
 						type: "radio",
 						options: [{ label: "Sim", value: true }, { label: "Não", value: false }],
 						valueField: 'value',
-						value: accomplished,
+						value: row.accomplished,
 						renderDisplay: value => value.label,
-						onClick: e => {this.updateOnAccomplishmentChange(e, idx)},
+						onClick: e => this.updatePreventiveAction({ ...row, accomplished: String(e.target.value) === "true" }),
 					}}
 				/>
-				: <span>{accomplished ? 'Sim' : 'Não'}</span>
+				: <span>{row.accomplished ? 'Sim' : 'Não'}</span>
 		);
 	},
 
-	renderRowTools(id, idx) {
+	renderRowTools(row) {
 		return (
 			<div className="row-tools-box">
 				<button
 					className="row-button-icon"
-					onClick={() => this.enableUpdateMode(idx)}
+					onClick={() => this.state.editing === null && this.edit(row)}
 				>
 					<span className="mdi mdi-pencil" />
 				</button>
 				<button
 					className="row-button-icon"
-					onClick={() => this.deletePreventiveAction(id)}
+					onClick={() => this.deletePreventiveAction(row.id)}
 				>
 					<span className="mdi mdi-delete" />
 				</button>
@@ -442,6 +361,7 @@ export default React.createClass({
 			sortable: false,
 			width: 100,
 		}];
+		const rows = this.rows();
 		return (
 			<div className="general-table">
 				<div className='table-outter-header'>
@@ -452,12 +372,12 @@ export default React.createClass({
 					}
                 </div>
 				<ReactTable
-					data={this.state.data}
+					data={rows}
 					columns={columns}
 					showPagination={false}
 					loading={false}
 					resizable={true}
-					pageSize={this.state.data.length}
+					pageSize={rows.length}
 					NoDataComponent={() =>
 						<div className="rt-td">
 							Nenhuma ação de prevenção cadastrada
