@@ -189,9 +189,14 @@ docker compose build
 [ ! -s ../imagens.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
 [ ! -s ../arquivos.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
 
-# O Apache só sobe depois que os anexos antigos saem da pasta pública. Se isso passar de 10 minutos ou o
-# sistema não iniciar, o comando termina com erro: veja o motivo em "docker compose logs forpdi-backend"
-# e rode de novo.
+# Tira os anexos antigos da pasta pública. Se demorar mais de 10 minutos ou o sistema não iniciar, o
+# comando termina com erro: veja o motivo em "docker compose logs forpdi-backend" e rode de novo.
+docker compose up -d --wait forpdi-backend
+
+# Confira se todos foram movidos. Os que falharam continuam na pasta pública, e as imagens entre eles
+# abririam sem login: corrija a causa e rode "docker compose restart forpdi-backend" antes de seguir.
+docker compose logs forpdi-backend | grep -iE "anexo|arquivo"
+
 docker compose up -d
 ```
 
@@ -203,7 +208,7 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
-5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Até lá, as imagens anexadas por versões anteriores ainda estariam na pasta que o Apache publica.
+5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log se todos os anexos antigos foram movidos: os que falharam continuam na pasta que o Apache publica, e as imagens entre eles abririam sem login. Corrija a causa e reinicie o WildFly antes de seguir.
 6. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima, inicie-o e feche as portas 8009, 8080, 9990 e 3306 para a rede.
 7. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
 
