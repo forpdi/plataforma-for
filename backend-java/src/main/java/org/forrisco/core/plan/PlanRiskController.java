@@ -219,7 +219,7 @@ public class PlanRiskController extends AbstractController {
 				RiskLevel level = this.riskBS.getRiskLevelByRisk(risk, policy);
 				if (level == null) {
 					throw new BusinessRuleException("A política escolhida não tem a probabilidade ou o impacto do risco \""
-							+ risk.getName() + "\".");
+							+ risk.getName() + "\". Inclua-os nela, ou cadastre o risco de novo depois da troca.");
 				}
 				risk.setRiskLevel(level);
 				this.riskBS.saveRisk(risk);
