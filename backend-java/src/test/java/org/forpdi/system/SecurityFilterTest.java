@@ -1,6 +1,8 @@
 package org.forpdi.system;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import javax.servlet.FilterChain;
 import javax.servlet.http.HttpServletRequest;
@@ -44,9 +46,28 @@ public class SecurityFilterTest {
 		}
 	}
 
+	private static boolean leitura(String caminho, String... cabecalhos) {
+		HttpServletRequest request = requisicao("GET", cabecalhos);
+		Mockito.when(request.getRequestURI()).thenReturn("/plataforma-for" + caminho);
+		return SecurityFilter.isAllowed(request);
+	}
+
 	@Test
-	public void leituraDeOutroSiteNaoEhBloqueada() {
-		assertPermitida(true, "GET", "Sec-Fetch-Site", "cross-site", "Origin", "https://outro.br");
+	public void outroSiteNaoConsultaAApi() {
+		String[] deOutroSite = { "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "no-cors" };
+		assertFalse(leitura("/api/notification/notifications", deOutroSite));
+		assertFalse(leitura("/api/file/10", deOutroSite));
+		assertTrue(leitura("/environment", deOutroSite));
+		assertTrue(leitura("/api/notification/notifications", "Sec-Fetch-Site", "same-origin"));
+		assertTrue(leitura("/api/notification/notifications"));
+	}
+
+	@Test
+	public void linkParaAnexoContinuaFuncionando() {
+		String[] navegacao = { "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "navigate" };
+		assertTrue(leitura("/api/file/10", navegacao));
+		assertFalse(leitura("/api/risk/history", navegacao));
+		assertFalse(leitura("/api/file/10/x", navegacao));
 	}
 
 	@Test

@@ -86,15 +86,17 @@ public class SecurityFilter implements Filter {
 	}
 
 	/**
-	 * Os navegadores informam a origem em toda requisição que altera dados. Quando
+	 * A API só atende às páginas do próprio endereço. Os navegadores informam a origem
+	 * em toda requisição que altera dados. Quando
 	 * nenhum destes cabeçalhos existe, o cliente não é um navegador e não carrega o
 	 * cookie de outra pessoa.
 	 */
 	static boolean isAllowed(HttpServletRequest request) {
-		if (SAFE_METHODS.contains(request.getMethod())) {
-			return true;
-		}
 		String site = request.getHeader("Sec-Fetch-Site");
+		if (SAFE_METHODS.contains(request.getMethod())) {
+			// Algumas consultas gravam dados, como a que marca as notificações como lidas.
+			return !"cross-site".equals(site) || !isApi(request) || isFileNavigation(request);
+		}
 		if (site != null) {
 			return "same-origin".equals(site) || "none".equals(site);
 		}
@@ -103,6 +105,15 @@ public class SecurityFilter implements Filter {
 			source = request.getHeader("Referer");
 		}
 		return source == null || isSameHost(source, request.getHeader("Host"));
+	}
+
+	private static boolean isApi(HttpServletRequest request) {
+		return String.valueOf(request.getRequestURI()).contains("/api/");
+	}
+
+	/** Abrir o link de um anexo recebido por e-mail continua funcionando. */
+	private static boolean isFileNavigation(HttpServletRequest request) {
+		return "navigate".equals(request.getHeader("Sec-Fetch-Mode")) && request.getRequestURI().matches(".*/api/file/\\d+");
 	}
 
 	private static boolean isSameHost(String source, String host) {
