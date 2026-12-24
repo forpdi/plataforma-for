@@ -18,6 +18,7 @@ import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -419,36 +420,28 @@ public class StructureBS extends HibernateBusiness {
 	 * @return results Lista de instâncias dos leveis.
 	 */
 	public List<StructureLevelInstance> listLevelInstancesByResponsible(List<User> users) {
-		List<StructureLevelInstance> results = new ArrayList<StructureLevelInstance>();
-		if (users.size() > 0) {
-			Criteria criteria = this.dao.newCriteria(AttributeInstance.class);
-			criteria.createAlias("attribute", "attribute", JoinType.INNER_JOIN);
-
-			Disjunction or = Restrictions.disjunction();
+		Map<Long, StructureLevelInstance> results = new LinkedHashMap<>();
+		if (!users.isEmpty()) {
+			List<String> ids = new ArrayList<>();
 			for (User user : users) {
-				or.add(Restrictions.eq("value", String.valueOf(user.getId())));
+				ids.add(String.valueOf(user.getId()));
 			}
-			criteria.add(or);
-
-			criteria.add(Restrictions.eq("deleted", false));
-			criteria.add(Restrictions.eq("attribute.deleted", false));
-			criteria.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
-			.createAlias("levelInstance", "levelInstance", JoinType.INNER_JOIN)
-			.add(Restrictions.eq("levelInstance.deleted", false));
-			List<AttributeInstance> attrInsts = this.dao.findByCriteria(criteria, AttributeInstance.class);
-
-			for (AttributeInstance attrInst : attrInsts) {
-				boolean exists = false;
-				for (StructureLevelInstance levelInst : results) {
-					if (levelInst.getId() == attrInst.getLevelInstance().getId())
-						exists = true;
-				}
-				if (!exists)
-					results.add(attrInst.getLevelInstance());
+			Criteria criteria = this.dao.newCriteria(AttributeInstance.class)
+					.createAlias("attribute", "attribute", JoinType.INNER_JOIN)
+					.createAlias("levelInstance", "levelInstance", JoinType.INNER_JOIN)
+					.createAlias("levelInstance.plan", "plan", JoinType.INNER_JOIN)
+					.createAlias("plan.parent", "macro", JoinType.INNER_JOIN)
+					.add(Restrictions.in("value", ids))
+					.add(Restrictions.eq("deleted", false))
+					.add(Restrictions.eq("attribute.deleted", false))
+					.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
+					.add(Restrictions.eq("levelInstance.deleted", false))
+					.add(Restrictions.eq("macro.company", this.domain.getCompany()));
+			for (AttributeInstance instance : this.dao.findByCriteria(criteria, AttributeInstance.class)) {
+				results.put(instance.getLevelInstance().getId(), instance.getLevelInstance());
 			}
 		}
-
-		return results;
+		return new ArrayList<>(results.values());
 	}
 
 	/**
@@ -1584,6 +1577,8 @@ public class StructureBS extends HibernateBusiness {
 		criteria.createAlias("levelInstance.level", "level", JoinType.INNER_JOIN);
 		criteria.createAlias("levelInstance.plan", "plan", JoinType.INNER_JOIN);
 		criteria.createAlias("plan.parent", "macro", JoinType.INNER_JOIN);
+		// A mesma pessoa pode ser responsável por níveis de outras instituições.
+		criteria.add(Restrictions.eq("macro.company", this.domain.getCompany()));
 		criteria.add(Restrictions.eq("macro.archived", false));
 		criteria.add(Restrictions.eq("levelInstance.deleted", false));
 		criteria.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()));
