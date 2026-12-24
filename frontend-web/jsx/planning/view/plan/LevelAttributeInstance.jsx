@@ -17,7 +17,6 @@ import AttributeForm from "forpdi/jsx/planning/widget/attributeForm/AttributeFor
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
-import { numberToEdit } from "forpdi/jsx/core/util/string.js";
 //import Toastr from 'toastr';
 import moment from 'moment';
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
@@ -109,7 +108,7 @@ export default React.createClass({
 				var editModeValue = null;
 				if (model.type == AttributeTypes.NUMBER_FIELD && value != undefined) {
 					if (model.attributeInstance) {  //&& model.attributeInstance.valueAsNumber) {
-						value = model.attributeInstance.valueAsNumber || '';
+						value = model.attributeInstance.valueAsNumber == null ? "" : model.attributeInstance.valueAsNumber;
 						editModeValue = value.toString().replace(".", ",");
 					} else {
 						value = "";
@@ -119,7 +118,9 @@ export default React.createClass({
 				}
 
 				if (model.type == AttributeTypes.CURRENCY_FIELD || model.type == AttributeTypes.PERCENTAGE_FIELD) {
-					editModeValue = numberToEdit(value);
+					// O texto gravado pode ter símbolo, vírgula ou ponto, conforme a tela em que foi digitado.
+					const number = model.attributeInstance ? model.attributeInstance.valueAsNumber : null;
+					editModeValue = number == null ? "" : number.toString().replace(".", ",");
 				}
 
 				if (model.type == AttributeTypes.RESPONSIBLE_FIELD && model.attributeInstance && model.attributeInstance.valueAsNumber) {

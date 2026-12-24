@@ -37,8 +37,9 @@ public class NumericWrappersTest {
 		assertEquals(1234.56, moeda.toDatabaseNumerical("1234,56"), DELTA);
 		assertEquals(1234.56, moeda.toDatabaseNumerical("1.234,56"), DELTA);
 		AttributeTypeWrapper porcentagem = new Percentage().getWrapper();
-		assertEquals(0.05, porcentagem.toDatabaseNumerical("5"), DELTA);
-		assertEquals(0.05, porcentagem.toDatabaseNumerical("5%"), DELTA);
+		assertEquals(5, porcentagem.toDatabaseNumerical("5"), DELTA);
+		assertEquals(5.5, porcentagem.toDatabaseNumerical("5,5 %"), DELTA);
+		assertEquals(-5, porcentagem.toDatabaseNumerical("-5%"), DELTA);
 		assertEquals("5,5%", porcentagem.fromDatabaseNumerical(porcentagem.toDatabaseNumerical("5,5")));
 		for (AttributeTypeWrapper tipo : new AttributeTypeWrapper[] { moeda, porcentagem }) {
 			for (String invalido : new String[] { "", "x", "12.34", "1,2,3" }) {

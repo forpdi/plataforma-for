@@ -37,16 +37,17 @@ public class Percentage extends AttributeType {
 			return format;
 		}
 		
+		/** O número é gravado como foi digitado: 5 em "5%", como nas metas geradas e nas colunas de tabela. */
 		@Override
 		public String fromDatabaseNumerical(Double databaseValue) {
-			return formatter().format(databaseValue);
+			return formatter().format(databaseValue / 100);
 		}
 
 		@Override
 		public Double toDatabaseNumerical(String viewValue) {
 			try {
-				Double plain = parsePlain(viewValue);
-				return plain != null ? plain / 100 : formatter().parse(viewValue).doubleValue();
+				Double plain = parsePlain(viewValue.replaceFirst("\\s*%\\s*$", ""));
+				return plain != null ? plain : formatter().parse(viewValue).doubleValue() * 100;
 			} catch(Exception ex) {
 				throw new UnexpectedTypeException(ex);
 			}
