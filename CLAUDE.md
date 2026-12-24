@@ -108,7 +108,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 - O acesso é liberado se o nível do usuário for suficiente **ou** se ele tiver qualquer uma das permissões listadas. A recusa responde 401, não 403.
 - Nível e permissões são lidos a cada requisição e valem só para a instituição atual.
 - O que o usuário pode fazer com um nível, meta ou anexo do ForPDI é decidido por `LevelAccessPolicy`. Quem é responsável por uma meta só informa o resultado dela.
-- Dados pessoais de usuários só saem para a própria pessoa e para gerentes ou quem tem permissão de ver ou administrar usuários.
+- Dados pessoais de usuários só saem para a própria pessoa, para o administrador do sistema e para gerentes ou quem tem permissão de ver ou administrar usuários. Para estes, só se a conta for exclusiva da instituição (`UserBS.isExclusiveAccount`): use `UserController.profileOf`.
 - `UserAccessPolicy` decide quem edita um usuário. Ninguém troca a senha de quem tem mais permissões, e o nível gravado em `User` só conta para o administrador do sistema: use `accessLevelIn`.
 - Uma permissão nova precisa ser registrada em `PermissionFactory` e espelhada em `frontend-web/jsx/planning/enum/PermissionsTypes.json`.
 - Permissões e tipos de atributo são gravados no banco pelo **nome canônico da classe**. Mover ou renomear essas classes quebra dados existentes.
@@ -117,7 +117,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 
 - O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
-- A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail.
+- A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail. A definida pelo administrador do sistema vale em todas.
 - Quem já tem conta em outra instituição pode ser vinculado sem aceitar. Até entrar (`CompanyUser.confirmed`), os administradores só veem nome, e-mail, foto e setor e só alteram o nível de acesso.
 - `AccessAttempts` limita as tentativas em memória, por processo. A tentativa é reservada **antes** de conferir a senha.
 - Links em e-mails e avisos são montados no servidor. Não aceite endereços da requisição.
@@ -172,6 +172,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 ### Arquivos, backup e PDF
 
 - `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, a cada inicialização, os anexos das versões anteriores.
+- Ao excluir ou trocar um registro que cita um anexo, chame `ArchiveBS.release` e, no fim da operação, `deleteReleased`, que apaga o arquivo se ninguém mais o usar. Entidade nova com `fileLink` entra em `ArchiveBS.CITING`.
 - Datas digitadas ou exibidas usam `BrazilianDate`. `GeneralUtils.DATE_FORMAT` mudou de formato nas versões novas do Java.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
 - `BackupAndRestoreHelper` exporta e importa **somente dados do ForPDI**, entidade por entidade. Uma entidade nova ligada a `PlanMacro` precisa ser incluída à mão na exportação e na importação.
