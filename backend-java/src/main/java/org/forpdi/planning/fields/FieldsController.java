@@ -763,7 +763,7 @@ public class FieldsController extends AbstractController {
 				this.forbidden();
 				return;
 			}
-			this.bs.deleteAttachment(attachment);
+			this.delete(attachment);
 			this.success(attachment);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -823,12 +823,17 @@ public class FieldsController extends AbstractController {
 				list.add(attachment);
 			}
 			for (Attachment attachment : list) {
-				this.bs.deleteAttachment(attachment);
+				this.delete(attachment);
 			}
 			this.success(attachmentList);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail(e);
 		}
+	}
+
+	private void delete(Attachment attachment) {
+		this.bs.deleteAttachment(attachment);
+		this.archiveBS.deleteIfUnused(attachment.getFileLink());
 	}
 }

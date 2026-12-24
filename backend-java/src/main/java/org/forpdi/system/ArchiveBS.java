@@ -3,6 +3,9 @@ package org.forpdi.system;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
+import java.io.Serializable;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,7 +16,17 @@ import jakarta.servlet.ServletContext;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.properties.SystemConfigs;
+import org.forpdi.planning.fields.attachment.Attachment;
+import org.forrisco.core.item.FieldItem;
+import org.forrisco.core.item.FieldSubItem;
+import org.forrisco.core.item.PlanRiskItemField;
+import org.forrisco.core.item.PlanRiskSubItemField;
+import org.forrisco.core.process.Process;
+import org.hibernate.Criteria;
+import org.hibernate.criterion.Criterion;
+import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
+import org.jboss.logging.Logger;
 
 import com.controladora.base.Controladora;
 
@@ -29,6 +42,9 @@ public class ArchiveBS extends HibernateBusiness {
 
 	public static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
 	private static final int MAX_NAME_LENGTH = 250;
+	private static final Logger LOGGER = Logger.getLogger(ArchiveBS.class);
+	private static final List<Class<? extends Serializable>> ITEM_FIELDS = Arrays.asList(FieldItem.class, FieldSubItem.class,
+			PlanRiskItemField.class, PlanRiskSubItemField.class);
 	private static final String LINK_PREFIX = "/plataforma-for/api/file/";
 	private static final Pattern LINK = Pattern.compile("^" + LINK_PREFIX + "(\\d{1,18})$");
 
@@ -78,6 +94,46 @@ public class ArchiveBS extends HibernateBusiness {
 	public Archive retrieveByLink(String link) {
 		Matcher matcher = LINK.matcher(link == null ? "" : link);
 		return matcher.matches() ? this.retrieve(Long.valueOf(matcher.group(1))) : null;
+	}
+
+	/**
+	 * Exclui o anexo e o arquivo dele, se nenhum registro da instituição os citar. O arquivo das
+	 * versões anteriores fica, porque o nome original pode ser o de outro anexo.
+	 */
+	public void deleteIfUnused(String link) {
+		Archive archive = this.retrieveByLink(link);
+		if (archive == null || this.isInUse(archive)) {
+			return;
+		}
+		archive.setDeleted(true);
+		this.persist(archive);
+		try {
+			if (archive.getStoredName() != null) {
+				this.privateStorage().delete(archive.getStoredName());
+			}
+		} catch (IOException ex) {
+			LOGGER.warnf(ex, "O arquivo do anexo %s não foi apagado do disco.", archive.getId());
+		}
+	}
+
+	private boolean isInUse(Archive archive) {
+		if (this.isCited(Attachment.class, archive, Restrictions.eq("deleted", false))
+				|| this.isCited(Process.class, archive, null)) {
+			return true;
+		}
+		for (Class<? extends Serializable> field : ITEM_FIELDS) {
+			if (this.isCited(field, archive, null)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** O link pode ter ou não o endereço do site. */
+	private boolean isCited(Class<? extends Serializable> entity, Archive archive, Criterion filter) {
+		Criteria criteria = this.dao.newCriteria(entity).add(Restrictions.like("fileLink", "%/file/" + archive.getId()))
+				.setProjection(Projections.rowCount());
+		return (Long) (filter == null ? criteria : criteria.add(filter)).uniqueResult() > 0;
 	}
 
 	/** Localiza o conteúdo no disco. Os anexos antigos ficam na pasta de uploads, com o nome original. */

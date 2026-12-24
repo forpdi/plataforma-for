@@ -7,8 +7,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 
 import org.forpdi.core.company.BackupAndRestoreController;
 import org.forpdi.core.company.Company;
@@ -26,6 +28,10 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forrisco.core.item.FieldItem;
+import org.forrisco.core.item.FieldSubItem;
+import org.forrisco.core.item.PlanRiskItemField;
+import org.forrisco.core.item.PlanRiskSubItemField;
+import org.forrisco.core.process.Process;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -183,8 +189,30 @@ public class ArchiveBSTest {
 		assertEquals(404, baixar(arquivo));
 
 		cenario.em(dominioA).como(gerente);
+		Long segundo = anexar(nivel, "/plataforma-for/api/file/" + arquivo).dados().getAsJsonObject().get("id").getAsLong();
 		assertTrue(cenario.enviarJson(FieldsController.class, "deleteListOfAttachment", "{\"attachmentList\":{\"list\":["
 				+ resposta.dados().getAsJsonObject().get("id") + "],\"total\":1}}").sucesso());
-		assertEquals("O mesmo arquivo pode estar em outro registro", 200, baixar(arquivo));
+		assertEquals("Ainda usado pelo segundo anexo", 200, baixar(arquivo));
+		assertTrue(cenario.executar(FieldsController.class, "deleteAttachment", segundo).sucesso());
+		assertEquals(404, baixar(arquivo));
+		assertEquals("Só resta o arquivo de B", 1, new File(pasta.getRoot(), "privado").list().length);
+	}
+
+	@Test
+	public void excluirOAnexoNaoApagaOArquivoUsadoEmOutroLugar() throws Exception {
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		Massa massa = new Massa(cenario, a, gerente);
+		StructureLevelInstance nivel = massa.um(StructureLevelInstance.class);
+		cenario.em(dominioA).como(gerente);
+		for (Class<? extends Serializable> tipo : Arrays.<Class<? extends Serializable>>asList(FieldItem.class,
+				FieldSubItem.class, PlanRiskItemField.class, PlanRiskSubItemField.class, Process.class)) {
+			Long arquivo = enviado("ata.pdf");
+			String link = "/plataforma-for/api/file/" + arquivo;
+			cenario.salvar(massa.com(tipo.getSimpleName() + ".fileLink", "https://a.edu.br" + link).novo(tipo));
+			Resposta resposta = anexar(nivel, link);
+			assertTrue(cenario.executar(FieldsController.class, "deleteAttachment",
+					resposta.dados().getAsJsonObject().get("id").getAsLong()).sucesso());
+			assertEquals(tipo.getSimpleName(), 200, baixar(arquivo));
+		}
 	}
 }

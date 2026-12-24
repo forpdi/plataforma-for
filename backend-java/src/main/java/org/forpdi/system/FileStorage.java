@@ -164,6 +164,10 @@ public class FileStorage {
 		return file;
 	}
 
+	public boolean delete(String storedName) throws IOException {
+		return Files.deleteIfExists(this.resolve(storedName).toPath());
+	}
+
 	public static boolean isImage(String name) {
 		return IMAGES.contains(extensionOf(name));
 	}
