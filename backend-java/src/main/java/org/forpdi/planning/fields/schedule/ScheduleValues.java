@@ -38,6 +38,9 @@ public class ScheduleValues extends SimpleLogicalDeletableEntity{
 	
 	@Transient private Long exportScheduleInstanceId;
 
+	/** E-mail da pessoa indicada em uma coluna de responsável: o id só vale no sistema de origem. */
+	@Transient private String exportResponsibleMail;
+
 	public String getValue() {
 		return value;
 	}
@@ -93,5 +96,12 @@ public class ScheduleValues extends SimpleLogicalDeletableEntity{
 	public void setExportScheduleInstanceId(Long exportScheduleInstanceId) {
 		this.exportScheduleInstanceId = exportScheduleInstanceId;
 	}
-	
+
+	public String getExportResponsibleMail() {
+		return exportResponsibleMail;
+	}
+
+	public void setExportResponsibleMail(String exportResponsibleMail) {
+		this.exportResponsibleMail = exportResponsibleMail;
+	}
 }

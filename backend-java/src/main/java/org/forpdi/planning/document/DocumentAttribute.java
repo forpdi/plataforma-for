@@ -65,6 +65,10 @@ public class DocumentAttribute extends SimpleLogicalDeletableEntity {
 
 	@Transient
 	private Long exportDocumentSectionId;
+
+	/** E-mail da pessoa indicada em um campo de responsável: o id só vale no sistema de origem. */
+	@Transient
+	private String exportResponsibleMail;
 	
 	public String getName() {
 		return name;
@@ -167,5 +171,13 @@ public class DocumentAttribute extends SimpleLogicalDeletableEntity {
 
 	public void setExportDocumentSectionId(Long exportDocumentSectionId) {
 		this.exportDocumentSectionId = exportDocumentSectionId;
+	}
+
+	public String getExportResponsibleMail() {
+		return exportResponsibleMail;
+	}
+
+	public void setExportResponsibleMail(String exportResponsibleMail) {
+		this.exportResponsibleMail = exportResponsibleMail;
 	}
 }

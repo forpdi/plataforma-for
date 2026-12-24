@@ -320,9 +320,8 @@ public class BackupAndRestoreTest {
 				.map(AttributeInstance::getValue).collect(Collectors.toList());
 	}
 
-	/** As telas não criam responsáveis em documentos e cronogramas, mas a API cria, e o arquivo não traz o e-mail deles. */
 	@Test
-	public void responsavelSemEmailNoArquivoFicaEmBranco() throws Exception {
+	public void responsaveisDoDocumentoEDoCronogramaSaoReconhecidosPeloEmail() throws Exception {
 		Massa massa = new Massa(cenario, a, ana).com("ScheduleStructure.type", ResponsibleField.class.getCanonicalName())
 				.com("ScheduleValues.value", ana.getId().toString())
 				.com("DocumentAttribute.type", ResponsibleField.class.getCanonicalName())
@@ -334,13 +333,18 @@ public class BackupAndRestoreTest {
 		ByteArrayOutputStream saida = new ByteArrayOutputStream();
 		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
 
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(ana.getId().toString(), ultimo(ScheduleValues.class).getValue());
+		assertTrue(ultimo(DocumentAttribute.class).getId() > campo);
+		assertEquals(ana.getId().toString(), ultimo(DocumentAttribute.class).getValue());
+
 		cenario.em(dominioB).como(bia);
 		assertTrue(enviar(saida.toByteArray()).sucesso());
-		Resposta resposta = restaurar();
-		assertTrue(resposta.toString(), resposta.sucesso());
-		assertEquals("", ultimo(ScheduleValues.class).getValue());
-		assertTrue(ultimo(DocumentAttribute.class).getId() > campo);
-		assertNull(ultimo(DocumentAttribute.class).getValue());
+		assertTrue(restaurar().sucesso());
+		assertEquals("Ana não participa de B", "", ultimo(ScheduleValues.class).getValue());
+		assertNull("Ana não participa de B", ultimo(DocumentAttribute.class).getValue());
 	}
 
 	/** Até a versão anterior, o e-mail do responsável só ia no arquivo pelos níveis do plano. */

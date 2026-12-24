@@ -62,9 +62,16 @@ class BackupArchive {
 		return output.toByteArray();
 	}
 
-	/** JSON com os registros da entidade, ou uma lista vazia se o backup não a tiver. */
+	/** JSON com os registros da entidade, ou uma lista vazia se o backup não a tiver. Só pode ser lido uma vez. */
 	String json(Class<?> entity) {
-		byte[] content = this.contents.remove(entity.getSimpleName());
+		String json = this.preview(entity);
+		this.contents.remove(entity.getSimpleName()); // libera a memória
+		return json;
+	}
+
+	/** Como {@link #json(Class)}, mas ainda permite outra leitura. */
+	String preview(Class<?> entity) {
+		byte[] content = this.contents.get(entity.getSimpleName());
 		return content == null ? "[]" : new String(content, StandardCharsets.UTF_8);
 	}
 }

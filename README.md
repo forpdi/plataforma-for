@@ -236,7 +236,7 @@ Confira também:
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
 - Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`. Se a atualização foi interrompida, pode haver outras cópias: são os arquivos terminados em `.antigo` cujo nome não aparece nessa coluna.
-- A exportação de planos não leva os arquivos anexados. Os anexos de outra instituição ou exportados por uma versão anterior são ignorados na importação, com um aviso no log. Nas tabelas exportadas por uma versão anterior, o responsável fica em branco se a pessoa não for também responsável por um nível do plano.
+- A exportação de planos não leva os arquivos anexados. Os anexos de outra instituição ou exportados por uma versão anterior são ignorados na importação, com um aviso no log. As pessoas indicadas como responsáveis são reconhecidas pelo e-mail e ficam em branco se não participarem da instituição, com um aviso no log. Nas tabelas, nos cronogramas e nos documentos exportados por uma versão anterior, isso também ocorre se a pessoa não for responsável por um nível do plano.
 - Datas de metas, indicadores e documentos salvas no fim do mês podiam ser gravadas com outro dia. Confira as que caem nos primeiros dias de um mês.
 
 ## Licença

@@ -5,10 +5,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -174,6 +174,9 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		if(!GeneralUtils.isEmpty(documentAttributes)) {
 			for (final DocumentAttribute attr : documentAttributes) {
 				attr.setExportDocumentSectionId(attr.getSection().getId());
+				if (isResponsible(attr.getType())) {
+					attr.setExportResponsibleMail(this.emailOf(attr.getValue()));
+				}
 				attr.setSection(null);
 			}
 			zipAdd(zos, DocumentAttribute.class.getSimpleName(), this.gson.toJson(documentAttributes));
@@ -347,9 +350,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			for (final AttributeInstance attrInstance : attributeInstances) {
 				attrInstance.setExportAttributeId(attrInstance.getAttribute().getId());
 				attrInstance.setExportStructureLevelInstanceId(attrInstance.getLevelInstance().getId());
-				if (isResponsible(attrInstance) && isId(attrInstance.getValue())) {
-					final User user = this.userBS.existsByUser(Long.valueOf(attrInstance.getValue()));
-					attrInstance.setExportResponsibleMail(user == null ? null : user.getEmail());
+				if (isResponsible(attrInstance.getAttribute().getType())) {
+					attrInstance.setExportResponsibleMail(this.emailOf(attrInstance.getValue()));
 				}
 				attrInstance.setAttribute(null);
 				attrInstance.setLevelInstance(null);
@@ -405,6 +407,9 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 				for (final ScheduleValues scheduleValue : scheduleValues) {
 					scheduleValue.setExportScheduleInstanceId(scheduleValue.getScheduleInstance().getId());
 					scheduleValue.setExportScheduleStructureId(scheduleValue.getScheduleStructure().getId());
+					if (isResponsible(scheduleValue.getScheduleStructure().getType())) {
+						scheduleValue.setExportResponsibleMail(this.emailOf(scheduleValue.getValue()));
+					}
 					scheduleValue.setScheduleInstance(null);
 					scheduleValue.setScheduleStructure(null);
 				}
@@ -454,9 +459,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 				for (final TableValues tableValue : tableValues) {
 					tableValue.setExportTableInstanceId(tableValue.getTableInstance().getId());
 					tableValue.setExportTableStructureId(tableValue.getTableStructure().getId());
-					if (isResponsible(tableValue.getTableStructure()) && isId(tableValue.getValue())) {
-						final User user = this.userBS.existsByUser(Long.valueOf(tableValue.getValue()));
-						tableValue.setExportResponsibleMail(user == null ? null : user.getEmail());
+					if (isResponsible(tableValue.getTableStructure().getType())) {
+						tableValue.setExportResponsibleMail(this.emailOf(tableValue.getValue()));
 					}
 					tableValue.setTableInstance(null);
 					tableValue.setTableStructure(null);
@@ -502,6 +506,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		final Map<Long, TableInstance> tableInstances = new LinkedHashMap<>();
 		final Map<Long, TableStructure> tableStructures = new LinkedHashMap<>();
 		
+
+		final Responsibles responsibles = new Responsibles(files);
 
 		this.dao.execute((session) -> {
 			String content;
@@ -579,9 +585,10 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					final Long oldId = documentAttribute.getId();
 					documentAttribute.setId(null);
 					documentAttribute.setSection(documentSections.get(documentAttribute.getExportDocumentSectionId()));
-					if (ResponsibleField.class.getCanonicalName().equals(documentAttribute.getType())) {
-						documentAttribute.setValue(null); // o id é do sistema de origem, e o arquivo não traz o e-mail
-						documentAttribute.setValueAsNumber(null);
+					if (isResponsible(documentAttribute.getType())) {
+						final User user = responsibles.find(documentAttribute.getValue(), documentAttribute.getExportResponsibleMail());
+						documentAttribute.setValue(user == null ? null : user.getId().toString());
+						documentAttribute.setValueAsNumber(user == null ? null : user.getId().doubleValue());
 					}
 					session.persist(documentAttribute);
 					documentAttributes.put(oldId, documentAttribute);
@@ -759,39 +766,16 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			}
 
 			// Importando as instâncias de atributos
-			final Set<String> emails = new LinkedHashSet<>();
-			final Map<String, String> emailsByOldId = new LinkedHashMap<>();
-	
 			content = files.json(AttributeInstance.class);
 			List<AttributeInstance> attributeInstancesList = this.reader.fromJson(content, new TypeToken<List<AttributeInstance>>() {}.getType());
 			if (!GeneralUtils.isEmpty(attributeInstancesList)) {
-				final Map<Long, Set<String>> responsiblesByLevel = new HashMap<>();
-				attributeInstancesList.forEach((attributeInstance) -> {
-					attributeInstance.setAttribute(attributes.get(attributeInstance.getExportAttributeId()));
-					if (isResponsible(attributeInstance) && !GeneralUtils.isEmpty(attributeInstance.getValue())) {
-						responsiblesByLevel.computeIfAbsent(attributeInstance.getExportStructureLevelInstanceId(), id -> new HashSet<>())
-								.add(attributeInstance.getValue());
-					}
-				});
 				attributeInstancesList.forEach((attributeInstance) -> {
 					attributeInstance.setId(null);
+					attributeInstance.setAttribute(attributes.get(attributeInstance.getExportAttributeId()));
 					attributeInstance.setLevelInstance(structureLevelInstances.get(attributeInstance.getExportStructureLevelInstanceId()));
-					if (isResponsible(attributeInstance) && !GeneralUtils.isEmpty(attributeInstance.getValue())) {
-						// As versões anteriores só guardam um e-mail por nível: com duas pessoas, não há como saber de quem ele é.
-						final boolean alone = responsiblesByLevel.get(attributeInstance.getExportStructureLevelInstanceId()).size() == 1;
-						final String email = attributeInstance.getExportResponsibleMail() != null || !alone
-								? attributeInstance.getExportResponsibleMail()
-								: attributeInstance.getLevelInstance().getExportResponsibleMail();
-						if (email != null) {
-							emailsByOldId.put(attributeInstance.getValue(), email);
-						}
-						final User user = this.memberByEmail(email);
+					if (isResponsible(attributeInstance.getAttribute().getType()) && !GeneralUtils.isEmpty(attributeInstance.getValue())) {
+						final User user = responsibles.find(attributeInstance.getValue(), attributeInstance.getExportResponsibleMail());
 						if (user == null) {
-							// O id gravado no backup é do sistema de origem e aqui seria de outra pessoa.
-							final String missing = email == null ? "id " + attributeInstance.getValue() + " no sistema de origem" : email;
-							if (emails.add(missing)) {
-								LOGGER.warnf("Usuário responsável não encontrado: %s", missing);
-							}
 							return;
 						}
 						attributeInstance.setValue(user.getId().toString());
@@ -852,9 +836,9 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					scheduleValue.setId(null);
 					scheduleValue.setScheduleInstance(scheduleInstances.get(scheduleValue.getExportScheduleInstanceId()));
 					scheduleValue.setScheduleStructure(scheduleStructures.get(scheduleValue.getExportScheduleStructureId()));
-					if (scheduleValue.getScheduleStructure() != null && ResponsibleField.class.getCanonicalName()
-							.equals(scheduleValue.getScheduleStructure().getType())) {
-						scheduleValue.setValue("");
+					if (scheduleValue.getScheduleStructure() != null && isResponsible(scheduleValue.getScheduleStructure().getType())) {
+						final User user = responsibles.find(scheduleValue.getValue(), scheduleValue.getExportResponsibleMail());
+						scheduleValue.setValue(user == null ? "" : user.getId().toString());
 						scheduleValue.setValueAsNumber(null);
 					}
 					session.persist(scheduleValue);
@@ -934,16 +918,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					tableValue.setId(null);
 					tableValue.setTableInstance(tableInstances.get(tableValue.getExportTableInstanceId()));
 					tableValue.setTableStructure(tableStructures.get(tableValue.getExportTableStructureId()));
-					if (isResponsible(tableValue.getTableStructure())) {
-						// Os arquivos das versões anteriores não trazem o e-mail aqui, mas podem trazê-lo em um nível.
-						final String oldId = tableValue.getValue();
-						final String email = tableValue.getExportResponsibleMail() != null ? tableValue.getExportResponsibleMail()
-								: emailsByOldId.get(oldId);
-						final User user = this.memberByEmail(email);
-						if (user == null && !GeneralUtils.isEmpty(oldId) && emails.add(email == null ? oldId : email)) {
-							LOGGER.warnf("Usuário responsável não encontrado em uma tabela: %s",
-									email == null ? "id " + oldId + " no sistema de origem" : email);
-						}
+					if (tableValue.getTableStructure() != null && isResponsible(tableValue.getTableStructure().getType())) {
+						final User user = responsibles.find(tableValue.getValue(), tableValue.getExportResponsibleMail());
 						tableValue.setValue(user == null ? "" : user.getId().toString());
 						tableValue.setValueAsNumber(null);
 					}
@@ -1006,13 +982,66 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		return value != null && value.matches("\\d{1,18}");
 	}
 
-	private static boolean isResponsible(AttributeInstance instance) {
-		return instance.getAttribute() != null
-				&& ResponsibleField.class.getCanonicalName().equals(instance.getAttribute().getType());
+	private static boolean isResponsible(String type) {
+		return ResponsibleField.class.getCanonicalName().equals(type);
 	}
 
-	private static boolean isResponsible(TableStructure column) {
-		return column != null && ResponsibleField.class.getCanonicalName().equals(column.getType());
+	/** @return o e-mail da pessoa com este id, se ela participar da instituição */
+	private String emailOf(String id) {
+		final User user = isId(id) ? this.userBS.existsByUser(Long.valueOf(id)) : null;
+		return user == null ? null : user.getEmail();
+	}
+
+	/** Acha na instituição de destino as pessoas que o arquivo identifica pelo id do sistema de origem. */
+	private class Responsibles {
+		private final Map<String, String> emailsByOldId = new HashMap<>();
+		private final Set<String> missing = new HashSet<>();
+
+		/**
+		 * Os arquivos das versões anteriores só trazem um e-mail por nível. Ele também identifica a pessoa
+		 * nos outros campos, a não ser que o nível tenha mais de uma: não há como saber de quem ele é.
+		 */
+		Responsibles(BackupArchive files) {
+			final Map<Long, String> types = new HashMap<>();
+			this.read(files, Attribute.class, new TypeToken<List<Attribute>>() {})
+					.forEach(attribute -> types.put(attribute.getId(), attribute.getType()));
+			final Map<Long, Set<String>> idsByLevel = new HashMap<>();
+			for (AttributeInstance instance : this.read(files, AttributeInstance.class, new TypeToken<List<AttributeInstance>>() {})) {
+				if (!isResponsible(types.get(instance.getExportAttributeId())) || GeneralUtils.isEmpty(instance.getValue())) {
+					continue;
+				}
+				idsByLevel.computeIfAbsent(instance.getExportStructureLevelInstanceId(), id -> new HashSet<>()).add(instance.getValue());
+				if (instance.getExportResponsibleMail() != null) {
+					this.emailsByOldId.put(instance.getValue(), instance.getExportResponsibleMail());
+				}
+			}
+			for (StructureLevelInstance level : this.read(files, StructureLevelInstance.class,
+					new TypeToken<List<StructureLevelInstance>>() {})) {
+				final Set<String> ids = idsByLevel.getOrDefault(level.getId(), Collections.emptySet());
+				if (ids.size() == 1 && level.getExportResponsibleMail() != null) {
+					this.emailsByOldId.putIfAbsent(ids.iterator().next(), level.getExportResponsibleMail());
+				}
+			}
+		}
+
+		private <E> List<E> read(BackupArchive files, Class<E> entity, TypeToken<List<E>> type) {
+			final List<E> records = BackupAndRestoreHelper.this.reader.fromJson(files.preview(entity), type.getType());
+			return records == null ? Collections.emptyList() : records;
+		}
+
+		/** @return null se a pessoa não participar da instituição: aqui, o id seria de outra */
+		User find(String oldId, String exportedEmail) {
+			if (GeneralUtils.isEmpty(oldId)) {
+				return null;
+			}
+			final String email = exportedEmail != null ? exportedEmail : this.emailsByOldId.get(oldId);
+			final User user = BackupAndRestoreHelper.this.memberByEmail(email);
+			final String name = email == null ? "id " + oldId + " no sistema de origem" : email;
+			if (user == null && this.missing.add(name)) {
+				LOGGER.warnf("Responsável não encontrado nesta instituição: %s", name);
+			}
+			return user;
+		}
 	}
 
 	private User memberByEmail(String email) {
