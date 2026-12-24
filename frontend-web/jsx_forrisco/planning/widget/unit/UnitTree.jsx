@@ -293,7 +293,7 @@ export default React.createClass({
 		}, me);
 
 		UnitStore.on("unitcreated", (response) => {
-			if (response.data) {
+			if (response.data && response.data.id) {
 				const unit = response.data;
 				const { treeItensUnit } = this.state;
 				const linkToUnit = `/forrisco/plan-risk/${this.props.planRisk.id}/unit/${unit.id}/info`;
@@ -356,7 +356,7 @@ export default React.createClass({
 		}, me);
 
 		UnitStore.on("subunitCreated", (response) => {
-			if (response.data) {
+			if (response.data && response.data.id) {
 				const subunit = response.data;
 				const treeItensUnit = _.map(this.state.treeItensUnit, unitItem => {
 					if (unitItem.id && unitItem.id === subunit.parent.id) {

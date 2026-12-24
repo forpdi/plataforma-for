@@ -34,7 +34,7 @@ function criarStore() {
 		off: (evento, funcao, dono) => ouvintes.splice(0, ouvintes.length, ...ouvintes.filter(o => o.dono !== dono)),
 		dispatch: pedido => store.enviados.push(pedido),
 		quantosOuvem: () => ouvintes.length,
-		responder: (evento, dados) => ouvintes.filter(o => o.evento === evento).forEach(o => o.funcao.call(o.dono, dados))
+		responder: (evento, dados) => ouvintes.filter(o => o.evento.split(" ").includes(evento)).forEach(o => o.funcao.call(o.dono, dados))
 	};
 	return new Proxy(store, { get: (alvo, nome) => alvo[nome] || (/^ACTION_/.test(String(nome)) ? nome : undefined) });
 }
@@ -114,7 +114,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const contexto = {
 		roles: { ADMIN: true, MANAGER: true, COLABORATOR: true }, permissions: [], accessLevel: 100, policy: { id: 1, name: "Política" }, planMacro: { get: () => false, attributes: { id: 1, name: "PDI", archived: false } }, planRisk: { id: 1, name: "Plano", attributes: { id: 1, name: "Plano",
 			policy: { id: 1, probability: "[Baixa][Alta]", impact: "[Baixo][Alto]", nline: 2, ncolumn: 2 } } },
-		router: { push() {}, isActive: () => false, createHref: destino => "#" + destino }, tabPanel: { addTab() {}, removeTabByPath() {}, state: { tabs: [] } },
+		router: { push() {}, isActive: () => false, createHref: destino => "#" + destino }, tabPanel: { addTab() {}, removeTabByPath() {}, getTabByPath() {}, clearTabState() {}, state: { tabs: [] } },
 		toastr: { addAlertError: texto => avisos.push(texto), addAlertSuccess: texto => sucessos.push(texto) }
 	};
 	const Contexto = React.createClass({
@@ -139,6 +139,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 		receber: desenhar, // outras propriedades, na mesma tela
 		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
 		stores: () => [...stores.values()],
+		modulo: arquivo => modulos.get(path.join(raiz, arquivo)).exports, // só os que o teste pediu como são
 		limiteDoEnvio: () => Modal.limite,
 		perguntas: Modal.perguntas,
 		negar: () => { Modal.aceita = false; },

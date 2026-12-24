@@ -54,12 +54,12 @@ export default React.createClass({
 		});
 
 		UnitStore.on("subunitCreated", (response) => {
-			if (response.data) {
+			if (response.data && response.data.id) {
 				this.context.tabPanel.clearTabState(this.props.location.pathname);
 				this.context.toastr.addAlertSuccess(Messages.get("notification.subunit.save"));
 				this.context.router.push(`forrisco/plan-risk/${this.props.params.planRiskId}/unit/${this.props.params.unitId}/subunit/${response.data.id}/info`);
 			} else {
-				this.context.toastr.addAlertError("Erro ao criar Unidade");
+				this.context.toastr.addAlertError(response.msg || "Erro ao criar Unidade");
 			}
 		}, this);
 
