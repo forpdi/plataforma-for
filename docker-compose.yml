@@ -55,7 +55,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=16m"]
     depends_on:
       forpdi-backend:
         condition: service_healthy

@@ -45,12 +45,13 @@ test("o Apache só carrega o necessário e envia os cabeçalhos de segurança", 
 });
 
 test("só o caminho da aplicação chega ao backend, por HTTP", () => {
-	assert.match(servidor, /<Location "\/plataforma-for\/">\s*ProxyPreserveHost On\s*ProxyPass "http:\/\/forpdi-backend:8080\/plataforma-for\/"\s*(?:#.*\s*)?SetEnv proxy-sendcl 1\s*<\/Location>/);
-	assert.match(servidor, /^LoadModule env_module /m);
+	assert.match(servidor, /<Location "\/plataforma-for\/">\s*ProxyPreserveHost On\s*ProxyPass "http:\/\/forpdi-backend:8080\/plataforma-for\/"\s*<\/Location>/);
 	assert.equal(servidor.match(/ProxyPass/g).length, 1);
 	assert.doesNotMatch(servidor, /ajp:/);
-	// O mesmo limite está em BackupAndRestoreController.fbkupload.
-	assert.match(servidor, /^LimitRequestBody 10485760$/m);
+	// O mesmo limite está em BackupAndRestoreController.fbkupload. O LimitRequestBody não vale para o que passa pelo proxy.
+	assert.match(regras, /<Location "\/plataforma-for\/">\s*<RequireAll>\s*Require expr "-z %\{HTTP:Transfer-Encoding\}"\s*Require expr "%\{HTTP:Content-Length\} -le 10485760"\s*<\/RequireAll>/);
+	// Com isto, o Apache guardaria o corpo inteiro antes de repassar.
+	assert.doesNotMatch(servidor + regras, /proxy-sendcl/);
 });
 
 test("o código dos links pessoais não vai para o log de acesso", () => {

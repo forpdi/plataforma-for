@@ -43,7 +43,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 
 - Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. O cookie de sessão não funciona sem HTTPS, exceto em `localhost`.
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
-- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
+- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. O proxy precisa repassar o tamanho dos envios (`Content-Length`): os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
 - Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly.
@@ -150,8 +150,6 @@ Instale o Apache 2.4.72 ou mais novo com os módulos `ssl`, `headers`, `proxy` e
 	<Location "/plataforma-for/">
 		ProxyPreserveHost On
 		ProxyPass http://127.0.0.1:8080/plataforma-for/
-		# O corpo chega ao WildFly sempre com o tamanho definido.
-		SetEnv proxy-sendcl 1
 	</Location>
 </VirtualHost>
 ```
@@ -234,7 +232,7 @@ Na primeira inicialização:
 Confira também:
 
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
-- O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e, no código, `fbkupload` e `importPlans`.
+- O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `Content-Length` em `frontend-web/conf/plataforma-for.conf`, `max-post-size` no WildFly e, no código, `fbkupload` e `importPlans`.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
 - Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`. Se a atualização foi interrompida, pode haver outras cópias: são os arquivos terminados em `.antigo` cujo nome não aparece nessa coluna.

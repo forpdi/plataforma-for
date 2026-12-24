@@ -11,7 +11,7 @@ globalThis.BACKEND_URL = "/";
 test("a importação de planos avisa o limite do servidor", async () => {
 	const tela = await abrir("jsx/MainMenu.jsx", { location: { pathname: "/" } });
 	tela.instancia.importPlans();
-	const servidor = Number(readFileSync(new URL("../conf/httpd.conf", import.meta.url), "utf8").match(/^LimitRequestBody (\d+)$/m)[1]);
+	const servidor = Number(readFileSync(new URL("../conf/plataforma-for.conf", import.meta.url), "utf8").match(/Content-Length\} -le (\d+)"/)[1]);
 	const limite = tela.limiteDoEnvio() * 10e5; // a conta de Modal.uploadFile
 	assert.ok(limite < servidor && limite > servidor * 0.9, limite + " e " + servidor);
 });
