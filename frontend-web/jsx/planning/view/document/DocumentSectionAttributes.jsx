@@ -189,6 +189,7 @@ export default React.createClass({
 			model.tableInstances = [];
 			me.state.fields.push({
 					name: "attribute-"+me.state.fields.length,
+					id: me.state.recentAttr.id,
 					type: me.state.recentAttr.type,
 					required: me.state.recentAttr.required,
 					placeholder: "",
@@ -211,6 +212,7 @@ export default React.createClass({
 			model.scheduleStructures = me.state.tableColumns;
 			me.state.fields.push({
 					name: "attribute-"+me.state.fields.length,
+					id: me.state.recentAttr.id,
 					type: me.state.recentAttr.type,
 					required: me.state.recentAttr.required,
 					placeholder: "",
@@ -451,13 +453,13 @@ export default React.createClass({
 	},
 
 	editAttribute(name, idx){
-		var field = this.state.model.documentAttributes[idx] || this.state.fields[idx];
-		field.name = name;
+		const { id } = this.state.fields[idx];
+		this.state.fields[idx].label = name;
 
 		DocumentStore.dispatch({
 			action: DocumentStore.ACTION_EDIT_ATTRIBUTE,
 			data: {
-				attr: field
+				attr: { id, name }
 			}
 		});
 	},
