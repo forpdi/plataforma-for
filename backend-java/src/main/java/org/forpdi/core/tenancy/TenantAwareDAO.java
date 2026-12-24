@@ -125,7 +125,7 @@ public class TenantAwareDAO extends HibernateDAO {
 			LOG.warnf("Acesso negado a %s %s, de outra instituição.", clazz.getSimpleName(), id);
 			this.getSession().evict(entity);
 		} catch (TenantViolationException ex) {
-			if (this.joined) {
+			if (this.getSession().getTransaction().isActive()) {
 				throw ex; // não dá para continuar a transação depois de um erro no carregamento
 			}
 			// O registro ou algum dono dele é de outra instituição. A sessão do Hibernate fica
