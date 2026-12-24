@@ -7,6 +7,7 @@ import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.IOException;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -240,6 +241,8 @@ public class PlanRiskController extends AbstractController {
 
 			this.transactions.runExclusively(planRisk, () -> {
 				PaginatedList<Unit> units = this.unitBS.listUnitsbyPlanRisk(planRisk);
+				units.getList().sort(Comparator.comparing(Unit::getId)); // na mesma ordem das outras operações
+				units.getList().forEach(this.transactions::hold); // um processo ou risco de outro plano pode estar sendo ligado a elas
 				for (Unit unit : units.getList()) {
 					if (!this.unitBS.deletableUnit(unit)) {
 						throw new BusinessRuleException("O plano possui unidades que não podem ser deletadas.");

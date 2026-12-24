@@ -1,6 +1,7 @@
 package org.forrisco.core.item;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.Serializable;
@@ -411,6 +412,18 @@ public class ItensTest {
 		assertEspera(PlanRisk.class, ProcessController.class, "deleteProcesses", processo.getId());
 		Unit vazia = cenario.salvar(massa.novo(Unit.class));
 		assertEspera(PlanRisk.class, UnitController.class, "deleteUnit", vazia.getId());
+		PlanRisk outroPlano = cenario.salvar(massa.novo(PlanRisk.class));
+		Unit doOutro = massa.novo(Unit.class);
+		doOutro.setPlanRisk(outroPlano);
+		cenario.salvar(doOutro);
+		Risk risco = massa.novo(Risk.class);
+		risco.setUnit(doOutro);
+		assertEquals("Outra pessoa colocou um risco na unidade", 400, durante(outra -> {
+			outra.get(Unit.class, doOutro.getId(), LockOptions.UPGRADE);
+			outra.persist(risco);
+		}, PlanRiskController.class, "deletePlanRisk", outroPlano.getId()).status());
+		cenario.novaRequisicao();
+		assertFalse(cenario.dao().exists(doOutro.getId(), Unit.class).isDeleted());
 	}
 
 	@Test
