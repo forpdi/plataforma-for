@@ -36,6 +36,11 @@ public class Archive extends SimpleLogicalDeletableEntity {
 	@ManyToOne(targetEntity = Company.class, optional = true, fetch = FetchType.EAGER)
 	private Company company;
 
+	/** Indica que a busca pela instituição de um arquivo antigo já foi feita, com ou sem sucesso. */
+	@SkipSerialization
+	@Column(nullable = true)
+	private Boolean ownerSearched;
+
 	public String getName() {
 		return name;
 	}
@@ -58,5 +63,13 @@ public class Archive extends SimpleLogicalDeletableEntity {
 
 	public void setCompany(Company company) {
 		this.company = company;
+	}
+
+	public Boolean getOwnerSearched() {
+		return ownerSearched;
+	}
+
+	public void setOwnerSearched(Boolean ownerSearched) {
+		this.ownerSearched = ownerSearched;
 	}
 }

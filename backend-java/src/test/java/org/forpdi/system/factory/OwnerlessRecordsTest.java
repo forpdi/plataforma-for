@@ -7,8 +7,11 @@ import org.forpdi.core.company.Company;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.structure.Structure;
+import org.forpdi.system.Archive;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forrisco.core.item.FieldItem;
+import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
 import org.junit.Before;
 import org.junit.Rule;
@@ -34,7 +37,9 @@ public class OwnerlessRecordsTest {
 
 	private void iniciar() {
 		cenario.novaRequisicao();
-		new OwnerlessRecords(cenario.dao()).assignCompanies();
+		OwnerlessRecords registros = new OwnerlessRecords(cenario.dao());
+		registros.assignCompanies();
+		registros.assignArchives();
 		cenario.novaRequisicao();
 	}
 
@@ -56,5 +61,48 @@ public class OwnerlessRecordsTest {
 		daB.com("Plan.structure", estrutura).um(Plan.class);
 		iniciar();
 		assertNull(cenario.dao().exists(estrutura.getId(), Structure.class).getCompany());
+	}
+
+	private Archive anexo() {
+		Archive anexo = new Archive();
+		anexo.setName("antigo.pdf");
+		return cenario.salvar(anexo);
+	}
+
+	private static String link(Archive anexo) {
+		return "https://a.edu.br/forpdi/api/file/" + anexo.getId();
+	}
+
+	private Company dono(Archive anexo) {
+		return cenario.dao().exists(anexo.getId(), Archive.class).getCompany();
+	}
+
+	@Test
+	public void anexoAntigoFicaComAUnicaInstituicaoQueOUtiliza() {
+		Archive doProcesso = anexo();
+		Archive doCampo = anexo();
+		daA.com("Process.file", doProcesso).um(Process.class);
+		daA.com("FieldItem.fileLink", link(doCampo)).um(FieldItem.class);
+		iniciar();
+		assertEquals(a.getId(), dono(doProcesso).getId());
+		assertEquals(a.getId(), dono(doCampo).getId());
+	}
+
+	@Test
+	public void anexoUsadoPorDuasInstituicoesFicaSemDono() {
+		Archive disputado = anexo();
+		daA.com("Process.file", disputado).um(Process.class);
+		daB.com("PlanRiskSubItemField.fileLink", link(disputado)).um(PlanRiskSubItemField.class);
+		iniciar();
+		assertNull(dono(disputado));
+	}
+
+	@Test
+	public void vinculoCriadoDepoisDaAtualizacaoNaoDaPosseDoAnexo() {
+		Archive semUso = anexo();
+		iniciar();
+		daB.com("FieldItem.fileLink", link(semUso)).um(FieldItem.class);
+		iniciar();
+		assertNull(dono(semUso));
 	}
 }

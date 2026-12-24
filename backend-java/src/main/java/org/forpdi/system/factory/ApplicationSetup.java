@@ -54,7 +54,9 @@ public class ApplicationSetup {
 		HibernateDAO dao = new HibernateDAO(mngr);
 		new InitialAccounts(dao).setup();
 
-		new OwnerlessRecords(dao).assignCompanies();
+		OwnerlessRecords ownerless = new OwnerlessRecords(dao);
+		ownerless.assignCompanies();
+		ownerless.assignArchives(); // depende da instituição dos processos
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();

@@ -22,7 +22,7 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
-import org.forrisco.core.process.Process;
+import org.forrisco.core.item.FieldItem;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -41,6 +41,7 @@ public class ArchiveBSTest {
 	public TemporaryFolder pasta = new TemporaryFolder();
 
 	private Company a;
+	private Company b;
 	private CompanyDomain dominioA;
 	private CompanyDomain dominioB;
 	private User ana;
@@ -51,7 +52,7 @@ public class ArchiveBSTest {
 		System.setProperty("store.files", pasta.getRoot().getPath() + "/privado");
 		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", pasta.getRoot().getPath());
 		a = cenario.instituicao("A");
-		Company b = cenario.instituicao("B");
+		b = cenario.instituicao("B");
 		dominioA = cenario.dominio(a, "a.edu.br");
 		dominioB = cenario.dominio(b, "b.edu.br");
 		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
@@ -99,18 +100,31 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void anexoAntigoSoEhEntregueParaQuemOUtiliza() throws Exception {
-		Files.write(new File(pasta.getRoot(), "antigo.pdf").toPath(), new byte[] { 1 });
-		Archive antigo = new Archive();
-		antigo.setName("antigo.pdf");
-		cenario.salvar(antigo);
-		Process processo = new Massa(cenario, a, ana).com("Process.file", antigo).um(Process.class);
-		assertEquals(antigo.getId(), processo.getFile().getId());
-
+	public void anexoAntigoComDonoContinuaDisponivelParaEle() throws Exception {
+		Archive antigo = anexoAntigo(a);
 		cenario.em(dominioB).como(bia);
 		assertEquals(404, baixar(antigo.getId()));
 		cenario.em(dominioA).como(ana);
 		assertEquals(200, baixar(antigo.getId()));
+	}
+
+	@Test
+	public void citarUmAnexoSemDonoNaoDaAcessoAEle() throws Exception {
+		Archive antigo = anexoAntigo(null);
+		new Massa(cenario, b, bia).com("Process.file", antigo)
+				.com("FieldItem.fileLink", "/plataforma-for/api/file/" + antigo.getId()).um(FieldItem.class);
+		cenario.em(dominioB).como(bia);
+		assertEquals(404, baixar(antigo.getId()));
+		cenario.novaRequisicao();
+		assertNull(cenario.dao().exists(antigo.getId(), Archive.class).getCompany());
+	}
+
+	private Archive anexoAntigo(Company dona) throws java.io.IOException {
+		Files.write(new File(pasta.getRoot(), "antigo.pdf").toPath(), new byte[] { 1 });
+		Archive antigo = new Archive();
+		antigo.setName("antigo.pdf");
+		antigo.setCompany(dona);
+		return cenario.salvar(antigo);
 	}
 
 	@Test
