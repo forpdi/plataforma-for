@@ -69,3 +69,22 @@ test("a tela de usuários reconhece a própria pessoa pelo id, e não pelo CPF, 
 	assert.deepEqual(linhas(/\bcpf\b.*(==|!=).*UserSession/), []);
 	assert.match(readFileSync("jsx/core/view/user/Users.jsx", "utf8"), /sameUser = UserSession\.attributes\.user != null && UserSession\.attributes\.user\.id == model\.id;/);
 });
+
+/** Confere no texto o que só daria para testar com um navegador. */
+test("falhas de envio são avisadas", () => {
+	const janela = readFileSync("jsx/core/widget/Modal.jsx", "utf8");
+	assert.equal(janela.match(/onFailure\.call\(/g).length, 2);
+	assert.equal(janela.match(/onFailure\.call\(me, opts\.jqXHR\.responseJSON \|\| \{message: "[^"]+"\}\)/g).length, 2);
+	assert.match(readFileSync("jsx/vendor/FPDIRichText.jsx", "utf8"), /onFailure = resp => \{\s*Modal\.hide\(\);\s*this\.context\.toastr\.addAlertError\(resp\.message\);/);
+});
+
+test("a tela só anuncia tipos de anexo que o servidor aceita", () => {
+	const tela = readFileSync("jsx/planning/view/field/AttachmentField.jsx", "utf8");
+	assert.doesNotMatch(tela, /\bxml\b/i);
+});
+
+test("a edição de conta de outra instituição só mostra o e-mail e o nível de acesso", () => {
+	const tela = readFileSync("jsx/core/view/user/UserEdit.jsx", "utf8");
+	assert.match(tela, /model && model\.restricted \? fields\.filter\(\(\{ name \}\) => name == "email" \|\| name == "accessLevel"\) : fields/);
+	assert.match(tela, /if \(!this\.state\.model\.restricted\) \{/);
+});
