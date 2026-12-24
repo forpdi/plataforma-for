@@ -194,6 +194,7 @@ export default React.createClass({
 								className="unit-mult-select"
 								placeholderButtonLabel="Selecione"
 								options={this.state.units}
+								onChange={this.unitChangeHandler}
 							/>
 						</div>
 					),

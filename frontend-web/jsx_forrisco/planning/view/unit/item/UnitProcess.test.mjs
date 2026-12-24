@@ -25,3 +25,15 @@ test("excluir um processo pergunta antes e exclui o escolhido, com outra linha a
 	excluir(tela, "Compras");
 	assert.equal(store.enviados.length, antes);
 });
+
+test("um processo novo leva as unidades relacionadas escolhidas", async () => {
+	const tela = await abrirProcessos();
+	tela.instancia.insertNewRow();
+	const escolha = tela.instancia.state.processes[0].relatedUnits[0].name.props.children;
+	escolha.props.onChange([escolha.props.options[0]]);
+	tela.instancia.nameChangeHandler({ target: { value: "Frota" } });
+	tela.instancia.objectiveChangeHandler({ target: { value: "Cuidar da frota" } });
+	tela.instancia.newProcess();
+	const { process } = tela.store("Process").enviados.at(-1).data;
+	assert.deepEqual(process.relatedUnits, [UNIDADES[1]]);
+});
