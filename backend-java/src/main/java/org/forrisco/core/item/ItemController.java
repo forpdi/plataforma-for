@@ -420,7 +420,7 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(item, () -> {
 				for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
 					this.itemBS.delete(field);
 				}
@@ -454,7 +454,7 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			this.itemBS.deleteSubitem(subitem);
+			this.transactions.runExclusively(subitem, () -> this.itemBS.deleteSubitem(subitem));
 			this.archives.deleteReleased();
 			
 			this.success();

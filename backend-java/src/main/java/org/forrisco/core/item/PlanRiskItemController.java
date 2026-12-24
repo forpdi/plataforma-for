@@ -453,7 +453,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(planRiskItem, () -> {
 				for (PlanRiskItemField field : this.planRiskItemBS.listFieldsByPlanRiskItem(planRiskItem).getList()) {
 					this.planRiskItemBS.delete(field);
 				}
@@ -485,14 +485,12 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			PaginatedList<PlanRiskSubItemField> fields = this.planRiskItemBS.listSubFieldsBySubItem(planRiskSubItem);
-			
-			for(int i = 0; i < fields.getList().size(); i ++) {
-				PlanRiskSubItemField result = fields.getList().get(i);
-				this.planRiskItemBS.delete(result);     //Delete os campos do subitem
-			}
-			
-			this.planRiskItemBS.delete(planRiskSubItem); //Delete o subitem
+			this.transactions.runExclusively(planRiskSubItem, () -> {
+				for (PlanRiskSubItemField field : this.planRiskItemBS.listSubFieldsBySubItem(planRiskSubItem).getList()) {
+					this.planRiskItemBS.delete(field);
+				}
+				this.planRiskItemBS.delete(planRiskSubItem);
+			});
 			this.archives.deleteReleased();
 			this.success(planRiskSubItem);
 		} catch (Throwable ex) {

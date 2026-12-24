@@ -17,6 +17,7 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.enterprise.inject.Specializes;
 import jakarta.inject.Inject;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
@@ -44,6 +45,7 @@ import org.hibernate.type.Type;
 import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
 
 /**
@@ -280,6 +282,9 @@ public class TenantAwareDAO extends HibernateDAO {
 	void lock(Serializable record) {
 		this.getSession().buildLockRequest(LockOptions.UPGRADE).lock(record);
 		this.getSession().refresh(record);
+		if (record instanceof SimpleLogicalDeletableEntity && ((SimpleLogicalDeletableEntity) record).isDeleted()) {
+			throw new BusinessRuleException("Este registro foi excluído por outra pessoa.");
+		}
 	}
 
 	/** O DAO base só desfaz a transação em falhas de conexão. Aqui, qualquer erro desfaz tudo. */

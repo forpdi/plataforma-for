@@ -180,6 +180,30 @@ public class ItensTest {
 			outra.persist(campoDaOutra);
 		}, controller, metodo, pedido).sucesso());
 		assertEquals("Só ficam os campos de quem salvou por último", 1, ativos(campoDaOutra.getClass()));
+
+		assertEquals("Outra pessoa excluiu", 400, durante(dono, outra -> outra
+				.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE).setDeleted(true), controller, metodo, pedido).status());
+		cenario.novaRequisicao();
+		assertTrue("Continua excluído", cenario.dao().exists(dono.getId(), dono.getClass()).isDeleted());
+	}
+
+	private void excluirDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
+			Class<?> controller, String metodo) throws Exception {
+		assertTrue(durante(dono, outra -> {
+			outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
+			outra.persist(campoDaOutra);
+		}, controller, metodo, dono.getId()).sucesso());
+		assertEquals("Nenhum campo fica ativo em um registro excluído", 0, ativos(campoDaOutra.getClass()));
+	}
+
+	@Test
+	public void excluirDuranteUmaAlteracaoNaoDeixaCamposAtivos() throws Exception {
+		excluirDuranteOutraAlteracao(massa.um(SubItem.class), massa.novo(FieldSubItem.class), ItemController.class, "deleteSubitem");
+		excluirDuranteOutraAlteracao(massa.um(Item.class), massa.novo(FieldItem.class), ItemController.class, "deleteItem");
+		excluirDuranteOutraAlteracao(massa.um(PlanRiskSubItem.class), massa.novo(PlanRiskSubItemField.class),
+				PlanRiskItemController.class, "deletePlanRiskSubItem");
+		excluirDuranteOutraAlteracao(massa.um(PlanRiskItem.class), massa.novo(PlanRiskItemField.class),
+				PlanRiskItemController.class, "deletePlanRiskItem");
 	}
 
 	@Test
