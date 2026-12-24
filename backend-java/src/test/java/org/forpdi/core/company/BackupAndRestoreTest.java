@@ -21,13 +21,16 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.attachment.Attachment;
 import org.forpdi.planning.fields.schedule.ScheduleInstance;
 import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.schedule.ScheduleValues;
+import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -130,6 +133,28 @@ public class BackupAndRestoreTest {
 				.createAlias("levelInstance", "levelInstance").createAlias("levelInstance.plan", "plan")
 				.createAlias("plan.parent", "macro").add(Restrictions.eq("macro.company", b)).uniqueResult();
 		assertEquals(ana.getId().toString(), valor.getValue());
+	}
+
+	@Test
+	public void opcoesDeUmaColunaContinuamLigadasAEla() throws Exception {
+		Massa massa = new Massa(cenario, a, ana);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(StructureLevelInstance.class);
+		TableStructure coluna = massa.um(TableStructure.class);
+		massa.com("OptionsField.columnId", coluna.getId()).com("OptionsField.label", "Opção").um(OptionsField.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		List<?> opcoes = cenario.dao().newCriteria(OptionsField.class).add(Restrictions.eq("label", "Opção"))
+				.add(Restrictions.ne("columnId", coluna.getId())).list();
+		assertEquals(1, opcoes.size());
+		OptionsField restaurada = (OptionsField) opcoes.get(0);
+		assertEquals(restaurada.getAttributeId(), cenario.dao().exists(restaurada.getColumnId(), TableStructure.class)
+				.getTableFields().getAttributeId());
 	}
 
 	@Test

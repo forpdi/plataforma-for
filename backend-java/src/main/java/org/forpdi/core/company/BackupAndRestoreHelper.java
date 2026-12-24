@@ -756,21 +756,6 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 				});
 			}
 
-			// Importando os campos de opções
-			content = files.json(OptionsField.class);
-			List<OptionsField> optionsFieldsList = this.reader.fromJson(content, new TypeToken<List<OptionsField>>() {}.getType());
-			if (!GeneralUtils.isEmpty(optionsFieldsList)) {
-				optionsFieldsList.forEach((optionsField) -> {
-					optionsField.setId(null);
-					if (optionsField.isDocument()) {
-						optionsField.setAttributeId(documentAttributes.get(optionsField.getAttributeId()).getId());
-					} else {
-						optionsField.setAttributeId(attributes.get(optionsField.getAttributeId()).getId());
-					}
-					session.persist(optionsField);
-				});
-			}
-
 			// Importando os cronogramas
 			content = files.json(Schedule.class);
 			List<Schedule> schedulesList = this.reader.fromJson(content, new TypeToken<List<Schedule>>() {}.getType());
@@ -866,6 +851,28 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					tableStructure.setTableFields(tableFields.get(tableStructure.getExportTableFieldsId()));
 					session.persist(tableStructure);
 					tableStructures.put(oldId, tableStructure);
+				});
+			}
+
+			// Importando os campos de opções, que podem pertencer a uma coluna de tabela
+			content = files.json(OptionsField.class);
+			List<OptionsField> optionsFieldsList = this.reader.fromJson(content, new TypeToken<List<OptionsField>>() {}.getType());
+			if (!GeneralUtils.isEmpty(optionsFieldsList)) {
+				optionsFieldsList.forEach((optionsField) -> {
+					optionsField.setId(null);
+					if (optionsField.isDocument()) {
+						optionsField.setAttributeId(documentAttributes.get(optionsField.getAttributeId()).getId());
+					} else {
+						optionsField.setAttributeId(attributes.get(optionsField.getAttributeId()).getId());
+					}
+					if (optionsField.getColumnId() != null) {
+						final TableStructure column = tableStructures.get(optionsField.getColumnId());
+						if (column == null) {
+							return; // a coluna já não existia na origem
+						}
+						optionsField.setColumnId(column.getId());
+					}
+					session.persist(optionsField);
 				});
 			}
 
