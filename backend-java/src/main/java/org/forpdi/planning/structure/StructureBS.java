@@ -1132,6 +1132,8 @@ public class StructureBS extends HibernateBusiness {
 					instanceClone.setLevelValue(instance.getLevelValue());
 					instanceClone.setLevelMinimum(instance.getLevelMinimum());
 					instanceClone.setLevelMaximum(instance.getLevelMaximum());
+					instanceClone.setClosed(instance.isClosed());
+					instanceClone.setClosedDate(instance.getClosedDate());
 				}
 
 				this.persist(instanceClone);

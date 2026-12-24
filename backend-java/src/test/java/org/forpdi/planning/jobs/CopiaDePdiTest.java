@@ -1,8 +1,11 @@
 package org.forpdi.planning.jobs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -196,5 +199,29 @@ public class CopiaDePdiTest {
 		cenario.novaRequisicao();
 		Resposta resposta = this.excluir(nivel);
 		assertTrue(resposta.toString(), resposta.status() == 400 && resposta.corpo().contains(motivo));
+	}
+
+	@Test
+	public void copiaMantemODesempenhoEAsMetasConcluidas() {
+		Date conclusao = java.sql.Date.valueOf("2026-03-01");
+		matriculas.setClosed(true);
+		matriculas.setClosedDate(conclusao);
+		cenario.salvar(matriculas);
+		cenario.novaRequisicao();
+		StructureLevelInstance copia = copiaDe(matriculas, copiar(true));
+		assertTrue(copia.isClosed());
+		assertEquals(conclusao.getTime(), copia.getClosedDate().getTime());
+		assertEquals(40, copia.getLevelValue(), 0);
+		assertEquals(30, copia.getLevelMinimum(), 0);
+		assertEquals(50, copia.getLevelMaximum(), 0);
+		assertEquals(70, copia.getPlan().getPerformance(), 0);
+		assertEquals(60, copia.getPlan().getMinimumAverage(), 0);
+		assertEquals(80, copia.getPlan().getMaximumAverage(), 0);
+
+		StructureLevelInstance semConteudo = copiaDe(matriculas, copiar(false));
+		assertFalse(semConteudo.isClosed());
+		assertNull(semConteudo.getClosedDate());
+		assertNull(semConteudo.getLevelValue());
+		assertNull(semConteudo.getPlan().getPerformance());
 	}
 }

@@ -304,6 +304,11 @@ public class PlanBS extends HibernateBusiness {
 				clone.setArchived(false);
 				clone.setUpdated(plan.isUpdated());
 				clone.setAuxValue(plan.getAuxValue());
+				if (keepContent) {
+					clone.setPerformance(plan.getPerformance());
+					clone.setMinimumAverage(plan.getMinimumAverage());
+					clone.setMaximumAverage(plan.getMaximumAverage());
+				}
 				this.persist(clone);
 				copies.put(plan.getId().toString(), clone);
 
