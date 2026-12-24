@@ -59,7 +59,7 @@ export default React.createClass({
 			beginIdx: null,
 			endIdx: null,
 			finishIdx: null,
-			levelInstanceId: null
+			levelInstanceId: this.props.params.levelInstanceId // a resposta de outro nível, aberto antes, pode chegar depois
 		};
 	},
 
