@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
-import org.forpdi.core.notification.NotificationBS;
+import org.forpdi.core.jobs.EmailSenderTask;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.RateLimiter;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -32,6 +32,7 @@ public class UserControllerTest {
 
 	private Company a;
 	private Company b;
+	private CompanyDomain dominioA;
 	private User chefe;
 	private User colaborador;
 	private User deFora;
@@ -40,15 +41,15 @@ public class UserControllerTest {
 	@Before
 	public void preparar() {
 		cenario.fixar(RateLimiter.class, new RateLimiter());
-		cenario.fixar(NotificationBS.class, Mockito.mock(NotificationBS.class));
+		cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
 		a = cenario.instituicao("A");
 		b = cenario.instituicao("B");
-		CompanyDomain dominio = cenario.dominio(a, "a.edu.br");
+		dominioA = cenario.dominio(a, "a.edu.br");
 		chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		colaborador = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
 		deFora = cenario.membro("bia@b.edu.br", b, AccessLevels.COLABORATOR);
 		raiz = cenario.usuario("raiz@sistema", AccessLevels.SYSTEM_ADMIN);
-		cenario.em(dominio);
+		cenario.em(dominioA);
 	}
 
 	private String edicao(User user, int nivel, String senha) {
@@ -199,29 +200,42 @@ public class UserControllerTest {
 		assertNull("Conta ativa não recebe convite", depois.getInviteToken());
 	}
 
+	private Resposta entrar(CompanyDomain dominio, String senha) {
+		return cenario.em(dominio).anonimo().executar(CONTROLLER, "login", "leo@exemplo.br", senha);
+	}
+
+	private boolean temAcesso(CompanyDomain dominio) {
+		return cenario.em(dominio).executar(CONTROLLER, "fetchSession").sucesso();
+	}
+
 	@Test
-	public void senhaDefinidaPeloAdministradorNaoValeNaSegundaInstituicao() throws Exception {
-		cenario.como(chefe);
-		assertTrue(cenario.executar(CONTROLLER, "register", "Leo", "leo@exemplo.br", "senha-do-chefe", 15).sucesso());
-		User leo = cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-chefe");
-		assertNotNull(leo);
-
-		cenario.novaRequisicao();
+	public void senhaDefinidaPeloAdministradorSoValeNaInstituicaoDele() throws Exception {
+		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
 		User chefeDeB = cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN);
-		cenario.em(cenario.dominio(b, "b.edu.br")).como(chefeDeB);
-		assertTrue(cenario.executar(CONTROLLER, "save", "Leo", "leo@exemplo.br", 15).sucesso());
-		assertEquals(15, nivelEm(leo, b));
-		assertNull(cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-chefe"));
+		cenario.em(dominioA).como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "register", "Leo", "leo@exemplo.br", "senha-do-chefe", 15).sucesso());
+		cenario.em(dominioB).como(chefeDeB);
+		Resposta vinculo = cenario.executar(CONTROLLER, "save", "Leo", "leo@exemplo.br", 15);
+		assertTrue(vinculo.toString(), vinculo.sucesso());
 
-		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(leo)).getRawToken();
+		assertRecusada(entrar(dominioB, "senha-do-chefe"));
+		Resposta emA = entrar(dominioA, "senha-do-chefe");
+		assertTrue("Continua entrando onde já entrava: " + emA, emA.sucesso());
+		assertTrue(temAcesso(dominioA));
+		assertFalse("A sessão de A não serve em B", temAcesso(dominioB));
+
+		cenario.em(dominioA);
+		String perfil = "{\"user\":{\"name\":\"Leo\",\"email\":\"%s\"},\"passwordCurrent\":\"senha-do-chefe\"%s}";
+		assertRecusada(cenario.enviarJson(CONTROLLER, "updateProfile", String.format(perfil, "chefe-leo@a.edu.br", "")));
+		assertTrue(cenario.enviarJson(CONTROLLER, "updateProfile", String.format(perfil, "leo@exemplo.br",
+				",\"passwordNew\":\"outra-do-chefe\",\"passwordNewTo\":\"outra-do-chefe\"")).sucesso());
+		assertRecusada(entrar(dominioB, "outra-do-chefe"));
+
+		User leo = cenario.executarBS(UserBS.class).existsByEmail("leo@exemplo.br");
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(leo).getRawToken();
 		assertTrue(cenario.executarBS(UserBS.class).resetPassword("senha-do-leo", pedido));
-		cenario.novaRequisicao();
-		Company c = cenario.instituicao("C");
-		User chefeDeC = cenario.membro("chefe@c.edu.br", c, AccessLevels.COMPANY_ADMIN);
-		cenario.em(cenario.dominio(c, "c.edu.br")).como(chefeDeC);
-		assertTrue(cenario.executar(CONTROLLER, "save", "Leo", "leo@exemplo.br", 15).sucesso());
-		assertNotNull("A senha escolhida pelo dono continua valendo",
-				cenario.executarBS(UserBS.class).authenticate("leo@exemplo.br", "senha-do-leo"));
+		assertTrue(entrar(dominioB, "senha-do-leo").sucesso());
+		assertTrue(entrar(dominioA, "senha-do-leo").sucesso());
 	}
 
 	@Test

@@ -9,6 +9,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import jakarta.persistence.Transient;
 
+import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.user.authz.AccessLevels;
 
@@ -73,10 +74,16 @@ public class User extends SimpleLogicalDeletableEntity {
 	@SkipSerialization
 	private Date inviteExpiration;
 
-	/** A senha foi escolhida por um administrador, que portanto a conhece. */
+	/** Valor de {@link #passwordCompany} quando a senha foi definida pela própria pessoa. */
+	public static final long OWN_PASSWORD = 0;
+
+	/**
+	 * Instituição cujo administrador definiu a senha e portanto a conhece. Nulo nas contas de
+	 * versões anteriores.
+	 */
 	@Column(nullable=true)
 	@SkipSerialization
-	private Boolean passwordSetByAdmin;
+	private Long passwordCompany = OWN_PASSWORD;
 
 	private boolean active = false;
 	private int accessLevel = AccessLevels.NONE.getLevel();
@@ -127,12 +134,21 @@ public class User extends SimpleLogicalDeletableEntity {
 		this.password = password;
 	}
 
-	public boolean isPasswordSetByAdmin() {
-		return Boolean.TRUE.equals(this.passwordSetByAdmin);
+	public Long getPasswordCompany() {
+		return passwordCompany;
 	}
 
-	public void setPasswordSetByAdmin(boolean passwordSetByAdmin) {
-		this.passwordSetByAdmin = passwordSetByAdmin;
+	public void setPasswordCompany(Long passwordCompany) {
+		this.passwordCompany = passwordCompany;
+	}
+
+	/** A senha definida pelo administrador de uma instituição não dá acesso às outras. */
+	public boolean isPasswordValidIn(Company company) {
+		return this.hasOwnPassword() || this.passwordCompany.equals(company.getId());
+	}
+
+	public boolean hasOwnPassword() {
+		return this.passwordCompany == null || this.passwordCompany == OWN_PASSWORD;
 	}
 
 	public String getName() {

@@ -233,6 +233,11 @@ public class UserController extends AbstractController {
 			if (error == null && changeEmail && GeneralUtils.isEmpty(passwordCurrent)) {
 				error = "Informe a senha atual para trocar o e-mail.";
 			}
+			if (error == null && changeEmail && !existent.hasOwnPassword()
+					&& this.bs.countCompanies(existent) > 1) {
+				// Quem definiu a senha poderia assumir a conta e entrar nas outras instituições.
+				error = "Antes de trocar o e-mail, saia e crie uma nova senha em \"Esqueceu sua senha?\".";
+			}
 			if (error == null && (changePassword || changeEmail)) {
 				error = this.confirmPassword(existent, passwordCurrent);
 			}
@@ -249,7 +254,7 @@ public class UserController extends AbstractController {
 			this.bs.changeEmail(user.getEmail(), existent);
 			if (changePassword) {
 				// Encerra as outras sessões e mantém a atual com um token novo.
-				this.bs.changePassword(passwordNew, existent, false);
+				this.bs.changePassword(passwordNew, existent);
 				this.userSession.login(this.bs.createToken(existent));
 			}
 			this.success(this.profileOf(existent));
@@ -358,10 +363,10 @@ public class UserController extends AbstractController {
 			companyUser.setAccessLevel(user.getAccessLevel());
 			this.bs.persist(companyUser);
 			if (changePassword) {
-				this.bs.changePassword(passwordNew, existent, !this.policy.isSelf(existent));
-				if (this.policy.isSelf(existent)) {
-					this.userSession.login(this.bs.createToken(existent));
+				if (!this.policy.isSystemAdmin()) {
+					existent.setPasswordCompany(this.domain.getCompany().getId());
 				}
+				this.bs.changePassword(passwordNew, existent);
 			}
 			if (changeAccessLevel) {
 				this.notifyAccessLevelChange(existent, companyUser);
@@ -464,6 +469,10 @@ public class UserController extends AbstractController {
 				}
 				if (companyUser.isBlocked()) {
 					this.fail("Este usuário foi bloqueado. Entre em contato com o administrador do sistema.");
+					return;
+				}
+				if (!user.isPasswordValidIn(this.domain.getCompany())) {
+					this.fail("Para entrar nesta instituição, confirme que a conta é sua: use \"Esqueceu sua senha?\" e crie uma nova senha.");
 					return;
 				}
 			}
@@ -618,7 +627,7 @@ public class UserController extends AbstractController {
 					existent.setDepartment(user.getDepartment());
 					existent.setBirthdate(GeneralUtils.parseDate(birthdate));
 					existent.setPassword(PasswordHasher.hash(user.getPassword()));
-					existent.setPasswordSetByAdmin(false);
+					existent.setPasswordCompany(User.OWN_PASSWORD);
 					existent.setActive(true);
 					existent.setInviteToken(null);
 					existent.setInviteExpiration(null);
