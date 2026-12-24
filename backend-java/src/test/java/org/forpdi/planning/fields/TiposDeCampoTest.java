@@ -20,6 +20,8 @@ import org.forpdi.planning.fields.schedule.Schedule;
 import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.table.TableFields;
 import org.forpdi.planning.fields.table.TableStructure;
+import org.forpdi.planning.structure.StructureController;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -171,5 +173,19 @@ public class TiposDeCampoTest {
 	private Massa outraInstituicao() {
 		Company b = cenario.instituicao("B");
 		return new Massa(cenario, b, cenario.membro("gerente@b.edu.br", b, AccessLevels.MANAGER));
+	}
+
+	@Test
+	public void cronogramaDeUmNivelEhCarregado() {
+		massa.com("Attribute.type", ScheduleField.class.getCanonicalName());
+		Schedule cronograma = massa.novo(Schedule.class);
+		cronograma.setAttributeId(massa.um(Attribute.class).getId());
+		cronograma.setIsDocument(false);
+		cenario.salvar(cronograma);
+		Resposta resposta = cenario.executar(StructureController.class, "retrieveLevelAttributes",
+				massa.um(StructureLevelInstance.class).getId());
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(cronograma.getId().longValue(), resposta.dados().getAsJsonObject().getAsJsonObject("level")
+				.getAsJsonArray("attributes").get(0).getAsJsonObject().getAsJsonObject("schedule").get("id").getAsLong());
 	}
 }

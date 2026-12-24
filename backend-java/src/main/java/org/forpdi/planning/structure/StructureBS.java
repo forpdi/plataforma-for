@@ -44,6 +44,7 @@ import org.forpdi.planning.attribute.AttributeTypeWrapper;
 import org.forpdi.planning.attribute.types.ActionPlanField;
 import org.forpdi.planning.attribute.types.BudgetField;
 import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.ScheduleField;
 import org.forpdi.planning.attribute.types.SelectField;
 import org.forpdi.planning.attribute.types.TableField;
 import org.forpdi.planning.attribute.types.enums.Periodicity;
@@ -686,7 +687,7 @@ public class StructureBS extends HibernateBusiness {
 			} else if (attribute.getType().equals(ActionPlanField.class.getCanonicalName())) {
 				PaginatedList<ActionPlan> actionPlans = this.fieldsBS.listActionPlansByInstance(levelInstance);
 				attribute.setActionPlans(actionPlans.getList());
-			} else if (attribute.getType().equals(Schedule.class.getCanonicalName())) {
+			} else if (attribute.getType().equals(ScheduleField.class.getCanonicalName())) {
 				Schedule schedule = this.fieldsBS.scheduleByAttribute(attribute.getId(), false);
 				attribute.setSchedule(schedule);
 			} else if (attribute.getType().equals(TableField.class.getCanonicalName())) {
