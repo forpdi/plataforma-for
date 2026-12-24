@@ -16,6 +16,7 @@ import org.forrisco.core.item.PlanRiskItem;
 import org.forrisco.core.item.PlanRiskItemController;
 import org.forrisco.core.item.PlanRiskItemField;
 import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskController;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.policy.PolicyController;
 import org.forrisco.core.process.Process;
@@ -111,6 +112,19 @@ public class OperacoesCompletasTest {
 		liberar(Policy.TABLE);
 		assertStatus(200, PolicyController.class, "deletePolicy", politica);
 		assertAtivos(0, Policy.class, Item.class, FieldItem.class, RiskLevel.class);
+	}
+
+	@Test
+	public void exclusaoDePlanoDeRisco() {
+		massa.um(PlanRiskItemField.class);
+		massa.um(ProcessUnit.class);
+		Long plano = massa.um(PlanRisk.class).getId();
+		exigir(PlanRisk.TABLE, "deleted = false");
+		assertStatus(400, PlanRiskController.class, "deletePlanRisk", plano);
+		assertAtivos(1, PlanRisk.class, PlanRiskItem.class, PlanRiskItemField.class, Unit.class, Process.class, ProcessUnit.class);
+		liberar(PlanRisk.TABLE);
+		assertStatus(200, PlanRiskController.class, "deletePlanRisk", plano);
+		assertAtivos(0, PlanRisk.class, PlanRiskItem.class, PlanRiskItemField.class, Unit.class, Process.class, ProcessUnit.class);
 	}
 
 	@Test
