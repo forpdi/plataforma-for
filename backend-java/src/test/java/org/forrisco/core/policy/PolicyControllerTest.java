@@ -16,6 +16,7 @@ import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.core.unit.UnitBS;
 import org.forrisco.risk.Monitor;
+import org.forrisco.risk.MonitorHistory;
 import org.forrisco.risk.Risk;
 import org.forrisco.risk.RiskHistory;
 import org.forrisco.risk.RiskLevel;
@@ -109,10 +110,11 @@ public class PolicyControllerTest {
 	}
 
 	@Test
-	public void historicoZeraOGrauSemRiscos() {
+	public void historicoZeraOGrauSemRiscosEUsaOMesmoMes() {
 		UnitBS bs = cenario.executarBS(UnitBS.class);
 		PlanRisk plano = bs.exists(massa.um(PlanRisk.class).getId(), PlanRisk.class);
 		bs.updateHistory(plano, true);
+		bs.updateMonitorHistory(plano);
 		Risk atual = gravado();
 		atual.setDeleted(true);
 		cenario.dao().persist(atual);
@@ -125,5 +127,8 @@ public class PolicyControllerTest {
 		assertEquals(1, historico.size());
 		RiskHistory mes = (RiskHistory) historico.get(0);
 		assertEquals(0, mes.getQuantity());
+		MonitorHistory monitoramento = (MonitorHistory) cenario.dao().newCriteria(MonitorHistory.class).setMaxResults(1)
+				.uniqueResult();
+		assertEquals(mes.getMonth(), monitoramento.getMonth());
 	}
 }

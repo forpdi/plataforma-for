@@ -2,7 +2,6 @@ package org.forrisco.core.unit;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -287,72 +286,46 @@ public class UnitBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Atualiza o historico de monitoramentos
-	 * 
+	 * Grava a quantidade atual de riscos por situação do monitoramento no histórico do mês.
+	 *
 	 * @param plan
 	 *            Plano de Risco com os monitoramentos
-	 *
 	 */
 	public void updateMonitorHistory(PlanRisk plan) {
 		if (plan == null) {
 			return;
 		}
-
-		Map<Integer, Integer> map = new HashMap<Integer, Integer>();
-		int year = new Date().getYear() + 1900;
-		int month = new Date().getMonth();
-
+		String[] states = { "em dia", "próximo a vencer", "atrasado" };
+		LocalDate today = LocalDate.now();
 		for (Unit unit : this.listUnitsbyPlanRisk(plan).getList()) {
-			for (int i = 0; i < 3; i++) {
-				map.put(i, 0);
-			}
+			int[] quantities = new int[states.length];
 			Criteria criteria = this.dao.newCriteria(Risk.class)
 					.add(Restrictions.eq("deleted", false))
 					.add(Restrictions.eq("unit", unit));
-
-			
 			for (Risk risk : this.dao.findByCriteria(criteria, Risk.class)) {
 				Monitor monitor = this.riskBS.lastMonitorbyRisk(risk);
-				int state = this.riskBS.riskState(risk.getPeriodicity(), monitor != null ? monitor.getBegin() : risk.getBegin());
-				map.put(state, map.get(state) + 1);
+				quantities[this.riskBS.riskState(risk.getPeriodicity(),
+						monitor != null ? monitor.getBegin() : risk.getBegin())]++;
 			}
 
-			for (int i = 0; i < map.size(); i++) {
-				Integer quantity = map.get(i);
-				String state = null;
-
-				switch (i) {
-					case 0:
-						state = "em dia";
-						break;
-					case 1:
-						state = "próximo a vencer";
-						break;
-					default:
-						state = "atrasado";
-				}
-				
+			for (int i = 0; i < states.length; i++) {
 				criteria = this.dao.newCriteria(MonitorHistory.class)
 						.add(Restrictions.eq("deleted", false))
-						.add(Restrictions.eq("month", month))
-						.add(Restrictions.eq("year", year))
-						.add(Restrictions.eq("estado", state))
+						.add(Restrictions.eq("month", today.getMonthValue()))
+						.add(Restrictions.eq("year", today.getYear()))
+						.add(Restrictions.eq("estado", states[i]))
 						.add(Restrictions.eq("unit", unit));
-
 				criteria.setMaxResults(1);
-				MonitorHistory hmonitor = (MonitorHistory) criteria.uniqueResult();
-
-				if (hmonitor == null) {
-					hmonitor = new MonitorHistory();
+				MonitorHistory history = (MonitorHistory) criteria.uniqueResult();
+				if (history == null) {
+					history = new MonitorHistory();
 				}
-
-				hmonitor.setUnit(unit);
-				hmonitor.setMonth(month);
-				hmonitor.setYear(year);
-				hmonitor.setQuantity(quantity);
-				hmonitor.setEstado(state);
-
-				this.persist(hmonitor);
+				history.setUnit(unit);
+				history.setMonth(today.getMonthValue());
+				history.setYear(today.getYear());
+				history.setQuantity(quantities[i]);
+				history.setEstado(states[i]);
+				this.persist(history);
 			}
 		}
 	}
