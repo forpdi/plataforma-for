@@ -172,6 +172,7 @@ public class PlanRiskController extends AbstractController {
 
 			if (existent.getPolicy() == null) {
 				this.fail("Plano sem política associada");
+				return;
 			}
 
 			if ((planRisk.getValidityBegin() == null && planRisk.getValidityEnd() != null) ||
@@ -207,8 +208,8 @@ public class PlanRiskController extends AbstractController {
 			PlanRisk planRisk = this.planRiskBS.exists(id, PlanRisk.class);
 			
 			if (GeneralUtils.isInvalid(planRisk)) {
-				this.result.notFound();
 				this.fail("Plano de risco inválido.");
+				return;
 			}
 			
 			
@@ -222,32 +223,20 @@ public class PlanRiskController extends AbstractController {
 				}
 			}
 					
-			//deletar unidades
-			for(Unit unit:units.getList()) {
-				//deletar processos desta unidade
-				this.processBS.removeUnit(unit);
-				this.unitBS.delete(unit);
-			}
-			
-			
-			
-			//deletar itens
-			PaginatedList<PlanRiskItem> planRiskItem = this.planRiskItemBS.listItensByPlanRisk(planRisk);
-			
-			for(PlanRiskItem item : planRiskItem.getList()) {
-				
-				PaginatedList<PlanRiskItemField> fields = this.planRiskItemBS.listFieldsByPlanRiskItem(item);
-				
-				for(PlanRiskItemField field : fields.getList()) {
-					this.planRiskItemBS.delete(field);
+			this.transactions.run(() -> {
+				for (Unit unit : units.getList()) {
+					this.processBS.removeUnit(unit);
+					this.unitBS.delete(unit);
 				}
-				
-				this.planRiskItemBS.deleteSubItens(item);
-				this.planRiskItemBS.delete(item);
-			}
-			
-			//deletar plano
-			this.planRiskBS.delete(planRisk);
+				for (PlanRiskItem item : this.planRiskItemBS.listItensByPlanRisk(planRisk).getList()) {
+					for (PlanRiskItemField field : this.planRiskItemBS.listFieldsByPlanRiskItem(item).getList()) {
+						this.planRiskItemBS.delete(field);
+					}
+					this.planRiskItemBS.deleteSubItens(item);
+					this.planRiskItemBS.delete(item);
+				}
+				this.planRiskBS.delete(planRisk);
+			});
 			this.success();
 			
 		} catch (Throwable ex) {

@@ -3,6 +3,7 @@ package org.forpdi.core.abstractions;
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletResponse;
 
+import org.forpdi.core.tenancy.Transactions;
 import org.forpdi.core.user.auth.UserSession;
 
 /**
@@ -22,4 +23,7 @@ public abstract class AbstractController extends br.com.caelum.vraptor.boilerpla
 	@Inject protected UserSession userSession;
 	
 	@Inject protected HttpServletResponse httpResponse;
+
+	/** Use para gravações que precisam valer todas ou nenhuma. */
+	@Inject protected Transactions transactions;
 }

@@ -317,7 +317,7 @@ public class Cenario extends BancoDeTeste {
 	/** Obtém um componente da aplicação com as dependências injetadas. */
 	@SuppressWarnings("unchecked")
 	public <T> T obter(Class<T> tipo) {
-		if (tipo == HibernateDAO.class) {
+		if (tipo == HibernateDAO.class || tipo == TenantAwareDAO.class) {
 			return (T) this.daoDaRequisicao();
 		}
 		if (tipo == SessionManager.class) {

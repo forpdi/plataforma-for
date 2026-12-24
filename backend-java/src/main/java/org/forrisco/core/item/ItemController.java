@@ -51,6 +51,7 @@ public class ItemController extends AbstractController {
 			
 			if(item.getPolicy()== null) {
 				this.fail("Política não encontrada");
+				return;
 			}
 			item.setId(null);
 			this.itemBS.save(item);
@@ -76,8 +77,10 @@ public class ItemController extends AbstractController {
 			
 			if(subitem.getItem() == null) {
 				this.fail("Item não encontrada");
+				return;
 			}
 			
+			subitem.setId(null);
 			this.itemBS.save(subitem);
 			this.success(subitem);
 			
@@ -321,27 +324,23 @@ public class ItemController extends AbstractController {
 
 			if(existent.getPolicy()==null) {
 				this.fail("Item sem política associada");
+				return;
 			}
 
-
-			PaginatedList<FieldItem> fields = this.itemBS.listFieldsByItem(existent);
-		
-			for(int i=0; i<fields.getList().size();i++) {
-				this.itemBS.delete(fields.getList().get(i));
-			}
-
-			
-			for(int i=0; i<item.getFieldItem().size();i++) {
-				FieldItem field =item.getFieldItem().get(i);
-				
-				field.setName(field.getValue());
-				field.setItem(existent);
-				this.itemBS.save(field);
-			}
-			
-			existent.setDescription(item.getDescription());
-			existent.setName(item.getName());
-			this.itemBS.persist(existent);
+			this.transactions.run(() -> {
+				for (FieldItem field : this.itemBS.listFieldsByItem(existent).getList()) {
+					this.itemBS.delete(field);
+				}
+				for (FieldItem field : item.getFieldItem()) {
+					field.setId(null);
+					field.setName(field.getValue());
+					field.setItem(existent);
+					this.itemBS.save(field);
+				}
+				existent.setDescription(item.getDescription());
+				existent.setName(item.getName());
+				this.itemBS.persist(existent);
+			});
 			
 			existent.setFieldItem(this.itemBS.listFieldsByItem(existent).getList());
 			
@@ -373,26 +372,23 @@ public class ItemController extends AbstractController {
 
 			if(existent.getItem()==null) {
 				this.fail("SubItem sem Item associado");
+				return;
 			}
 
-
-			PaginatedList<FieldSubItem> subfields = this.itemBS.listFieldsBySubItem(existent);
-		
-			for(int i=0; i<subfields.getList().size();i++) {
-				this.itemBS.delete(subfields.getList().get(i));
-			}
-
-			for(int i=0; i<subitem.getFieldSubItem().size();i++) {
-				FieldSubItem subfield =subitem.getFieldSubItem().get(i);
-				
-				subfield.setName(subfield.getValue());
-				subfield.setSubitem(existent);
-				this.itemBS.save(subfield);
-			}
-			
-			existent.setDescription(subitem.getDescription());
-			existent.setName(subitem.getName());
-			this.itemBS.persist(existent);
+			this.transactions.run(() -> {
+				for (FieldSubItem subfield : this.itemBS.listFieldsBySubItem(existent).getList()) {
+					this.itemBS.delete(subfield);
+				}
+				for (FieldSubItem subfield : subitem.getFieldSubItem()) {
+					subfield.setId(null);
+					subfield.setName(subfield.getValue());
+					subfield.setSubitem(existent);
+					this.itemBS.save(subfield);
+				}
+				existent.setDescription(subitem.getDescription());
+				existent.setName(subitem.getName());
+				this.itemBS.persist(existent);
+			});
 			this.success(existent);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -419,14 +415,13 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			PaginatedList<FieldItem> fields = this.itemBS.listFieldsByItem(item);
-			
-			for(int i=0;i<fields.getList().size();i++) {
-				this.itemBS.delete(fields.getList().get(i));
-			}
-			
-			this.itemBS.deleteSubitens(item);
-			this.itemBS.delete(item);
+			this.transactions.run(() -> {
+				for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
+					this.itemBS.delete(field);
+				}
+				this.itemBS.deleteSubitens(item);
+				this.itemBS.delete(item);
+			});
 			
 			this.success();
 		} catch (Throwable e) {

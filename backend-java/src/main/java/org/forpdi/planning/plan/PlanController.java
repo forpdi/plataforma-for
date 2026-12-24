@@ -363,6 +363,7 @@ public class PlanController extends AbstractController {
 				existent.setEnd((Date) formatter.parse(endDate));
 			} else {
 				this.fail("As datas devem ser preenchidas!");
+				return;
 			}
 			existent.setName(name);
 			existent.setDescription(description);
@@ -649,31 +650,24 @@ public class PlanController extends AbstractController {
 				return;
 			} else {
 				
-				LOGGER.info("Starting Plan duplicate: "+macro.getName());
 				macro.setCompany(existent.getCompany());
 				macro.setId(null);
 				macro.setDocumented(existent.isDocumented());
-				macro = this.bs.duplicatePlanMacro(macro);
-				
-				if (macro != null) {
-					
-					if (keepPlanLevel) {
-						if (this.bs.duplicatePlanLevel(existent, macro, sbs, keepPlanContent)) {
-							LOGGER.info("Níveis do plano duplicados com sucesso.");
-						} else {
-							this.fail("Não foi possível duplicar os níveis do plano.");
-						}
+				PlanMacro[] copy = new PlanMacro[1];
+				this.transactions.run(() -> {
+					copy[0] = this.bs.duplicatePlanMacro(macro);
+					if (copy[0] == null) {
+						throw new IllegalArgumentException("Não foi possível duplicar o plano.");
 					}
-					if (keepDocSection) {
-						if (this.dbs.duplicateDocument(existent, macro, keepDocContent)) {
-							LOGGER.info("Seções do documento duplicados com sucesso.");
-						} else {
-							this.fail("Não foi possível duplicar as seções do documento.");
-						}
+					if (Boolean.TRUE.equals(keepPlanLevel)
+							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent)) {
+						throw new IllegalArgumentException("Não foi possível duplicar os níveis do plano.");
 					}
-				} else {
-					this.fail("Não foi possível duplicar o plano.");
-				}
+					if (Boolean.TRUE.equals(keepDocSection)
+							&& !this.dbs.duplicateDocument(existent, copy[0], keepDocContent)) {
+						throw new IllegalArgumentException("Não foi possível duplicar as seções do documento.");
+					}
+				});
 
 				/*
 				 * CompanyUser companyUser =
@@ -692,8 +686,11 @@ public class PlanController extends AbstractController {
 				 * this.notificationBS.sendNotificationEmail(NotificationType.
 				 * PLAN_MACRO_CREATED, macro.getName(), null, null, url); }
 				 */
-				this.success(macro);
+				this.success(copy[0]);
 			}
+		} catch (IllegalArgumentException e) {
+			LOGGER.error("Erro ao duplicar o plano.", e);
+			this.fail(e.getMessage());
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail("Ocorreu um erro inesperado: " + e.getMessage());

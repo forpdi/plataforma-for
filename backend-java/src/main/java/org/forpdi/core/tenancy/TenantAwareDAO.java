@@ -65,6 +65,7 @@ public class TenantAwareDAO extends HibernateDAO {
 
 	@Inject private CurrentDomainProducer domains;
 
+	private boolean joined = false;
 	private boolean resolving = false;
 	private boolean resolved = false;
 	private Long companyId;
@@ -124,6 +125,9 @@ public class TenantAwareDAO extends HibernateDAO {
 			LOG.warnf("Acesso negado a %s %s, de outra instituição.", clazz.getSimpleName(), id);
 			this.getSession().evict(entity);
 		} catch (TenantViolationException ex) {
+			if (this.joined) {
+				throw ex; // não dá para continuar a transação depois de um erro no carregamento
+			}
 			// O registro ou algum dono dele é de outra instituição. A sessão do Hibernate fica
 			// inconsistente depois de um erro no carregamento e precisa ser descartada.
 			LOG.warnf("Acesso negado a %s %s: %s", clazz.getSimpleName(), id, ex.getMessage());
@@ -183,7 +187,11 @@ public class TenantAwareDAO extends HibernateDAO {
 	public void persist(Serializable entity) {
 		this.write(() -> {
 			this.checkWrite(entity);
-			super.persist(entity);
+			if (this.joined) {
+				this.getSession().persist(entity);
+			} else {
+				super.persist(entity);
+			}
 			return null;
 		});
 	}
@@ -192,7 +200,7 @@ public class TenantAwareDAO extends HibernateDAO {
 	public Serializable save(Serializable entity) {
 		return this.write(() -> {
 			this.checkWrite(entity);
-			return super.save(entity);
+			return this.joined ? this.getSession().save(entity) : super.save(entity);
 		});
 	}
 
@@ -200,7 +208,11 @@ public class TenantAwareDAO extends HibernateDAO {
 	public void update(Serializable entity) {
 		this.write(() -> {
 			this.checkWrite(entity);
-			super.update(entity);
+			if (this.joined) {
+				this.getSession().update(entity);
+			} else {
+				super.update(entity);
+			}
 			return null;
 		});
 	}
@@ -209,7 +221,11 @@ public class TenantAwareDAO extends HibernateDAO {
 	public void delete(Serializable entity) {
 		this.write(() -> {
 			this.checkWrite(entity);
-			super.delete(entity);
+			if (this.joined) {
+				this.getSession().delete(entity);
+			} else {
+				super.delete(entity);
+			}
 			return null;
 		});
 	}
@@ -218,9 +234,33 @@ public class TenantAwareDAO extends HibernateDAO {
 	@Override
 	public void execute(TransactionalOperation operation) {
 		this.write(() -> {
-			super.execute(session -> {
+			TransactionalOperation checked = session -> {
 				operation.execute(this.guarded((SessionImplementor) session));
 				this.checkManaged((SessionImplementor) session);
+			};
+			if (this.joined) {
+				checked.execute(this.getSession());
+			} else {
+				super.execute(checked);
+			}
+			return null;
+		});
+	}
+
+	/** Une em uma só transação todas as gravações feitas pela operação. Veja {@link Transactions}. */
+	void join(Runnable operation) {
+		if (this.joined) {
+			operation.run();
+			return;
+		}
+		this.write(() -> {
+			super.execute(session -> {
+				this.joined = true;
+				try {
+					operation.run();
+				} finally {
+					this.joined = false;
+				}
 			});
 			return null;
 		});
@@ -228,6 +268,9 @@ public class TenantAwareDAO extends HibernateDAO {
 
 	/** O DAO base só desfaz a transação em falhas de conexão. Aqui, qualquer erro desfaz tudo. */
 	private <T> T write(Supplier<T> operation) {
+		if (this.joined) {
+			return operation.get(); // quem abriu a transação também a desfaz
+		}
 		try {
 			return operation.get();
 		} catch (RuntimeException ex) {
