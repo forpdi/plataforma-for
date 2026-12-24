@@ -7,6 +7,13 @@ import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import org.forpdi.planning.attribute.AggregateIndicator;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.DateField;
+import com.itextpdf.text.pdf.PdfReader;
+import com.itextpdf.text.pdf.parser.PdfTextExtractor;
+import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.SelectPlan;
 import org.forpdi.planning.attribute.types.TextArea;
 import org.forpdi.planning.plan.PlanController;
@@ -130,5 +137,69 @@ public class DocumentBSTest {
 		Resposta resposta = cenario.executar(DocumentController.class, "exportDocument", "autor", "título",
 				massa.um(DocumentSection.class).getId().toString());
 		assertTrue(resposta.toString(), new String(cenario.arquivoDaResposta(), StandardCharsets.ISO_8859_1).startsWith("%PDF"));
+	}
+
+	/** Cada linha das tabelas do PDF mostrava o responsável e as datas da primeira. Os componentes podem não ter responsável. */
+	@Test
+	public void cadaLinhaDoPdfMostraOsDadosDoProprioNivel() throws Exception {
+		Company a = cenario.instituicao("A");
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		Massa massa = new Massa(cenario, a, gerente).com("StructureLevelInstance.aggregate", true)
+				.com("Attribute.required", true).com("StructureLevel.indicator", true);
+		Attribute responsavel = campo(massa, ResponsibleField.class, false);
+		Attribute inicio = campo(massa, DateField.class, true);
+		StructureLevelInstance indicador = nivel(massa, "Indicador", null, responsavel, gerente.getId().toString(), inicio, "2026-01-01");
+		String[] nomes = { "Ana", "Bruno", null, "" };
+		for (int i = 0; i < nomes.length; i++) {
+			String valor = nomes[i];
+			if (i < 2) {
+				User pessoa = cenario.membro(nomes[i] + "@a.edu.br", a, AccessLevels.COLABORATOR);
+				pessoa.setName(nomes[i]);
+				valor = cenario.salvar(pessoa).getId().toString();
+			}
+			StructureLevelInstance componente = nivel(massa, "Componente" + i, null, responsavel, valor, inicio, "2026-0" + (i + 2) + "-01");
+			AggregateIndicator vinculo = massa.novo(AggregateIndicator.class);
+			vinculo.setIndicator(indicador);
+			vinculo.setAggregate(componente);
+			cenario.salvar(vinculo);
+			nivel(massa, "Filho" + i, indicador.getId(), responsavel, valor, inicio, "2026-0" + (i + 2) + "-02");
+		}
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
+		cenario.executar(DocumentController.class, "exportLevelAttributes", indicador.getId());
+		PdfReader pdf = new PdfReader(cenario.arquivoDaResposta());
+		StringBuilder texto = new StringBuilder();
+		for (int pagina = 1; pagina <= pdf.getNumberOfPages(); pagina++) {
+			texto.append(PdfTextExtractor.getTextFromPage(pdf, pagina)).append("\n");
+		}
+		for (String linha : new String[] { "Componente0 Ana 01/02/2026", "Componente1 Bruno 01/03/2026", "Componente2 - 01/04/2026",
+				"Componente3 - 01/05/2026", "Filho0 Ana 02/02/2026", "Filho1 Bruno 02/03/2026", "Filho2 - 02/04/2026", "Filho3 - 02/05/2026" }) {
+			assertTrue(linha + " em " + texto, texto.toString().contains(linha));
+		}
+	}
+
+	private Attribute campo(Massa massa, Class<?> tipo, boolean inicio) {
+		Attribute campo = massa.novo(Attribute.class);
+		campo.setType(tipo.getCanonicalName());
+		campo.setBeginField(inicio);
+		return cenario.salvar(campo);
+	}
+
+	private StructureLevelInstance nivel(Massa massa, String nome, Long pai, Attribute responsavel, String pessoa, Attribute inicio,
+			String data) {
+		StructureLevelInstance nivel = massa.novo(StructureLevelInstance.class);
+		nivel.setName(nome);
+		nivel.setParent(pai);
+		cenario.salvar(nivel);
+		AttributeInstance quem = massa.novo(AttributeInstance.class);
+		quem.setAttribute(responsavel);
+		quem.setLevelInstance(nivel);
+		quem.setValue(pessoa);
+		cenario.salvar(quem);
+		AttributeInstance quando = massa.novo(AttributeInstance.class);
+		quando.setAttribute(inicio);
+		quando.setLevelInstance(nivel);
+		quando.setValueAsDate(java.sql.Date.valueOf(data));
+		cenario.salvar(quando);
+		return nivel;
 	}
 }

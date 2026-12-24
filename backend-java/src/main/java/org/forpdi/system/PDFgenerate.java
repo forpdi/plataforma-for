@@ -25,6 +25,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
@@ -196,6 +197,35 @@ public class PDFgenerate {
  * @throws SQLException
  * @throws ClassNotFoundException
  */
+	/** O valor do campo neste nível. A mesma lista guarda os valores de todos os níveis do tipo já consultados. */
+	private static AttributeInstance instanceOf(Attribute attribute, StructureLevelInstance level) {
+		return attribute.getAttributeInstances().stream()
+				.filter(instance -> instance != null && instance.getLevelInstance().getId().equals(level.getId())).findFirst()
+				.orElse(null);
+	}
+
+	/** O nome de quem responde pelo nível, ou "-" se não houver ninguém ou se a pessoa saiu da instituição. */
+	private String responsibleOf(List<Attribute> attributes, StructureLevelInstance level) {
+		for (Attribute attribute : attributes) {
+			AttributeInstance instance = attribute.getType().equals(ResponsibleField.class.getCanonicalName())
+					? instanceOf(attribute, level)
+					: null;
+			User responsible = instance == null || GeneralUtils.isEmpty(instance.getValue()) ? null
+					: this.userBS.existsByUser(Long.valueOf(instance.getValue()));
+			if (responsible != null) {
+				return responsible.getName();
+			}
+		}
+		return "-";
+	}
+
+	/** A data do primeiro campo pedido, ou "-" se não estiver preenchida. */
+	private static String dateOf(List<Attribute> attributes, StructureLevelInstance level, Predicate<Attribute> field) {
+		return attributes.stream().filter(field).map(attribute -> instanceOf(attribute, level))
+				.filter(instance -> instance != null && instance.getValueAsDate() != null).findFirst()
+				.map(instance -> new SimpleDateFormat("dd/MM/yyyy").format(instance.getValueAsDate())).orElse("-");
+	}
+
 	/** Nas versões anteriores, o documento de um PDI importado ou copiado podia citar o plano de metas de outro PDI. */
 	private Plan selectedPlan(DocumentAttribute attribute) {
 		return GeneralUtils.isEmpty(attribute.getValue()) ? null
@@ -1774,16 +1804,12 @@ public InputStream exportLevelAttributes(Long levelId)
 			Phrase attributeLabel = new Phrase(attribute.getLabel() + ": ", titulo);
 
 			if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-				if (attribute.getAttributeInstances().get(0) != null) {
-
-					User responsible = this.userBS
-							.existsByUser(Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
-					if (responsible != null) {
-						attributeValue = new Phrase(responsible.getName(), texto);
-						attributeParagraph.add(attributeLabel);
-						attributeParagraph.add(attributeValue);
-						document.add(attributeParagraph);
-					}
+				String responsible = this.responsibleOf(Collections.singletonList(attribute), levelInstance);
+				if (!responsible.equals("-")) {
+					attributeValue = new Phrase(responsible, texto);
+					attributeParagraph.add(attributeLabel);
+					attributeParagraph.add(attributeValue);
+					document.add(attributeParagraph);
 				}
 			} else if (attribute.getType().equals(ActionPlanField.class.getCanonicalName())) {
 
@@ -1967,30 +1993,13 @@ public InputStream exportLevelAttributes(Long levelId)
 				table.addCell(cell);
 
 				List<Attribute> sonAttrList = this.structureBS.retrieveLevelSonsAttributes(son.getAggregate());
-				User responsible = new User();
-				Date beginDate = new Date();
-				Date endDate = new Date();
-				for (Attribute attribute : sonAttrList) {
-					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						responsible = attribute.getAttributeInstances().get(0) == null ? null : this.userBS
-								.existsByUser(Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
-					} else if (attribute.isBeginField()) {
-						beginDate = attribute.getAttributeInstances().get(0).getValueAsDate();
-					} else if (attribute.isEndField()) {
-						endDate = attribute.getAttributeInstances().get(0).getValueAsDate();
-					}
-				}
-
-				if (responsible != null)
-					cell = new PdfPCell(new Phrase(responsible.getName(), texto));
-				else
-					cell = new PdfPCell(new Phrase("-", texto));
+				cell = new PdfPCell(new Phrase(this.responsibleOf(sonAttrList, son.getAggregate()), texto));
 				table.addCell(cell);
 
-				cell = new PdfPCell(new Phrase(brDateFormat.format(beginDate), texto));
+				cell = new PdfPCell(new Phrase(dateOf(sonAttrList, son.getAggregate(), Attribute::isBeginField), texto));
 				table.addCell(cell);
 
-				cell = new PdfPCell(new Phrase(brDateFormat.format(endDate), texto));
+				cell = new PdfPCell(new Phrase(dateOf(sonAttrList, son.getAggregate(), Attribute::isEndField), texto));
 				table.addCell(cell);
 
 				if (son.getAggregate().getLevelValue() != null)
@@ -2040,22 +2049,7 @@ public InputStream exportLevelAttributes(Long levelId)
 				table.addCell(cell);
 
 				List<Attribute> sonAttrList = this.structureBS.retrieveLevelSonsAttributes(son);
-				User responsible = new User();
-				for (Attribute attribute : sonAttrList) {
-					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						if (attribute.getAttributeInstances().get(0) != null) {
-							responsible = this.userBS.existsByUser(
-									Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
-						} else {
-							responsible = null;
-						}
-						break;
-					}
-				}
-				if (responsible != null)
-					cell = new PdfPCell(new Phrase(responsible.getName(), texto));
-				else
-					cell = new PdfPCell(new Phrase("-", texto));
+				cell = new PdfPCell(new Phrase(this.responsibleOf(sonAttrList, son), texto));
 
 				table.addCell(cell);
 
@@ -2101,47 +2095,12 @@ public InputStream exportLevelAttributes(Long levelId)
 				table.addCell(cell);
 
 				List<Attribute> sonAttrList = this.structureBS.retrieveLevelSonsAttributes(son);
-				User responsible = new User();
-				Date beginDate = new Date();
-				Date endDate = new Date();
-				for (Attribute attribute : sonAttrList) {
-					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						if (attribute.getAttributeInstances().get(0) != null) {
-							responsible = this.userBS.existsByUser(
-									Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
-						} else {
-							responsible = null;
-						}
-					} else if (attribute.isBeginField()) {
-						if (attribute.getAttributeInstances().get(0) != null)
-							beginDate = attribute.getAttributeInstances().get(0).getValueAsDate();
-						else
-							beginDate = null;
-					} else if (attribute.isEndField()) {
-						if (attribute.getAttributeInstances().get(0) != null)
-							endDate = attribute.getAttributeInstances().get(0).getValueAsDate();
-						else
-							endDate = null;
-					}
-				}
-
-				if (responsible != null)
-					cell = new PdfPCell(new Phrase(responsible.getName(), texto));
-				else
-					cell = new PdfPCell(new Phrase("-", texto));
+				cell = new PdfPCell(new Phrase(this.responsibleOf(sonAttrList, son), texto));
 				table.addCell(cell);
-				if (beginDate != null) {
-					cell = new PdfPCell(new Phrase(brDateFormat.format(beginDate), texto));
-				} else {
-					cell = new PdfPCell(new Phrase("-", texto));
-				}
+				cell = new PdfPCell(new Phrase(dateOf(sonAttrList, son, Attribute::isBeginField), texto));
 				table.addCell(cell);
 
-				if (endDate != null) {
-					cell = new PdfPCell(new Phrase(brDateFormat.format(endDate), texto));
-				} else {
-					cell = new PdfPCell(new Phrase("-", texto));
-				}
+				cell = new PdfPCell(new Phrase(dateOf(sonAttrList, son, Attribute::isEndField), texto));
 				table.addCell(cell);
 
 				if (son.getLevelValue() != null)
@@ -2179,23 +2138,7 @@ public InputStream exportLevelAttributes(Long levelId)
 				table.addCell(cell);
 
 				List<Attribute> sonAttrList = this.structureBS.retrieveLevelSonsAttributes(son);
-				User responsible = new User();
-				for (Attribute attribute : sonAttrList) {
-					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						if (attribute.getAttributeInstances().get(0) != null) {
-							responsible = this.userBS.existsByUser(
-									Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
-						} else {
-							responsible = null;
-						}
-						break;
-					}
-				}
-
-				if (responsible != null)
-					cell = new PdfPCell(new Phrase(responsible.getName(), texto));
-				else
-					cell = new PdfPCell(new Phrase("-", texto));
+				cell = new PdfPCell(new Phrase(this.responsibleOf(sonAttrList, son), texto));
 
 				table.addCell(cell);
 
