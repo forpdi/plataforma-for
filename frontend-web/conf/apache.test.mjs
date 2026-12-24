@@ -51,3 +51,14 @@ test("só o caminho da aplicação chega ao backend, por HTTP", () => {
 	// O mesmo limite está em BackupAndRestoreController.fbkupload.
 	assert.match(servidor, /^LimitRequestBody 10485760$/m);
 });
+
+test("o código dos links pessoais não vai para o log de acesso", () => {
+	const formatos = Object.fromEntries([...servidor.matchAll(/^LogFormat "(.*)" (\w+)$/gm)].map(([, texto, nome]) => [nome, texto]));
+	const registros = [...servidor.matchAll(/^CustomLog \S+ (\w+) "expr=(!?)\(?%\{REQUEST_URI\} =~ m#(.*?)#\)?"$/gm)];
+	assert.equal(registros.length, servidor.match(/^\s*CustomLog/gm).length, "Todo log tem uma condição");
+	for (const caminho of ["/plataforma-for/api/user/register/codigo", "/plataforma-for/api/user/reset/codigo", "/plataforma-for/api/user"]) {
+		const usados = registros.filter(([, , negada, padrao]) => new RegExp(padrao).test(caminho) !== Boolean(negada));
+		assert.equal(usados.length, 1, caminho);
+		assert.equal(/%U|%r|%f|%q/.test(formatos[usados[0][1]]), !caminho.endsWith("codigo"), caminho);
+	}
+});
