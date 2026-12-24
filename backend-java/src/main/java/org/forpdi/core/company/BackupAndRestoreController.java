@@ -3,6 +3,7 @@ package org.forpdi.core.company;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.abstractions.BusinessRuleException;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -76,13 +77,16 @@ public class BackupAndRestoreController extends AbstractController  {
 				return;
 			}
 
-			this.dbbackup.requireOwnPlans(planMacroIds); // antes de começar a enviar o arquivo
+			this.dbbackup.requireOwnPlans(planMacroIds);
 			LOGGER.infof("Starting export company '%s'...", this.domain.getCompany().getName());
+			ByteArrayOutputStream backup = new ByteArrayOutputStream(); // um erro no meio não pode gerar um arquivo que pareça inteiro
+			this.dbbackup.export(this.domain.getCompany(), backup, planMacroIds);
 			this.response.setHeader("Content-Disposition", String.format("attachment; filename=plans-%d-%s.fbk",
 					domain.getCompany().getId(), LocalDateTime.now().toString()));
 			this.response.setContentType("application/octet-stream");
 		
-			this.dbbackup.export(this.domain.getCompany(), this.response.getOutputStream(), planMacroIds);
+			this.response.setContentLength(backup.size());
+			backup.writeTo(this.response.getOutputStream());
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
 			if (this.response.isCommitted()) {

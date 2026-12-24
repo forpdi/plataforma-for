@@ -566,4 +566,33 @@ public class BackupAndRestoreTest {
 		}
 		fail("Aceitou um backup inválido");
 	}
+
+	/** O zip pode ser cortado entre dois arquivos dele. */
+	@Test
+	public void recusaUmArquivoCortado() throws Exception {
+		byte[] inteiro = exportarDeA();
+		int cortados = 0;
+		for (int i = 1; i < inteiro.length - 4; i++) {
+			if (inteiro[i] == 'P' && inteiro[i + 1] == 'K' && inteiro[i + 2] < 7) {
+				assertRecusado(Arrays.copyOf(inteiro, i), BackupArchive.MAX_CONTENT_SIZE);
+				cortados++;
+			}
+		}
+		assertTrue("Início de cada arquivo e do índice", cortados > 5);
+		assertRecusado(Arrays.copyOf(inteiro, inteiro.length - 1), BackupArchive.MAX_CONTENT_SIZE);
+	}
+
+	@Test
+	public void umErroNoMeioDaExportacaoNaoEntregaUmArquivo() throws Exception {
+		Long macro = new Massa(cenario, a, ana).um(PlanMacro.class).getId();
+		BackupAndRestoreHelper falha = Mockito.mock(BackupAndRestoreHelper.class);
+		Mockito.doAnswer(chamada -> {
+			chamada.<java.io.OutputStream>getArgument(1).write(new byte[100000]);
+			throw new IOException("falha");
+		}).when(falha).export(Mockito.any(), Mockito.any(), Mockito.any());
+		cenario.fixar(BackupAndRestoreHelper.class, falha);
+		cenario.em(dominioA).como(ana);
+		assertEquals(400, cenario.executar(BackupAndRestoreController.class, "export", macro.toString()).status());
+		assertEquals(0, cenario.arquivoDaResposta().length);
+	}
 }

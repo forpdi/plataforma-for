@@ -1,9 +1,12 @@
 package org.forpdi.core.company;
 
 import org.forpdi.core.abstractions.BusinessRuleException;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -32,7 +35,8 @@ class BackupArchive {
 	static BackupArchive read(InputStream input, long maxContentSize) throws IOException {
 		BackupArchive archive = new BackupArchive();
 		long remaining = maxContentSize;
-		try (ZipInputStream zip = new ZipInputStream(input)) {
+		byte[] file = input.readAllBytes(); // o servidor limita o tamanho do envio
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(file))) {
 			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
 				Matcher name = ENTRY_NAME.matcher(entry.getName());
 				if (!name.matches() || archive.contents.size() >= MAX_ENTRIES) {
@@ -46,7 +50,17 @@ class BackupArchive {
 		if (archive.contents.isEmpty()) {
 			throw new BusinessRuleException("O arquivo não é um backup válido.");
 		}
+		if (countEntries(file) != archive.contents.size()) {
+			throw new BusinessRuleException("O arquivo está incompleto. Exporte os planos de novo.");
+		}
 		return archive;
+	}
+
+	/** O total de arquivos que o zip informa nos últimos 22 bytes, ou -1 se ele terminar antes: a leitura acima não percebe isso. */
+	private static int countEntries(byte[] file) {
+		ByteBuffer end = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+		int start = file.length - ZipInputStream.ENDHDR;
+		return start >= 0 && end.getInt(start) == ZipInputStream.ENDSIG ? end.getShort(start + ZipInputStream.ENDTOT) : -1;
 	}
 
 	/** O tamanho declarado no zip não é confiável, por isso conta os bytes à medida que descompacta. */
