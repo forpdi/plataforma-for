@@ -371,9 +371,8 @@ public class UserController extends AbstractController {
 			companyUser.setAccessLevel(user.getAccessLevel());
 			this.bs.persist(companyUser);
 			if (changePassword) {
-				if (!this.policy.isSystemAdmin()) {
-					existent.setPasswordCompany(this.domain.getCompany().getId());
-				}
+				existent.setPasswordCompany(
+						this.policy.isSystemAdmin() ? User.OWN_PASSWORD : this.domain.getCompany().getId());
 				this.bs.changePassword(passwordNew, existent);
 			}
 			if (changeAccessLevel) {

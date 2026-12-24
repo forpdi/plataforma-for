@@ -362,6 +362,16 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void senhaDefinidaPeloAdministradorDoSistemaValeEmTodasAsInstituicoes() {
+		cenario.vincular(deFora, a, AccessLevels.COLABORATOR);
+		deFora.setPasswordCompany(a.getId());
+		cenario.salvar(deFora);
+		cenario.como(raiz);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 15, "senha-nova-1")).sucesso());
+		assertTrue(ler(deFora).hasOwnPassword());
+	}
+
+	@Test
 	public void trocarAPropriaSenhaExigeASenhaAtual() {
 		definirSenha(colaborador, "senha-atual");
 		cenario.como(colaborador);
