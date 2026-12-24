@@ -15,7 +15,10 @@ const DE_VERDADE = /\/(FieldItemInput|PlanRiskItemField|EditPlanRiskItem|EditPla
 const { window } = new JSDOM("<div id='tela'></div>", { url: "http://localhost/" });
 Object.assign(globalThis, { window, document: window.document, FormData: window.FormData, BACKEND_URL: "/api/" });
 // O jsdom não oferece os campos como propriedades do formulário, como fazem os navegadores.
-Object.defineProperty(window.HTMLFormElement.prototype, "field-description", { get() { return this.querySelector("#field-description"); } });
+Object.setPrototypeOf(window.HTMLFormElement.prototype, new Proxy(window.HTMLElement.prototype, {
+	get: (alvo, nome, formulario) => typeof nome === "string" && nome.startsWith("field-")
+		? formulario.querySelector("[id='" + nome + "']") || undefined : Reflect.get(alvo, nome, formulario)
+}));
 const React = requerer("react");
 const ReactDOM = requerer("react-dom");
 const { Simulate } = requerer("react-dom/test-utils");

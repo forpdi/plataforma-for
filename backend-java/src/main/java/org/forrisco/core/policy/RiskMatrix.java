@@ -1,5 +1,10 @@
 package org.forrisco.core.policy;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.forpdi.core.abstractions.BusinessRuleException;
 
 /**
@@ -8,6 +13,8 @@ import org.forpdi.core.abstractions.BusinessRuleException;
  * seguido dos graus de risco. A última linha tem só os rótulos de impacto.
  */
 public class RiskMatrix {
+
+	private static final Pattern LABEL = Pattern.compile("\\[([^\\]]*)\\]");
 
 	private final int lines;
 	private final int columns;
@@ -32,6 +39,43 @@ public class RiskMatrix {
 			}
 			this.cells[i] = raw[i].substring(end + 1);
 		}
+	}
+
+	/**
+	 * Confere se a matriz só usa os graus, as probabilidades e os impactos da própria política. Se um deles foi
+	 * renomeado sem gerar a matriz de novo, os riscos ficariam sem grau.
+	 */
+	public void requireLabelsOf(Policy policy) {
+		Set<String> probabilities = new HashSet<>();
+		Set<String> impacts = new HashSet<>();
+		Set<String> levels = new HashSet<>();
+		for (int line = 0; line < this.lines; line++) {
+			probabilities.add(this.probability(line).trim());
+			for (int column = 0; column < this.columns; column++) {
+				levels.add(this.cells[line * (this.columns + 1) + column + 1].trim());
+			}
+		}
+		for (int column = 0; column < this.columns; column++) {
+			impacts.add(this.impact(column).trim());
+		}
+		for (String level : policy.getRisk_level()[0]) {
+			levels.remove(level.trim());
+		}
+		if (!levels.isEmpty() || !probabilities.equals(labels(policy.getProbability()))
+				|| !impacts.equals(labels(policy.getImpact()))) {
+			throw new BusinessRuleException("A matriz de risco não corresponde aos graus, às probabilidades e aos impactos"
+					+ " informados. Gere a matriz de novo e escolha os valores que faltarem.");
+		}
+	}
+
+	/** Os rótulos são gravados como <code>[Baixa][Alta]</code>. */
+	private static Set<String> labels(String text) {
+		Set<String> labels = new HashSet<>();
+		Matcher matcher = LABEL.matcher(text == null ? "" : text);
+		while (matcher.find()) {
+			labels.add(matcher.group(1).trim());
+		}
+		return labels;
 	}
 
 	public String probability(int line) {

@@ -130,10 +130,13 @@ public class OperacoesCompletasTest {
 	@Test
 	public void cadastroDePolitica() {
 		Policy politica = massa.novo(Policy.class);
-		politica.setRisk_level(new String[][] { { "Baixo", "Alto" }, { "0", "cor inválida" } });
+		politica.setRisk_level(new String[][] { { "Leve", "Grave" }, { "0", "cor inválida" } });
 		assertStatus(400, PolicyController.class, "savePolicy", politica);
 		assertAtivos(0, Policy.class, RiskLevel.class);
-		politica.setRisk_level(new String[][] { { "Baixo", "Alto" }, { "0", "1" } });
+		politica.setRisk_level(new String[][] { { "Leve", "Crítico" }, { "0", "1" } });
+		assertStatus(400, PolicyController.class, "savePolicy", politica); // a matriz ainda usa "Grave"
+		assertAtivos(0, Policy.class, RiskLevel.class);
+		politica.setRisk_level(new String[][] { { "Leve", "Grave" }, { "0", "1" } });
 		assertStatus(200, PolicyController.class, "savePolicy", politica);
 		assertAtivos(2, RiskLevel.class);
 	}

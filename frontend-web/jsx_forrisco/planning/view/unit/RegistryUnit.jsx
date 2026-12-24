@@ -129,6 +129,7 @@ export default React.createClass({
 			type: "select",
 			currValue: this.state.unit.user ? this.state.unit.user.name: null,
 			options: _.map(this.state.users, user => user.name),
+			keepValue: true,
 			renderDisplay: value => value,
 			className: "form-control-h",
 			required: true,

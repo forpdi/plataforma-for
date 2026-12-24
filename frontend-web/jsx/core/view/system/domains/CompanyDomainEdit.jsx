@@ -55,6 +55,7 @@ export default React.createClass({
 			label: Messages.getEditable("label.theme", "fpdi-nav-label"),
 			required: true,
 			value: this.state.model ? this.state.model.get("theme") : null,
+			keepValue: true,
 			displayField: 'label',
 			valueField: 'id',
 			options: this.state.themes
@@ -65,6 +66,7 @@ export default React.createClass({
 			label: Messages.getEditable("label.institution", "fpdi-nav-label"),
 			required: true,
 			value: this.state.model ? this.state.model.get("company").id : null,
+			keepValue: true,
 			displayField: 'name',
 			valueField: 'id',
 			options: this.state.companies
@@ -158,6 +160,7 @@ export default React.createClass({
 			label: Messages.getEditable("label.theme", "fpdi-nav-label"),
 			required: true,
 			value: this.state.model ? this.state.model.get("theme") : null,
+			keepValue: true,
 			displayField: 'label',
 			valueField: 'id',
 			options: this.state.themes
@@ -168,6 +171,7 @@ export default React.createClass({
 			label: Messages.getEditable("label.institution", "fpdi-nav-label"),
 			required: true,
 			value: this.state.model ? this.state.model.get("company").id : null,
+			keepValue: true,
 			displayField: 'name',
 			valueField: 'id',
 			options: this.state.companies

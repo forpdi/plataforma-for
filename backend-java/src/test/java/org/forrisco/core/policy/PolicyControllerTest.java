@@ -59,14 +59,18 @@ public class PolicyControllerTest {
 	}
 
 	private Resposta editar(String matriz, String... graus) {
+		return editarCom(matriz.contains("Frequente") ? "[Baixo][Frequente]" : "[Baixo][Alto]", matriz, graus);
+	}
+
+	private Resposta editarCom(String probabilidades, String matriz, String... graus) {
 		Policy nova = new Policy();
 		nova.setId(politica.getId());
 		nova.setName("Política editada");
 		nova.setDescription("descrição");
 		nova.setNline(2);
 		nova.setNcolumn(3);
-		nova.setProbability("x");
-		nova.setImpact("x");
+		nova.setProbability(probabilidades);
+		nova.setImpact("[Baixo][Médio][Alto]");
 		nova.setMatrix(matriz);
 		nova.setLevels(graus.length);
 		nova.setRisk_level(new String[][] { graus, { "0", "1", graus.length > 0 && "abc".equals(graus[0]) ? "x" : "2" } });
@@ -142,6 +146,21 @@ public class PolicyControllerTest {
 		cenario.novaRequisicao();
 		assertEquals(politica.getId(), cenario.dao().exists(massa.um(PlanRisk.class).getId(), PlanRisk.class).getPolicy().getId());
 		assertEquals(politica.getId(), gravado().getRiskLevel().getPolicy().getId());
+	}
+
+	/** Senão, os riscos ficariam sem grau: os rótulos deles não estariam na matriz. */
+	@Test
+	public void matrizPrecisaUsarOsRotulosDaPolitica() {
+		for (Resposta resposta : new Resposta[] { editar(MATRIZ, "Crítico", "Baixo", "Médio"),
+				editarCom("[Baixo][Frequente]", MATRIZ, "Alto", "Baixo", "Médio"),
+				editar(MATRIZ.replace("[2,3]Alto", "[2,3]Grave"), "Alto", "Baixo", "Médio"),
+				editar(MATRIZ.replace("[0,3]Médio", "[0,3]"), "Alto", "Baixo", "Médio") }) {
+			assertEquals(400, resposta.status());
+			assertTrue(resposta.toString(), resposta.corpo().contains("não corresponde aos graus"));
+		}
+		assertEquals("Alto", gravado().getRiskLevel().getLevel());
+		assertEquals(MATRIZ, cenario.dao().exists(politica.getId(), Policy.class).getMatrix());
+		assertTrue("Espaços no fim não importam", editar(MATRIZ.replace("[0,0]Baixo", "[0,0]Baixo "), "Alto", "Baixo", "Médio").sucesso());
 	}
 
 	@Test

@@ -167,8 +167,9 @@ export default React.createClass({
 				/>
 			);
 		} else if (this.props.fieldDef.type == 'select') {
-			const { options, valueField, displayField, renderDisplay, value, currValue } = this.props.fieldDef;
-			const current = currValue === undefined ? value : currValue;
+			const { options, valueField, displayField, renderDisplay, value, currValue, keepValue } = this.props.fieldDef;
+			// Só com keepValue: na matriz de uma política, por exemplo, um valor fora da lista precisa ser escolhido de novo.
+			const current = !keepValue ? null : currValue === undefined ? value : currValue;
 			// As opções podem ser modelos, objetos ou textos.
 			const available = (options || []).map(option => {
 				const optionValue = option.get ? option.get(valueField) : option[valueField];

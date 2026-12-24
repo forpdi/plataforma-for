@@ -180,6 +180,7 @@ export default React.createClass({
 						name: "new-preventive-action-user",
 						type: "select",
 						options: _.map(this.state.users, user => user.name),
+						keepValue: true,
 						renderDisplay: value => value,
 						onChange: this.userChangeHandler
 					}}
@@ -251,6 +252,7 @@ export default React.createClass({
 						name: "new-preventive-action-user",
 						type: "select",
 						options: _.map(this.state.users, user => user.name),
+						keepValue: true,
 						renderDisplay: value => value,
 						value: data[idx].user.name,
 						onChange: this.userChangeHandler

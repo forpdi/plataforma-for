@@ -288,6 +288,7 @@ export default React.createClass({
 							name: "unit-user",
 							type: "select",
 							options: _.map(this.state.users, user => user.name),
+							keepValue: true,
 							value: unit.user.name,
 							required: true,
 							renderDisplay: value => value,

@@ -226,6 +226,7 @@ export default React.createClass({
 			label: Messages.get("label.userType"),
 			required: true,
 			value: model ? model.accessLevel : null,
+			keepValue: true,
 			displayField: 'name',
 			valueField: 'accessLevel',
 			options: this.context.roles.SYSADMIN ?
