@@ -1,5 +1,7 @@
 package org.forpdi.core.notification;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.forpdi.planning.permissions.ManagePlanMacroPermission;
 import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.permissions.UpdateGoalPermission;
 import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
@@ -46,6 +49,8 @@ public class NotificationBS extends HibernateBusiness {
 	private UserSession userSession;
 	@Inject
 	private EmailSenderTask emailTask;
+	@Inject
+	private ArchiveBS archiveBS;
 	@Inject
 	private UserBS userBS;
 
@@ -132,7 +137,7 @@ public class NotificationBS extends HibernateBusiness {
 		}
 		this.persist(notification);
 		this.emailTask.add(
-				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody(), null));
+				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody()));
 	}
 
 	/**
@@ -175,8 +180,19 @@ public class NotificationBS extends HibernateBusiness {
 			builder = new EmailBuilder(type, notification.getDescription(), url);
 		}
 		this.persist(notification);
+		// O anexo pode vir do JSON da requisição: só o id é confiável, e só dentro da instituição.
+		Archive archive = attachment == null ? null : this.archiveBS.retrieve(attachment.getId());
+		File content = null;
+		if (archive != null) {
+			try {
+				content = this.archiveBS.fileOf(archive);
+			} catch (IOException ex) {
+				LOGGER.error("Não foi possível localizar o anexo do e-mail.", ex);
+			}
+		}
+		boolean attached = content != null && content.isFile();
 		this.emailTask.add(new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(),
-				builder.getBody(), attachment.getName()));
+				builder.getBody(), attached ? content : null, attached ? archive.getName() : null));
 	}
 
 	/**
@@ -220,7 +236,7 @@ public class NotificationBS extends HibernateBusiness {
 		}
 		this.persist(notification);
 		this.emailTask.add(
-				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody(), null));
+				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody()));
 	}
 
 	/**
@@ -711,8 +727,7 @@ public class NotificationBS extends HibernateBusiness {
 		this.emailTask.add(new NotificationEmail(messageHistory.getUserReceiver().getEmail(),
 				messageHistory.getUserReceiver().getName(), messageHistory.getSubject(),
 				"<" + "p style=\"font-size:12pt;\">" + "Você recebeu uma mensagem de "
-						+ this.userSession.getUser().getName() + "<br/><br/>" + messageHistory.getMessage() + "</p>",
-				null));
+						+ this.userSession.getUser().getName() + "<br/><br/>" + messageHistory.getMessage() + "</p>"));
 		Notification notification = new Notification();
 		notification.setUser(messageHistory.getUserReceiver());
 		notification.setCompany(this.domain.getCompany());

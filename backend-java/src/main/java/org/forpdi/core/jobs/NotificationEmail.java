@@ -1,23 +1,32 @@
 package org.forpdi.core.jobs;
 
+import java.io.File;
+
 public class NotificationEmail {
 	private String email;
 	private String name;
 	private String subject;
 	private String body;
-	private String attach;
+	private File attachment;
+	private String attachmentName;
 	
 	public NotificationEmail() {
 		super();
 	}
 	
-	public NotificationEmail(String email, String name, String subject, String body, String attach) {
+	public NotificationEmail(String email, String name, String subject, String body) {
+		this(email, name, subject, body, null, null);
+	}
+
+	public NotificationEmail(String email, String name, String subject, String body, File attachment,
+			String attachmentName) {
 		super();
 		this.email = email;
 		this.name = name;
 		this.subject = subject;
 		this.body = body;
-		this.attach= attach;
+		this.attachment = attachment;
+		this.attachmentName = attachmentName;
 	}
 	
 	public String getEmail() {
@@ -44,12 +53,10 @@ public class NotificationEmail {
 	public void setBody(String body) {
 		this.body = body;
 	}
-	public String getAttach() {
-		return attach;
+	public File getAttachment() {
+		return attachment;
 	}
-	public void setAttach(String attach) {
-		this.attach = attach;
+	public String getAttachmentName() {
+		return attachmentName;
 	}
-	
-	
 }

@@ -60,7 +60,8 @@ public class EmailSenderTask implements Task {
 		while (!this.queue.isEmpty()) {
 			try {
 				NotificationEmail email = this.queue.poll();
-				EmailUtilsPlugin.sendHtmlEmail(email.getEmail(), email.getName(), email.getSubject(), email.getBody(), email.getAttach());
+				EmailUtilsPlugin.sendHtmlEmail(email.getEmail(), email.getName(), email.getSubject(), email.getBody(),
+						email.getAttachment(), email.getAttachmentName());
 			} catch (EmailException e) {
 				LOG.error("Falha ao enviar e-mail.", e);
 			}

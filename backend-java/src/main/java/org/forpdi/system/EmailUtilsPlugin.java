@@ -1,5 +1,7 @@
 package org.forpdi.system;
 
+import java.io.File;
+
 import org.apache.commons.mail.Email;
 import org.apache.commons.mail.EmailAttachment;
 import org.apache.commons.mail.EmailException;
@@ -67,22 +69,26 @@ public class EmailUtilsPlugin {
 	 * @return
 	 * @throws EmailException
 	 */
-	public static String sendHtmlEmail(String toEmail, String toName, String subject, String msg, String attach) throws EmailException {
+	/**
+	 * Envia um e-mail em HTML.
+	 *
+	 * @param attachment     arquivo já localizado pela aplicação, ou null
+	 * @param attachmentName nome exibido para o anexo
+	 */
+	public static String sendHtmlEmail(String toEmail, String toName, String subject, String msg, File attachment,
+			String attachmentName) throws EmailException {
 		HtmlEmail email = configure(new HtmlEmail());
 		email.addTo(toEmail, toName);
 		email.setSubject(subject);
 		email.setMsg(msg);
-
-		// Create the attachment
-		if(attach !=null) {
-			EmailAttachment attachment = new EmailAttachment();
-			attachment.setPath(SystemConfigs.getConfig("store.files")+attach);
-			attachment.setDisposition(EmailAttachment.ATTACHMENT);
-			attachment.setDescription(attach);
-			attachment.setName(attach);
-			email.attach(attachment);
+		if (attachment != null) {
+			EmailAttachment part = new EmailAttachment();
+			part.setPath(attachment.getPath());
+			part.setDisposition(EmailAttachment.ATTACHMENT);
+			part.setDescription(attachmentName);
+			part.setName(attachmentName);
+			email.attach(part);
 		}
-		
 		return email.send();
 	}
 }

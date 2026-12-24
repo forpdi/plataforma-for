@@ -2,6 +2,7 @@ package org.forpdi.system;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -12,6 +13,10 @@ import java.nio.file.Files;
 import org.forpdi.core.company.BackupAndRestoreController;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.jobs.NotificationEmail;
+import org.forpdi.core.notification.NotificationBS;
+import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
@@ -23,6 +28,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import br.com.caelum.vraptor.observer.upload.UploadedFile;
@@ -105,5 +111,20 @@ public class ArchiveBSTest {
 		assertEquals(404, baixar(antigo.getId()));
 		cenario.em(dominioA).como(ana);
 		assertEquals(200, baixar(antigo.getId()));
+	}
+
+	@Test
+	public void emailNaoAnexaArquivoEscolhidoPeloNome() throws Exception {
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		cenario.em(dominioA).como(ana);
+		Archive forjado = new Archive();
+		forjado.setId(999L);
+		forjado.setName("../../../../etc/passwd");
+		cenario.executarBS(NotificationBS.class).sendAttachedNotificationEmail(
+				NotificationType.FORRISCO_PROCESS_CREATED, "texto", "aux", ana, null, forjado);
+
+		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(fila).add(email.capture());
+		assertNull(email.getValue().getAttachment());
 	}
 }
