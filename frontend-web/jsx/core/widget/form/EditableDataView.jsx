@@ -2,6 +2,7 @@ import React from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import MaskedInput from 'react-maskedinput';
+import { maskedText } from 'forpdi/jsx/core/util/string.js';
 import string from "forpdi/jsx/core/util/string.js";
 import moment from 'moment';
 //import Toastr from 'toastr';
@@ -89,7 +90,7 @@ export default React.createClass({
 			return this.state.formValue;
 		}
 		if (el.mask) {
-			return el.mask.getRawValue().trim();
+			return maskedText(el.mask);
 		}
 
 		return el.value;

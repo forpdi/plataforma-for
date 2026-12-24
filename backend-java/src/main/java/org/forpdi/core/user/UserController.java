@@ -629,8 +629,8 @@ public class UserController extends AbstractController {
 
 				if (!exists) {
 					existent.setName(user.getName());
-					existent.setCpf(user.getCpf());
-					existent.setCellphone(user.getCellphone());
+					existent.setCpf(emptyToNull(user.getCpf()));
+					existent.setCellphone(emptyToNull(user.getCellphone()));
 					existent.setPhone(user.getPhone());
 					existent.setDepartment(user.getDepartment());
 					existent.setBirthdate(BrazilianDate.parse(birthdate));

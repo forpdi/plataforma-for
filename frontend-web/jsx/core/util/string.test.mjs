@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import string from "./string.js";
+import string, { maskedText } from "./string.js";
 
 test("reconhece textos vazios", () => {
 	for (const vazio of [null, undefined, "", "  \t"]) {
@@ -21,4 +21,11 @@ test("compara e converte como texto comum", () => {
 	assert.equal(string("123") == "123", true);
 	assert.equal(+string("09/10/2026").substring(6, 11), 2026);
 	assert.equal("" + string("a"), "a");
+});
+
+test("campo com máscara em branco ou incompleto não envia sublinhados", () => {
+	const mascara = (texto) => ({ getRawValue: () => texto });
+	assert.equal(maskedText(mascara("___________")), "");
+	assert.equal(maskedText(mascara("3533334444_")), "3533334444");
+	assert.equal(maskedText(mascara("35999999999")), "35999999999");
 });

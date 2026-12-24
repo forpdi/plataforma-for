@@ -50,3 +50,6 @@ class Text {
 export default function string(value) {
 	return new Text(value);
 }
+
+/** Texto digitado em um campo com máscara, sem os sublinhados das posições vazias. */
+export const maskedText = mask => mask.getRawValue().replace(/_/g, "").trim();
