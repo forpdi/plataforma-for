@@ -27,6 +27,7 @@ import org.forrisco.core.policy.Policy;
 import org.forrisco.core.policy.PolicyController;
 import org.forrisco.core.process.Process;
 import org.forrisco.core.process.ProcessController;
+import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.core.unit.UnitController;
 import org.forrisco.risk.Contingency;
@@ -424,6 +425,20 @@ public class ItensTest {
 		}, PlanRiskController.class, "deletePlanRisk", outroPlano.getId()).status());
 		cenario.novaRequisicao();
 		assertFalse(cenario.dao().exists(doOutro.getId(), Unit.class).isDeleted());
+
+		PlanRisk comProcesso = cenario.salvar(massa.novo(PlanRisk.class));
+		Unit ligada = massa.novo(Unit.class);
+		ligada.setPlanRisk(comProcesso);
+		cenario.salvar(ligada);
+		ProcessUnit vinculo = new ProcessUnit();
+		vinculo.setUnit(ligada);
+		vinculo.setProcess(cenario.salvar(massa.novo(Process.class)));
+		assertTrue("Outra pessoa ligou um processo à unidade", durante(outra -> {
+			outra.get(Unit.class, ligada.getId(), LockOptions.UPGRADE);
+			outra.persist(vinculo);
+		}, PlanRiskController.class, "deletePlanRisk", comProcesso.getId()).sucesso());
+		cenario.novaRequisicao();
+		assertTrue(cenario.dao().exists(vinculo.getId(), ProcessUnit.class).isDeleted());
 	}
 
 	@Test

@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.Connection;
 import java.util.Properties;
 
 import org.junit.After;
@@ -28,6 +29,13 @@ public class DatabaseSessionFactoryProducerTest {
 		Properties config = DatabaseSessionFactoryProducer.configure("hibernate.cfg.xml").getProperties();
 		assertTrue(config.getProperty("hibernate.connection.url").startsWith("jdbc:mysql://banco.interno:3306/"));
 		assertEquals("senha-do-ambiente", config.getProperty("hibernate.connection.password"));
+	}
+
+	/** Os testes usam o H2, que já trabalha assim. No MySQL, o padrão é REPEATABLE READ. */
+	@Test
+	public void quemEsperaPorUmBloqueioVeOQueFoiGravado() {
+		assertEquals(String.valueOf(Connection.TRANSACTION_READ_COMMITTED), DatabaseSessionFactoryProducer
+				.configure("hibernate.cfg.xml").getProperties().getProperty("hibernate.connection.isolation"));
 	}
 
 	@Test

@@ -8,6 +8,8 @@
   <property name="connection.driver_class">com.mysql.cj.jdbc.Driver</property>
   <property name="dialect">org.hibernate.dialect.MySQL8Dialect</property>
   <property name="connection.provider_class">org.hibernate.c3p0.internal.C3P0ConnectionProvider</property>
+  <!-- READ COMMITTED: quem esperou por um bloqueio precisa ver o que a outra pessoa gravou. No padrão do MySQL, veria os dados de antes. -->
+  <property name="hibernate.connection.isolation">2</property>
   <!-- Configuração Propriedades Hibernate -->
   <property name="hibernate.hbm2ddl.auto">update</property>
   <property name="hibernate.show_sql">false</property>
