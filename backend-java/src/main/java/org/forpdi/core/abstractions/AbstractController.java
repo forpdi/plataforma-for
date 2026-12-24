@@ -9,6 +9,8 @@ import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.hibernate.PropertyValueException;
 import org.forpdi.core.tenancy.Transactions;
 import org.forpdi.core.user.auth.UserSession;
 
@@ -57,7 +59,12 @@ public abstract class AbstractController extends br.com.caelum.vraptor.boilerpla
 	 * Responde a um erro sem revelar detalhes internos. Registre a exceção no log antes.
 	 */
 	protected void fail(Throwable error) {
-		this.fail(error instanceof BusinessRuleException ? error.getMessage()
-				: "Ocorreu um erro inesperado. Tente novamente mais tarde.");
+		if (error instanceof BusinessRuleException) {
+			this.fail(error.getMessage());
+		} else if (ExceptionUtils.indexOfType(error, PropertyValueException.class) >= 0) {
+			this.fail("Há um campo obrigatório em branco. Preencha todos e tente de novo.");
+		} else {
+			this.fail("Ocorreu um erro inesperado. Tente novamente mais tarde.");
+		}
 	}
 }

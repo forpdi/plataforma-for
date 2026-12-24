@@ -78,6 +78,27 @@ public class RiskBSTest {
 		assertEquals(resposta.toString(), total, resposta.json().getAsJsonArray("data").size());
 	}
 
+	/** As telas de monitoramento, incidente, contingência e prevenção enviam o texto vazio como nulo. */
+	@Test
+	public void textoEmBrancoTemUmaMensagemClara() throws Exception {
+		Company a = cenario.instituicao("A");
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
+		Massa massa = new Massa(cenario, a, gerente);
+		massa.um(RiskLevel.class);
+		Contingency contingencia = massa.novo(Contingency.class);
+		contingencia.setAction(null);
+		Incident incidente = massa.novo(Incident.class);
+		incidente.setType(1);
+		incidente.setDescription(null);
+		for (Object registro : new Object[] { contingencia, incidente }) {
+			Resposta recusa = cenario.executar(RiskController.class.getMethod("save", registro.getClass()), registro);
+			assertEquals(400, recusa.status());
+			assertTrue(recusa.toString(), recusa.corpo().contains("campo obrigatório em branco"));
+			cenario.novaRequisicao();
+		}
+	}
+
 	/** A tela manda só o id da pessoa. */
 	@Test
 	public void responsavelPeloRiscoRecebeOEmail() throws Exception {

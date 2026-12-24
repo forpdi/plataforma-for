@@ -57,7 +57,7 @@ export default React.createClass({
 				});
 				this.getData(this.props.risk.id);
 			} else {
-				this.context.toastr.addAlertError("Erro ao cadastrar ação de prevenção.");
+				this.context.toastr.addAlertError(response.msg || "Erro ao cadastrar ação de prevenção.");
 			}
 		}, this);
 
@@ -81,7 +81,7 @@ export default React.createClass({
 				});
 				this.getData(this.props.risk.id);
 			} else {
-				this.context.toastr.addAlertError("Erro ao atualizar ação de prevenção.");
+				this.context.toastr.addAlertError(response.msg || "Erro ao atualizar ação de prevenção.");
 			}
 		}, this);
 
