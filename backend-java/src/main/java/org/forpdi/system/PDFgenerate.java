@@ -3737,10 +3737,8 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 				}
 				
 				subSecIndex = 0;
-				secTitlePrinted=false;
-	
 				for (PlanRiskSubItem sub: actualsubitens) {
-						
+					secTitlePrinted = false;
 					Paragraph attTitle;
 					Paragraph description;
 					haveContent = true;

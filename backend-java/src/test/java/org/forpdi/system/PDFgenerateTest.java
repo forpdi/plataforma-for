@@ -28,6 +28,10 @@ import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forrisco.core.item.PlanRiskItem;
+import org.forrisco.core.item.PlanRiskSubItem;
+import org.forrisco.core.item.PlanRiskSubItemField;
+import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.core.unit.Unit;
@@ -126,6 +130,32 @@ public class PDFgenerateTest {
 			desenho.append(new String(leitor.getPageContent(pagina), StandardCharsets.ISO_8859_1));
 		}
 		assertTrue("O verde do grau", desenho.toString().contains("0 0.8 0 rg"));
+	}
+
+	@Test
+	public void relatorioDoPlanoDeRiscoMostraOTituloDeCadaSubitem() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("PlanRiskSubItemField.isText", true);
+		StringBuilder subitens = new StringBuilder();
+		for (String nome : new String[] { "Escopo", "Prazos" }) {
+			PlanRiskSubItem subitem = massa.novo(PlanRiskSubItem.class);
+			subitem.setName(nome);
+			subitens.append(cenario.salvar(subitem).getId()).append(',');
+			for (int i = 0; i < 2; i++) {
+				PlanRiskSubItemField campo = massa.novo(PlanRiskSubItemField.class);
+				campo.setPlanRiskSubItem(subitem);
+				campo.setDescription("texto");
+				cenario.salvar(campo);
+			}
+		}
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPlanRiskReport("Plano", "Chefe",
+				massa.um(PlanRisk.class).getId(), massa.um(PlanRiskItem.class).getId().toString(), subitens.toString()));
+		for (String titulo : new String[] { "1. Escopo", "2. Prazos" }) {
+			assertEquals("No sumário e uma vez no texto: " + texto, 3, texto.split(titulo, -1).length);
+		}
 	}
 
 	private StructureLevelInstance nivel(Massa massa, StructureLevelInstance pai, Consumer<StructureLevel> tipo) {
