@@ -1,0 +1,231 @@
+package org.forpdi.core.user;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.company.CompanyUser;
+import org.forpdi.core.notification.NotificationBS;
+import org.forpdi.core.user.auth.PasswordHasher;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.core.user.authz.permission.ExportDataPermission;
+import org.forpdi.core.user.authz.permission.ManageUsersPermission;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Resposta;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.Mockito;
+
+public class UserControllerTest {
+
+	private static final Class<UserController> CONTROLLER = UserController.class;
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Company a;
+	private Company b;
+	private User chefe;
+	private User colaborador;
+	private User deFora;
+	private User raiz;
+
+	@Before
+	public void preparar() {
+		cenario.fixar(NotificationBS.class, Mockito.mock(NotificationBS.class));
+		a = cenario.instituicao("A");
+		b = cenario.instituicao("B");
+		CompanyDomain dominio = cenario.dominio(a, "a.edu.br");
+		chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		colaborador = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		deFora = cenario.membro("bia@b.edu.br", b, AccessLevels.COLABORATOR);
+		raiz = cenario.usuario("raiz@sistema", AccessLevels.SYSTEM_ADMIN);
+		cenario.em(dominio);
+	}
+
+	private String edicao(User user, int nivel, String senha) {
+		return "{\"user\":{\"id\":" + user.getId() + ",\"name\":\"Novo\",\"email\":\"" + user.getEmail()
+				+ "\",\"accessLevel\":" + nivel + "}" + (senha == null ? "" : ",\"passwordNew\":\"" + senha + "\"") + "}";
+	}
+
+	private User ler(User user) {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(user.getId(), User.class);
+	}
+
+	private int nivelEm(User user, Company company) {
+		CompanyUser vinculo = cenario.executarBS(UserBS.class).retrieveCompanyUser(user, company);
+		return vinculo == null ? -1 : vinculo.getAccessLevel();
+	}
+
+	private void assertRecusada(Resposta resposta) {
+		assertFalse(resposta.toString(), resposta.sucesso());
+	}
+
+	@Test
+	public void colaboradorNaoEditaOutrosNemSePromove() {
+		cenario.como(colaborador);
+		assertEquals(401, cenario.enviarJson(CONTROLLER, "editUser", edicao(raiz, 100, "senha-nova-1")).status());
+		assertEquals(401, cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 100, null)).status());
+		assertNull(ler(raiz).getPassword());
+	}
+
+	@Test
+	public void quemGerenciaUsuariosNaoConcedeNivelMaiorQueOProprio() {
+		cenario.conceder(colaborador, a, ManageUsersPermission.class);
+		User outro = cenario.membro("leo@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.como(colaborador);
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(outro, 50, null)));
+		assertRecusada(cenario.executar(CONTROLLER, "updateUserField", outro.getId(), "accessLevel", "50"));
+		assertRecusada(cenario.executar(CONTROLLER, "save", "X", "x@a.edu.br", 50));
+		assertRecusada(cenario.executar(CONTROLLER, "register", "X", "x@a.edu.br", "senha-forte", 100));
+		assertRecusada(cenario.executar(CONTROLLER, "importUsers", new String[] { "X" }, new String[] { "x@a.edu.br" },
+				new Integer[] { 50 }));
+		assertEquals("Não edita quem tem nível maior", 404,
+				cenario.enviarJson(CONTROLLER, "editUser", edicao(chefe, 15, null)).status());
+		assertEquals(AccessLevels.COLABORATOR.getLevel(), nivelEm(outro, a));
+	}
+
+	@Test
+	public void administradorDaInstituicaoNaoCriaAdministradorDoSistema() {
+		cenario.como(chefe);
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 100, null)));
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 77, null)));
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 30, null)).sucesso());
+		assertEquals(30, nivelEm(colaborador, a));
+		assertEquals("O nível global não muda", 0, ler(colaborador).getAccessLevel());
+	}
+
+	@Test
+	public void administradorNaoAlcancaUsuariosDeOutraInstituicao() {
+		cenario.como(chefe);
+		assertEquals(404, cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 15, "senha-nova-1")).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "updateUserField", deFora.getId(), "name", "X").status());
+		assertEquals(404, cenario.executar(CONTROLLER, "resendInvitation", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "removeUser", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "blockUser", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "retrieveUsers", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "listPermissions", deFora.getId()).status());
+		assertEquals(404, cenario.executar(CONTROLLER, "updateNotificationSettings", deFora.getId(), 1).status());
+	}
+
+	@Test
+	public void contaCompartilhadaSoEhAlteradaPeloDono() {
+		cenario.vincular(deFora, a, AccessLevels.COLABORATOR);
+		cenario.como(chefe);
+		Resposta senha = cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 15, "senha-nova-1"));
+		assertRecusada(senha);
+		assertRecusada(cenario.executar(CONTROLLER, "updateUserField", deFora.getId(), "name", "X"));
+		assertNull(ler(deFora).getPassword());
+
+		assertTrue("O nível nesta instituição pode mudar",
+				cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 30, null)).sucesso());
+		assertEquals(30, nivelEm(deFora, a));
+		assertEquals(15, nivelEm(deFora, b));
+
+		assertTrue(cenario.executar(CONTROLLER, "removeUser", deFora.getId()).sucesso());
+		assertFalse("A conta continua existindo na outra instituição", ler(deFora).isDeleted());
+		assertEquals(15, nivelEm(deFora, b));
+	}
+
+	@Test
+	public void cadastrarEmailExistenteNaoTrocaASenha() {
+		User gravada = ler(deFora);
+		String hash = PasswordHasher.hash("senha-da-bia");
+		gravada.setPassword(hash);
+		cenario.dao().persist(gravada);
+
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "register", "Outra", "bia@b.edu.br", "senha-do-invasor", 15).sucesso());
+		assertTrue(cenario.executar(CONTROLLER, "save", "Outra", "bia@b.edu.br", 15).sucesso());
+
+		User depois = ler(deFora);
+		assertEquals(hash, depois.getPassword());
+		assertEquals(deFora.getName(), depois.getName());
+		assertNull("Conta ativa não recebe convite", depois.getInviteToken());
+	}
+
+	@Test
+	public void permissoesExigemAdministracaoDeUsuarios() {
+		String json = "{\"permissions\":{\"list\":[{\"user\":{\"id\":%d},\"permission\":\"%s\",\"revoked\":false}]}}";
+		String exportar = ExportDataPermission.class.getCanonicalName();
+
+		cenario.como(colaborador);
+		assertEquals(401, salvarPermissao(json, colaborador, exportar).status());
+
+		cenario.conceder(colaborador, a, ManageUsersPermission.class);
+		User outro = cenario.membro("leo@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.como(colaborador);
+		assertRecusada(salvarPermissao(json, colaborador, exportar));
+		assertRecusada("Só concede o que tem", json, outro, exportar);
+		assertTrue(salvarPermissao(json, outro, ManageUsersPermission.class.getCanonicalName()).sucesso());
+
+		cenario.como(chefe);
+		assertTrue(salvarPermissao(json, outro, exportar).sucesso());
+		assertRecusada("Outra instituição", json, deFora, exportar);
+		assertRecusada("Permissão inexistente", json, outro, "java.lang.String");
+	}
+
+	private Resposta salvarPermissao(String json, User alvo, String permissao) {
+		return cenario.enviarJson(CONTROLLER, "saveUserPermissions", String.format(json, alvo.getId(), permissao));
+	}
+
+	private void assertRecusada(String mensagem, String json, User alvo, String permissao) {
+		assertFalse(mensagem, salvarPermissao(json, alvo, permissao).sucesso());
+	}
+
+	@Test
+	public void dadosPessoaisSoAparecemParaQuemAdministraUsuarios() {
+		cenario.como(colaborador);
+		Resposta lista = cenario.executar(CONTROLLER, "listUsers", 1, 10);
+		assertTrue(lista.toString(), lista.sucesso());
+		assertFalse(lista.corpo(), lista.corpo().contains("cpf"));
+		assertFalse(cenario.executar(CONTROLLER, "retrieveUserProfile", chefe.getId()).corpo().contains("cpf"));
+		assertTrue(cenario.executar(CONTROLLER, "retrieveUserProfile", colaborador.getId()).corpo().contains("cpf"));
+
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains("cpf"));
+	}
+
+	@Test
+	public void trocarAPropriaSenhaExigeASenhaAtual() {
+		User gravada = ler(colaborador);
+		gravada.setPassword(PasswordHasher.hash("senha-atual"));
+		cenario.dao().persist(gravada);
+		cenario.como(colaborador);
+
+		String dados = "{\"user\":{\"id\":" + raiz.getId() + ",\"name\":\"Ana\",\"email\":\"ana@a.edu.br\"},"
+				+ "\"passwordCurrent\":\"%s\",\"passwordNew\":\"%s\",\"passwordNewTo\":\"%s\"}";
+		assertRecusada(cenario.enviarJson(CONTROLLER, "updateProfile", String.format(dados, "errada", "senha-nova", "senha-nova")));
+		assertRecusada(cenario.enviarJson(CONTROLLER, "updateProfile", String.format(dados, "senha-atual", "123", "123")));
+		assertTrue(cenario.enviarJson(CONTROLLER, "updateProfile", String.format(dados, "senha-atual", "senha-nova", "senha-nova")).sucesso());
+
+		assertEquals("Altera sempre o próprio usuário", raiz.getName(), ler(raiz).getName());
+		assertNotNull(cenario.executarBS(UserBS.class).authenticate("ana@a.edu.br", "senha-nova"));
+		assertEquals("A sessão atual continua aberta", 200,
+				cenario.executar(CONTROLLER, "retrieveUserProfile", colaborador.getId()).status());
+	}
+
+	@Test
+	public void emailDeOutraContaEhRecusado() {
+		cenario.como(colaborador);
+		assertRecusada(cenario.enviarJson(CONTROLLER, "updateProfile",
+				"{\"user\":{\"id\":" + chefe.getId() + ",\"name\":\"Ana\",\"email\":\"chefe@a.edu.br\"}}"));
+	}
+
+	@Test
+	public void fotoSoAceitaArquivoEnviadoAoSistema() {
+		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", "/tmp").parametroDeContexto("ARQUIVO_DOWNLOAD_FORPDI", "/upload");
+		cenario.como(colaborador);
+		for (String url : new String[] { "javascript:alert(1)", "http://invasor/x.png", "/upload/../x", null }) {
+			assertRecusada(cenario.executar(CONTROLLER, "updatePictureUser", null, url));
+		}
+		assertTrue(cenario.executar(CONTROLLER, "updatePictureUser", null, "/upload/abc-1.png").sucesso());
+	}
+}

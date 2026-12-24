@@ -78,6 +78,7 @@ public class Cenario extends BancoDeTeste {
 
 	private final Map<Class<?>, Object> fixos = new HashMap<>();
 	private final Map<String, String> cabecalhos = new HashMap<>();
+	private final Map<String, String> parametros = new HashMap<>();
 	private Map<Class<?>, Object> escopo = new HashMap<>();
 	private Long dominioId;
 	private LoginState login;
@@ -184,6 +185,12 @@ public class Cenario extends BancoDeTeste {
 
 	public Cenario ip(String ip) {
 		this.ip = ip;
+		return this;
+	}
+
+	/** Define um context-param do web.xml. */
+	public Cenario parametroDeContexto(String nome, String valor) {
+		this.parametros.put(nome, valor);
 		return this;
 	}
 
@@ -396,7 +403,10 @@ public class Cenario extends BancoDeTeste {
 		Mockito.when(this.request.getSession()).thenReturn(http);
 		Mockito.when(this.request.getSession(Mockito.anyBoolean())).thenReturn(http);
 		Mockito.when(this.request.getRemoteAddr()).thenReturn(this.ip);
-		Mockito.when(this.request.getServletContext()).thenReturn(Mockito.mock(ServletContext.class));
+		ServletContext contexto = Mockito.mock(ServletContext.class);
+		Mockito.when(contexto.getInitParameter(Mockito.anyString()))
+				.thenAnswer(chamada -> this.parametros.get(chamada.<String>getArgument(0)));
+		Mockito.when(this.request.getServletContext()).thenReturn(contexto);
 		Mockito.when(this.request.getHeader(Mockito.anyString()))
 				.thenAnswer(chamada -> this.cabecalhos.get(chamada.<String>getArgument(0)));
 

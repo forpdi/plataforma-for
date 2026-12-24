@@ -1,5 +1,8 @@
 package org.forpdi.core.user;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.forpdi.core.user.authz.PublicAccess;
 import java.net.UnknownHostException;
 import org.apache.commons.fileupload.FileUploadException;
@@ -47,11 +50,17 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 @Controller
 public class UserController extends AbstractController {
 
+	private static final int MAX_IMPORTED_USERS = 500;
+	private static final String ACCOUNT_DENIED =
+			"Este usuário também pertence a outra instituição. Só ele pode alterar os próprios dados.";
+
 	@Inject
 	@Current
 	private CompanyDomain domain;
 	@Inject
 	private UserBS bs;
+	@Inject
+	private UserAccessPolicy policy;
 	@Inject
 	private StructureBS sbs;
 	@Inject
@@ -72,6 +81,9 @@ public class UserController extends AbstractController {
 	 *            Nível de acesso do usuário.
 	 * @return User Usuário salvo
 	 */
+	/**
+	 * Convida um usuário para a instituição atual.
+	 */
 	@Post("/api/user")
 	@Consumes
 	@NoCache
@@ -79,19 +91,27 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void save(@NotEmpty String name, @NotEmpty String email, Integer accessLevel) {
 		try {
-			/* int actualAccess = this.bs.retrieveAccessLevel(this.userSession.getUser());
-				if (accessLevel > actualAccess) {
-					this.forbidden();
-					return;
-				}
-			*/
-			User user = this.bs.inviteUser(name, email, accessLevel);
-
-			this.success(user);
+			if (!this.canAddUser(accessLevel)) {
+				return;
+			}
+			this.success(this.bs.inviteUser(name, email, accessLevel));
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("E-mail do usuário já foi cadastrado!");
+			LOGGER.error("Erro ao convidar o usuário.", e);
+			this.fail("Não foi possível convidar o usuário.");
 		}
+	}
+
+	private boolean canAddUser(Integer accessLevel) {
+		if (this.domain == null) {
+			this.fail("Você só pode cadastrar usuários estando em um domínio de uma instituição.");
+			return false;
+		}
+		if (accessLevel == null || accessLevel >= AccessLevels.SYSTEM_ADMIN.getLevel()
+				|| !this.policy.canGrantLevel(accessLevel)) {
+			this.fail("Você não pode conceder este nível de acesso.");
+			return false;
+		}
+		return true;
 	}
 	
 	/**
@@ -107,6 +127,9 @@ public class UserController extends AbstractController {
 	 *            Nível de acesso do usuário.
 	 * @return User Usuário cadastrado
 	 */
+	/**
+	 * Cadastra um usuário já ativo na instituição atual.
+	 */
 	@Post("/api/user/register")
 	@Consumes
 	@NoCache
@@ -114,34 +137,18 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void register(@NotEmpty String name, @NotEmpty String email, @NotEmpty String password, Integer accessLevel) {
 		try {
+			if (!this.canAddUser(accessLevel)) {
+				return;
+			}
 			String passwordError = PasswordPolicy.validate(password);
 			if (passwordError != null) {
 				this.fail(passwordError);
 				return;
 			}
-			User user = this.bs.existsByEmail(email);
-			if (user == null)
-				user = new User();
-			user.setName(name);
-			user.setEmail(email);
-			user.setPassword(PasswordHasher.hash(password));
-			user.setDeleted(false);
-			user.setActive(true);
-			this.bs.persist(user);
-			
-			CompanyUser companyUser = new CompanyUser();
-			companyUser.setCompany(this.domain.getCompany());
-			companyUser.setUser(user);
-			CompanyUser existent = this.bs.exists(companyUser, CompanyUser.class);
-			if (existent == null) {
-				companyUser.setAccessLevel(accessLevel);
-				this.bs.persist(companyUser);
-			}
-
-			this.success(user);
+			this.success(this.bs.registerUser(name, email, password, accessLevel));
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("E-mail do usuário já foi cadastrado!");
+			LOGGER.error("Erro ao cadastrar o usuário.", e);
+			this.fail("Não foi possível cadastrar o usuário.");
 		}
 	}
 
@@ -157,6 +164,9 @@ public class UserController extends AbstractController {
 	 * 
 	 * @return void
 	 */
+	/**
+	 * Atualiza um campo do usuário.
+	 */
 	@Post("/api/user/{id}/update/field")
 	@Consumes
 	@NoCache
@@ -165,11 +175,32 @@ public class UserController extends AbstractController {
 	public void updateUserField(@NotNull Long id, String field, String value) {
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null) {
+			if (!this.policy.canManage(user)) {
 				this.result.notFound();
 				return;
 			}
-
+			if ("accessLevel".equals(field)) {
+				CompanyUser companyUser = this.domain == null ? null
+						: this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+				if (companyUser == null) {
+					this.result.notFound();
+					return;
+				}
+				int level = Integer.parseInt(value);
+				if (this.policy.isSelf(user) || level >= AccessLevels.SYSTEM_ADMIN.getLevel()
+						|| !this.policy.canGrantLevel(level)) {
+					this.fail("Você não pode conceder este nível de acesso.");
+					return;
+				}
+				companyUser.setAccessLevel(level);
+				this.bs.persist(companyUser);
+				this.success();
+				return;
+			}
+			if (!this.policy.canEditAccount(user)) {
+				this.fail(ACCOUNT_DENIED);
+				return;
+			}
 			if ("name".equals(field)) {
 				user.setName(value);
 			} else if ("department".equals(field)) {
@@ -177,25 +208,18 @@ public class UserController extends AbstractController {
 			} else if ("phone".equals(field)) {
 				user.setPhone(value);
 			} else if ("cellphone".equals(field)) {
-				user.setCellphone(value);
+				user.setCellphone(emptyToNull(value));
 			} else if ("birthdate".equals(field)) {
 				user.setBirthdate(GeneralUtils.parseDate(value));
-			} else if ("accessLevel".equals(field)) {
-				CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-				if (companyUser == null) {
-					this.result.notFound();
-					return;
-				}
-				companyUser.setAccessLevel(Integer.parseInt(value));
-				this.bs.persist(companyUser);
 			} else {
-				this.fail("Campo inválido: " + field);
+				this.fail("Campo inválido.");
+				return;
 			}
 			this.bs.persist(user);
 			this.success();
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			LOGGER.error("Erro ao atualizar o usuário.", e);
+			this.fail("Não foi possível atualizar o usuário.");
 		}
 	}
 
@@ -206,6 +230,9 @@ public class UserController extends AbstractController {
 	 *            Id do usuário.
 	 * @return Mensagem de feedback.
 	 */
+	/**
+	 * Reenvia o convite para quem ainda não concluiu o cadastro.
+	 */
 	@Post("/api/user/{id}/reinvite")
 	@Consumes
 	@NoCache
@@ -214,15 +241,19 @@ public class UserController extends AbstractController {
 	public void resendInvitation(@NotNull Long id) {
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null) {
+			if (this.domain == null || !this.policy.canManage(user)) {
 				this.result.notFound();
+				return;
+			}
+			if (user.isActive()) {
+				this.fail("Este usuário já concluiu o cadastro.");
 				return;
 			}
 			this.bs.sendInvitationEmail(user);
 			this.success("Convite reenviado com sucesso.");
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("E-mail do usuário já foi cadastrado!");
+			LOGGER.error("Erro ao reenviar o convite.", e);
+			this.fail("Não foi possível reenviar o convite.");
 		}
 	}
 
@@ -239,132 +270,80 @@ public class UserController extends AbstractController {
 	 *            Confirmação do novo password.
 	 * @return User Usuário com todos os campos do perfil atualizado.
 	 */
+	/**
+	 * Atualiza os dados do próprio usuário.
+	 */
 	@Post("/api/user/profile")
 	@Consumes
 	@NoCache
 	@Permissioned
 	public void updateProfile(User user, String passwordCurrent, String passwordNew, String passwordNewTo) {
-
-		User userRetrieveCpf = null;
-		User userRetrieveEmail = null;
-		User userRetrieveCellphone = null;
-
-		userRetrieveCpf = bs.existsByCpf(user.getCpf());
-		userRetrieveEmail = bs.existsByEmail(user.getEmail());
-		userRetrieveCellphone = bs.existsByCellphone(user.getCellphone());
-
-		if (userRetrieveCpf == null) {
-			userRetrieveCpf = new User();
-			userRetrieveCpf.setId(user.getId());
-			userRetrieveCpf.setCpf("");
-		}
-		if (userRetrieveEmail == null) {
-			userRetrieveEmail = new User();
-			userRetrieveEmail.setEmail("");
-			userRetrieveEmail.setId(user.getId());
-		}
-
-		if (userRetrieveCellphone == null) {
-			userRetrieveCellphone = new User();
-			userRetrieveCellphone.setCellphone("");
-			userRetrieveCellphone.setId(user.getId());
-		}
-
-		if (userRetrieveCpf.getCpf().equals(user.getCpf()) || userRetrieveEmail.getEmail().equals(user.getEmail())
-				|| userRetrieveCellphone.getCellphone().equals(user.getCellphone())) {
-			if (userRetrieveCpf.getId().equals(user.getId())) {
-				userRetrieveCpf = null;
-			} else {
-				this.fail("Verifique se o campo CPF já está cadastrado no sistema");
-			}
-			
-			if (userRetrieveEmail.getId().equals(user.getId())) {
-				userRetrieveEmail = null;
-			} else {
-				this.fail("Verifique se o campo E-MAIL já está cadastrado no sistema");
-			}
-		
-			if (userRetrieveCellphone.getId().equals(user.getId())) {
-				userRetrieveCellphone = null;
-			} else {
-				this.fail("Verifique se o campo CELULAR já está cadastrado no sistema");
-			}
-			
-			if (userRetrieveCpf == null && userRetrieveEmail == null && userRetrieveCellphone == null) {
-				try {
-					User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
-
-					existent.setName(user.getName());
-					existent.setCellphone(user.getCellphone());
-					existent.setPhone(user.getPhone());
-					existent.setDepartment(user.getDepartment());
-					// alguns campos que podem ser editados
-					existent.setCpf(user.getCpf());
-					existent.setBirthdate(user.getBirthdate());
-					existent.setEmail(user.getEmail());
-
-					if (passwordCurrent != null && passwordNew != null && passwordNewTo != null) {
-						User userExist = this.bs.authenticate(user.getEmail(), passwordCurrent);
-						if (userExist != null) {
-							if (passwordNew.equals(passwordNewTo)) {
-								this.bs.changePassword(passwordNew, existent);
-								this.success(existent);
-							} else {
-								this.fail("Você deve inserir a mesma senha duas vezes para confirmá-la.");
-							}
-
-						} else {
-							this.fail("Sua senha atual está incorreta");
-						}
-
-					} else {
-						this.bs.persist(existent);
-						this.success(existent);
-					}
-
-				} catch (Throwable e) {
-					LOGGER.error("Erro no login.", e);
-					this.fail("Ocorreu um erro inesperado: " + e.getMessage());
-				}
-			} else {
-				this.fail("Verifique se os campos E-MAIL, CPF ou CELULAR já estão cadastrados no sistema");
-			}
-		} else {
-			try {
-				User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
-				String emailUser = existent.getEmail();
-				existent.setName(user.getName());
-				existent.setCellphone(user.getCellphone());
-				existent.setPhone(user.getCellphone());
-				existent.setDepartment(user.getDepartment());
-
-				// alguns campos que podem ser editados
-				existent.setCpf(user.getCpf());
-				existent.setBirthdate(user.getBirthdate());
-				existent.setEmail(user.getEmail());
-
-				if (passwordCurrent != null && passwordNew != null && passwordNewTo != null) {
-					User userExist = this.bs.authenticate(emailUser, passwordCurrent);
-					if (userExist != null) {
-						if (passwordNew.equals(passwordNewTo)) {
-							this.bs.changePassword(passwordNew, existent);
-							this.success(existent);
-						} else {
-							this.fail("Você deve inserir a mesma senha duas vezes para confirmá-la.");
-						}
-
-					} else {
-						this.fail("Sua senha atual está incorreta");
-					}
+		try {
+			User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
+			boolean changePassword = passwordCurrent != null && passwordNew != null && passwordNewTo != null;
+			String error = this.duplicatedField(user, existent);
+			if (error == null && changePassword) {
+				if (this.bs.authenticate(existent.getEmail(), passwordCurrent) == null) {
+					error = "Sua senha atual está incorreta";
+				} else if (!passwordNew.equals(passwordNewTo)) {
+					error = "Você deve inserir a mesma senha duas vezes para confirmá-la.";
 				} else {
-					this.bs.persist(existent);
-					this.success(existent);
+					error = PasswordPolicy.validate(passwordNew);
 				}
-			} catch (Throwable e) {
-				LOGGER.error("Erro no login.", e);
-				this.fail("Ocorreu um erro inesperado: " + e.getMessage());
 			}
+			if (error != null) {
+				this.fail(error);
+				return;
+			}
+			this.copyPersonalData(user, existent);
+			existent.setEmail(user.getEmail());
+			existent.setCpf(emptyToNull(user.getCpf()));
+			this.bs.persist(existent);
+			if (changePassword) {
+				// Encerra as outras sessões e mantém a atual com um token novo.
+				this.bs.changePassword(passwordNew, existent);
+				this.userSession.login(this.bs.createToken(existent));
+			}
+			this.success(existent);
+		} catch (Throwable e) {
+			LOGGER.error("Erro ao atualizar o perfil.", e);
+			this.fail("Não foi possível atualizar o perfil.");
 		}
+	}
+
+	private void copyPersonalData(User source, User target) {
+		target.setName(source.getName());
+		target.setBirthdate(source.getBirthdate());
+		target.setCellphone(emptyToNull(source.getCellphone()));
+		target.setPhone(source.getPhone());
+		target.setDepartment(source.getDepartment());
+	}
+
+	private static String emptyToNull(String value) {
+		return GeneralUtils.isEmpty(value) ? null : value;
+	}
+
+	/** Verifica se e-mail, CPF ou celular pertencem a outra conta. */
+	private String duplicatedField(User data, User owner) {
+		if (GeneralUtils.isEmpty(data.getEmail())) {
+			return "O e-mail é obrigatório.";
+		}
+		if (this.belongsToAnother(this.bs.existsByEmail(data.getEmail()), owner)) {
+			return "Verifique se o campo E-MAIL já está cadastrado no sistema";
+		}
+		if (!GeneralUtils.isEmpty(data.getCpf())
+				&& this.belongsToAnother(this.bs.existsByCpf(data.getCpf()), owner)) {
+			return "Verifique se o campo CPF já está cadastrado no sistema";
+		}
+		if (!GeneralUtils.isEmpty(data.getCellphone())
+				&& this.belongsToAnother(this.bs.existsByCellphone(data.getCellphone()), owner)) {
+			return "Verifique se o campo CELULAR já está cadastrado no sistema";
+		}
+		return null;
+	}
+
+	private boolean belongsToAnother(User found, User owner) {
+		return found != null && !found.getId().equals(owner.getId());
 	}
 
 	/**
@@ -377,161 +356,86 @@ public class UserController extends AbstractController {
 	 *            Novo password do usuário.
 	 * @return User Usuário com todos os campos atualizados.
 	 */
+	/**
+	 * Edita outro usuário da instituição atual: o nível de acesso e, se a conta não
+	 * pertencer a mais nenhuma instituição, os dados pessoais e a senha.
+	 */
 	@Post("/api/user/editUser")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
+			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void editUser(User user, String passwordNew) {
-		boolean changeAccessLevel = false;
-		User userRetrieveCpf = null;
-		User userRetrieveEmail = null;
-		User userRetrieveCellphone = null;
-		
-		userRetrieveCpf = bs.existsByCpf(user.getCpf());
-		userRetrieveEmail = bs.existsByEmail(user.getEmail());
-		userRetrieveCellphone = bs.existsByCellphone(user.getCellphone());
-
-		if (userRetrieveCpf == null) {
-			userRetrieveCpf = new User();
-			userRetrieveCpf.setId(user.getId());
-			userRetrieveCpf.setCpf("");
-		}
-		
-		if (userRetrieveEmail == null) {
-			userRetrieveEmail = new User();
-			userRetrieveEmail.setEmail("");
-			userRetrieveEmail.setId(user.getId());
-		}
-
-		if (userRetrieveCellphone == null) {
-			userRetrieveCellphone = new User();
-			userRetrieveCellphone.setCellphone("");
-			userRetrieveCellphone.setId(user.getId());
-		}
-
-		if (userRetrieveCpf.getCpf().equals(user.getCpf()) || userRetrieveEmail.getEmail().equals(user.getEmail()) || userRetrieveCellphone.getCellphone().equals(user.getCellphone())) {
-			if (userRetrieveCpf.getId().equals(user.getId())) {
-				userRetrieveCpf = null;
-			} else {
-				this.fail("Verifique se o campo CPF já está cadastrado no sistema");
+		try {
+			User existent = user == null ? null : this.bs.exists(user.getId(), User.class);
+			if (this.domain == null || !this.policy.canManage(existent)) {
+				this.result.notFound();
+				return;
 			}
-			
-			if (userRetrieveEmail.getId().equals(user.getId())) {
-				userRetrieveEmail = null;
-			} else {
-				this.fail("Verifique se o campo E-MAIL já está cadastrado no sistema");
-			}
-		
-			if (userRetrieveCellphone.getId().equals(user.getId())) {
-				userRetrieveCellphone = null;
-			} else {
-				this.fail("Verifique se o campo CELULAR já está cadastrado no sistema");
-			}
-			
-			if (userRetrieveCpf == null && userRetrieveEmail == null && userRetrieveCellphone == null) {
-				try {
-					User existent = this.bs.existsByUser(user.getId());
-					CompanyUser companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());
+			CompanyUser companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());
+			int currentLevel = companyUser == null ? existent.getAccessLevel() : companyUser.getAccessLevel();
+			boolean changeAccessLevel = currentLevel != user.getAccessLevel();
+			boolean changePassword = passwordNew != null && !passwordNew.trim().isEmpty();
+			boolean editAccount = this.policy.canEditAccount(existent);
 
-					if (this.userSession.getAccessLevel() == AccessLevels.SYSTEM_ADMIN.getLevel() || this.userSession.getUser().getId() == existent.getId()) {
-						existent.setEmail(user.getEmail());
-						existent.setCpf(user.getCpf());
-					}
-					existent.setName(user.getName());
-					existent.setBirthdate(user.getBirthdate());
-					existent.setCellphone(user.getCellphone());
-					existent.setPhone(user.getPhone());
-					existent.setDepartment(user.getDepartment());
+			String error = this.duplicatedField(user, existent);
+			if (error == null && changeAccessLevel
+					&& (this.policy.isSelf(existent) || !this.policy.canGrantLevel(user.getAccessLevel()))) {
+				error = "Você não pode conceder este nível de acesso.";
+			}
+			if (error == null && changePassword) {
+				error = editAccount ? PasswordPolicy.validate(passwordNew) : ACCOUNT_DENIED;
+			}
+			if (error != null) {
+				this.fail(error);
+				return;
+			}
+			if (editAccount) {
+				this.copyPersonalData(user, existent);
+				if (this.policy.isSystemAdmin() || this.policy.isSelf(existent)) {
+					existent.setEmail(user.getEmail());
+					existent.setCpf(emptyToNull(user.getCpf()));
+				}
+				if (this.policy.isSystemAdmin()) {
 					existent.setAccessLevel(user.getAccessLevel());
-
-					if (companyUser == null) {
-						companyUser = new CompanyUser();
-						companyUser.setUser(existent);
-						companyUser.setCompany(this.domain.getCompany());
-					}
-					if (companyUser.getAccessLevel() != user.getAccessLevel())
-						changeAccessLevel = true;
-					companyUser.setAccessLevel(user.getAccessLevel());
-
-					if (passwordNew != null && ("".equals(passwordNew.trim()) == false)) {
-						this.bs.changePassword(passwordNew, existent);
-					} else {
-						this.bs.persist(existent);
-					}
-					this.bs.persist(companyUser);
-					if (changeAccessLevel) {
-						String url = domain.getBaseUrl() + "/#/users/profilerUser/" + user.getId();
-						if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-								|| companyUser.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL
-										.getSetting()) {
-							this.notificationBS.sendNotification(NotificationType.ACCESSLEVEL_CHANGED,
-									this.notificationBS.getAccessLevelText(companyUser), null, existent.getId(), url);
-							this.notificationBS.sendNotificationEmail(NotificationType.ACCESSLEVEL_CHANGED,
-									this.notificationBS.getAccessLevelText(companyUser), "", existent, url);
-						} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-								.getSetting()) {
-							this.notificationBS.sendNotification(NotificationType.ACCESSLEVEL_CHANGED,
-									this.notificationBS.getAccessLevelText(companyUser), null, existent.getId(), url);
-
-						}
-					}
-					this.success(existent);
-				} catch (Throwable e) {
-					LOGGER.error("Erro no login.", e);
-					this.fail("Ocorreu um erro inesperado: " + e.getMessage());
 				}
-			} else {
-				this.fail("Verifique se os campos E-MAIL, CPF ou CELULAR já estão cadastrados no sistema");
-			}
-		} else {
-			try {
-				User existent = this.bs.existsByUser(user.getId());
-				CompanyUser companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());
-
-				existent.setName(user.getName());
-				existent.setEmail(user.getEmail());
-				existent.setCpf(user.getCpf());
-				existent.setBirthdate(user.getBirthdate());
-				existent.setCellphone(user.getCellphone());
-				existent.setPhone(user.getPhone());
-				existent.setDepartment(user.getDepartment());
-				existent.setAccessLevel(user.getAccessLevel());
 				this.bs.persist(existent);
-
-				if (companyUser == null) {
-					companyUser = new CompanyUser();
-					companyUser.setUser(existent);
-					companyUser.setCompany(this.domain.getCompany());
-				}
-				if (companyUser.getAccessLevel() != user.getAccessLevel())
-					changeAccessLevel = true;
-				companyUser.setAccessLevel(user.getAccessLevel());
-				if (passwordNew != null && ("".equals(passwordNew.trim()) == false)) {
-					this.bs.changePassword(passwordNew, existent);
-				} else {
-					this.bs.persist(existent);
-				}
-				this.bs.persist(companyUser);
-				if (changeAccessLevel) {
-					String url = domain.getBaseUrl() + "/#/users/profilerUser/" + user.getId();
-					if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
-							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
-						this.notificationBS.sendNotification(NotificationType.ACCESSLEVEL_CHANGED,
-								this.notificationBS.getAccessLevelText(companyUser), null, existent.getId(), url);
-						this.notificationBS.sendNotificationEmail(NotificationType.ACCESSLEVEL_CHANGED,
-								this.notificationBS.getAccessLevelText(companyUser), "", existent, url);
-					} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
-							.getSetting()) {
-						this.notificationBS.sendNotification(NotificationType.ACCESSLEVEL_CHANGED,
-								this.notificationBS.getAccessLevelText(companyUser), null, existent.getId(), url);
-					}
-				}
-				this.success(existent);
-
-			} catch (Throwable e) {
-				LOGGER.error("Erro no login.", e);
-				this.fail("Ocorreu um erro inesperado: " + e.getMessage());
 			}
+			if (companyUser == null) {
+				companyUser = new CompanyUser();
+				companyUser.setUser(existent);
+				companyUser.setCompany(this.domain.getCompany());
+			}
+			companyUser.setAccessLevel(user.getAccessLevel());
+			this.bs.persist(companyUser);
+			if (changePassword) {
+				this.bs.changePassword(passwordNew, existent);
+				if (this.policy.isSelf(existent)) {
+					this.userSession.login(this.bs.createToken(existent));
+				}
+			}
+			if (changeAccessLevel) {
+				this.notifyAccessLevelChange(existent, companyUser);
+			}
+			this.success(existent);
+		} catch (Throwable e) {
+			LOGGER.error("Erro ao editar o usuário.", e);
+			this.fail("Não foi possível editar o usuário.");
+		}
+	}
+
+	private void notifyAccessLevelChange(User user, CompanyUser companyUser) throws EmailException {
+		int setting = companyUser.getNotificationSetting();
+		boolean byEmail = setting == NotificationSetting.DEFAULT.getSetting()
+				|| setting == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting();
+		if (!byEmail && setting != NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
+			return;
+		}
+		String url = this.domain.getBaseUrl() + "/#/users/profilerUser/" + user.getId();
+		String level = this.notificationBS.getAccessLevelText(companyUser);
+		this.notificationBS.sendNotification(NotificationType.ACCESSLEVEL_CHANGED, level, null, user.getId(), url);
+		if (byEmail) {
+			this.notificationBS.sendNotificationEmail(NotificationType.ACCESSLEVEL_CHANGED, level, "", user, url);
 		}
 	}
 
@@ -544,25 +448,30 @@ public class UserController extends AbstractController {
 	 *            Url que contém a foto de perfil do usuário.
 	 * @return User Usuário com a foto de perfil atualizada.
 	 */
+	/**
+	 * Atualiza a foto do próprio usuário.
+	 */
 	@Post("/api/user/picture")
 	@Consumes
 	@NoCache
 	@Permissioned
 	public void updatePictureUser(User user, String url) {
+		this.updatePicture(this.userSession.getUser(), url);
+	}
 
+	private void updatePicture(User target, String url) {
 		try {
-			User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
-			if (url == null) {
+			if (!new Controladora(this.request.getServletContext()).isUploadedFile(url)) {
 				this.fail("Imagem Inválida.");
-			} else {
-				existent.setPicture(url);
-				this.bs.persist(existent);
-				this.success(existent);
+				return;
 			}
-
+			User existent = this.bs.exists(target.getId(), User.class);
+			existent.setPicture(url);
+			this.bs.persist(existent);
+			this.success(existent);
 		} catch (Throwable e) {
-			LOGGER.error("Erro no login.", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			LOGGER.error("Erro ao atualizar a foto.", e);
+			this.fail("Não foi possível atualizar a foto.");
 		}
 	}
 
@@ -575,25 +484,21 @@ public class UserController extends AbstractController {
 	 * @param url
 	 *            Url que contém a foto do perfil do usuário.
 	 */
+	/**
+	 * Atualiza a foto de outro usuário.
+	 */
 	@Post("/api/user/pictureEditUser")
 	@Consumes
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
+			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void updatePictureEditUser(User user, String url) {
-		try {
-			User existent = this.bs.existsByUser(user.getId());
-			if (url == null) {
-				this.fail("Imagem Inválida.");
-			} else {
-				existent.setPicture(url);
-				this.bs.persist(existent);
-				this.success(existent);
-			}
-
-		} catch (Throwable e) {
-			LOGGER.error("Erro no login.", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+		User existent = user == null ? null : this.bs.exists(user.getId(), User.class);
+		if (!this.policy.canEditAccount(existent)) {
+			this.result.notFound();
+			return;
 		}
+		this.updatePicture(existent, url);
 	}
 
 	/**
@@ -951,6 +856,9 @@ public class UserController extends AbstractController {
 	 *            Id do usuário.
 	 * @return User usuário da instituição.
 	 */
+	/**
+	 * Retorna um usuário da instituição atual.
+	 */
 	@Get("/api/user/{id}")
 	@NoCache
 	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManageUsersPermission.class, ViewUsersPermission.class,
@@ -959,22 +867,15 @@ public class UserController extends AbstractController {
 	public void retrieveUsers(@NotNull Long id) {
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null)
+			if (!this.policy.isMember(user)) {
 				this.result.notFound();
-			else {
-				CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-				if (companyUser == null) {
-					this.fail(
-							"Este usuário não está cadastrado nesse instituição. Convide-o para poder ver suas informações.");
-					return;
-				}
-				user.setAccessLevel(companyUser.getAccessLevel());
-				user.setBlocked(companyUser.isBlocked());
-				this.success(user);
+				return;
 			}
+			CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+			this.success(UserView.full(user, companyUser));
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao recuperar o usuário.", ex);
+			this.fail("Não foi possível recuperar o usuário.");
 		}
 	}
 
@@ -985,19 +886,39 @@ public class UserController extends AbstractController {
 	 *            Número da página que se deseja recuperar os usuários.
 	 * @return PaginatedList Lista dos usuários.
 	 */
+	/**
+	 * Lista os usuários da instituição atual. Quem não administra usuários recebe
+	 * apenas os dados necessários para escolher um responsável.
+	 */
 	@Get("/api/user")
 	@NoCache
 	@Permissioned
 	public void listUsers(Integer page, Integer pageSize) {
-		if (page == null)
-			page = 0;
 		try {
 			PaginatedList<User> users = this.bs.listFromCurrentCompany(page, pageSize);
+			if (!this.canViewUsers()) {
+				List<User> summaries = new ArrayList<User>(users.getList().size());
+				for (User user : users.getList()) {
+					summaries.add(UserView.summary(user));
+				}
+				users.setList(summaries);
+			}
 			this.success(users.getList(), users.getTotal());
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao listar os usuários.", ex);
+			this.fail("Não foi possível listar os usuários.");
 		}
+	}
+
+	private boolean canViewUsers() {
+		List<String> permissions = this.userSession.getPermissions();
+		return this.userSession.getAccessLevel() >= AccessLevels.MANAGER.getLevel()
+				|| permissions.contains(ManageUsersPermission.class.getCanonicalName())
+				|| permissions.contains(ViewUsersPermission.class.getCanonicalName())
+				|| permissions.contains(
+						org.forrisco.core.authz.permissions.ManageUsersPermission.class.getCanonicalName())
+				|| permissions.contains(
+						org.forrisco.core.authz.permissions.ViewUsersPermission.class.getCanonicalName());
 	}
 
 	/**
@@ -1008,35 +929,29 @@ public class UserController extends AbstractController {
 	 * @return boolean true - usuário deletado com sucesso. false - usuário não
 	 *         deletado.
 	 */
+	/**
+	 * Remove um usuário da instituição atual.
+	 */
 	@Delete("/api/user/{id}")
 	@NoCache
 	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void removeUser(Long id) {
-
 		try {
 			User user = this.bs.exists(id, User.class);
-
-			if (user == null) {
+			if (this.policy.isSelf(user) || !this.policy.canManage(user) || !this.policy.isMember(user)) {
 				this.result.notFound();
 				return;
 			}
-			if (!sbs.isUserResponsibleForSomeLevel(id, this.domain.getCompany())) {
-				CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-				if (companyUser != null) {
-					companyUser.getUser().setDeleted(true);
-					companyUser.getUser().setInviteToken(null);
-					companyUser.getUser().setCellphone(null);
-					companyUser.getUser().setCpf(null);
-					this.bs.remove(companyUser);
-				}
-				this.success(true);
-			} else {
+			if (sbs.isUserResponsibleForSomeLevel(id, this.domain.getCompany())) {
 				this.success(false);
+				return;
 			}
+			this.bs.removeFromCurrentCompany(user);
+			this.success(true);
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao remover o usuário.", ex);
+			this.fail("Não foi possível remover o usuário.");
 		}
 	}
 
@@ -1047,35 +962,31 @@ public class UserController extends AbstractController {
 	 *            Id do usuário que será bloquado.
 	 * @return CompanyUser Instituição que o usuário está bloquado.
 	 */
+	/**
+	 * Bloqueia o acesso de um usuário à instituição atual.
+	 */
 	@Post("/api/user/{id}/block")
 	@NoCache
 	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void blockUser(Long id) {
-		if (id == null) {
-			this.result.notFound();
-			return;
-		}
-		if (this.domain == null) {
-			this.fail("Você só pode bloquear usuários estando em um domínio de uma instituição.");
-			return;
-		}
+		this.setBlocked(id, true);
+	}
+
+	private void setBlocked(Long id, boolean blocked) {
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null) {
+			if (this.policy.isSelf(user) || !this.policy.canManage(user) || !this.policy.isMember(user)) {
 				this.result.notFound();
 				return;
 			}
-
 			CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			if (companyUser != null) {
-				companyUser.setBlocked(true);
-				this.bs.persist(companyUser);
-			}
+			companyUser.setBlocked(blocked);
+			this.bs.persist(companyUser);
 			this.success(companyUser);
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao alterar o bloqueio do usuário.", ex);
+			this.fail("Não foi possível alterar o bloqueio do usuário.");
 		}
 	}
 
@@ -1086,36 +997,15 @@ public class UserController extends AbstractController {
 	 *            Id do usuário que será desbloqueado.
 	 * @return companyUser Instituição que o usuário está desbloqueado.
 	 */
+	/**
+	 * Desbloqueia o acesso de um usuário à instituição atual.
+	 */
 	@Post("/api/user/{id}/unblock")
 	@NoCache
 	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void unblockUser(Long id) {
-		if (id == null) {
-			this.result.notFound();
-			return;
-		}
-		if (this.domain == null) {
-			this.fail("Você só pode desbloquear usuários estando em um domínio de uma instituição.");
-			return;
-		}
-		try {
-			User user = this.bs.exists(id, User.class);
-			if (user == null) {
-				this.result.notFound();
-				return;
-			}
-
-			CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			if (companyUser != null) {
-				companyUser.setBlocked(false);
-				this.bs.persist(companyUser);
-			}
-			this.success(companyUser);
-		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
-		}
+		this.setBlocked(id, false);
 	}
 
 	/**
@@ -1125,6 +1015,10 @@ public class UserController extends AbstractController {
 	 *            Id do usuário para buscar todos os seus campos.
 	 * @return User Usuário com todos os seus campos.
 	 */
+	/**
+	 * Retorna o perfil de um usuário. Os dados pessoais só aparecem para o próprio
+	 * usuário e para quem administra usuários na instituição.
+	 */
 	@Get("/api/user/profileUser/{id}")
 	@NoCache
 	@Permissioned
@@ -1132,20 +1026,21 @@ public class UserController extends AbstractController {
 	public void retrieveUserProfile(Long id) {
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null) {
-				this.fail("A empresa solicitada não foi encontrada.");
-			} else {
-				if (user.getAccessLevel() != AccessLevels.SYSTEM_ADMIN.getLevel()) {
-					CompanyUser compUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-					if (compUser != null) {
-						user.setNotificationSettings(compUser.getNotificationSetting());
-					}
-				}
-				this.success(user);
+			boolean self = this.policy.isSelf(user);
+			if (!self && !this.policy.isMember(user)) {
+				this.result.notFound();
+				return;
 			}
+			if (!self && !this.canViewUsers()) {
+				this.success(UserView.summary(user));
+				return;
+			}
+			CompanyUser companyUser = this.domain == null ? null
+					: this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+			this.success(UserView.full(user, companyUser));
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao recuperar o perfil.", ex);
+			this.fail("Não foi possível recuperar o perfil.");
 		}
 	}
 
@@ -1177,21 +1072,48 @@ public class UserController extends AbstractController {
 	 *            Lista com as permissões a serem salvas.
 	 * @return UserPermission Lista de permissões do usuário.
 	 */
+	/**
+	 * Salva as permissões de usuários da instituição atual.
+	 */
 	@Post("/api/user/permissions")
 	@NoCache
-	@Permissioned
+	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManageUsersPermission.class,
+			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	@Consumes
 	public void saveUserPermissions(PaginatedList<UserPermission> permissions) {
 		try {
+			if (this.domain == null || permissions == null || permissions.getList() == null) {
+				this.fail("Nenhuma permissão foi informada.");
+				return;
+			}
+			// Confere tudo antes de gravar, para não aplicar só uma parte.
+			List<UserPermission> changes = new ArrayList<UserPermission>();
 			for (UserPermission permission : permissions.getList()) {
+				User target = permission.getUser() == null ? null
+						: this.bs.exists(permission.getUser().getId(), User.class);
+				if (this.policy.isSelf(target) || !this.policy.canManage(target) || !this.policy.isMember(target)) {
+					this.fail("Você não pode alterar as permissões deste usuário.");
+					return;
+				}
+				permission.setUser(target);
 				permission.setCompany(this.domain.getCompany());
-				String url = domain.getBaseUrl() + "/#/users/profilerUser/" + permission.getUser().getId();
+				if (!this.bs.isPermissionChange(permission)) {
+					continue;
+				}
+				if (!this.policy.canGrantPermission(permission.getPermission())) {
+					this.fail("Você não pode conceder ou revogar esta permissão.");
+					return;
+				}
+				changes.add(permission);
+			}
+			for (UserPermission permission : changes) {
+				String url = this.domain.getBaseUrl() + "/#/users/profilerUser/" + permission.getUser().getId();
 				this.bs.saveUserPermission(permission, url);
 			}
-			this.success(permissions);
+			this.success();
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail();
+			LOGGER.error("Erro ao salvar as permissões.", ex);
+			this.fail("Não foi possível salvar as permissões.");
 		}
 	}
 
@@ -1203,23 +1125,25 @@ public class UserController extends AbstractController {
 	 *            id do usuário
 	 * @return lista com as permições desse usuário
 	 */
+	/**
+	 * Lista as permissões do próprio usuário ou, para quem administra usuários, de
+	 * outro usuário da instituição.
+	 */
 	@Get("/api/user/permissions")
 	@NoCache
 	@Permissioned
 	@Consumes
 	public void listPermissions(Long userId) {
 		try {
-			User user;
-			if (userId == null) {
-				user = userSession.getUser();
-			} else {
-				user = this.bs.existsByUser(userId);
+			User user = userId == null ? this.userSession.getUser() : this.bs.existsByUser(userId);
+			if (!this.policy.isSelf(user) && !(this.policy.isMember(user) && this.canViewUsers())) {
+				this.result.notFound();
+				return;
 			}
-			PaginatedList<PermissionDTO> list = this.bs.listPermissionsByUser(user);
-			this.success(list);
+			this.success(this.bs.listPermissionsByUser(user));
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail();
+			LOGGER.error("Erro ao listar as permissões.", ex);
+			this.fail("Não foi possível listar as permissões.");
 		}
 	}
 
@@ -1232,36 +1156,33 @@ public class UserController extends AbstractController {
 	 *            Nova configuração de notificação.
 	 * @return companyUser Instituição que o usuário está desbloqueado.
 	 */
+	/**
+	 * Altera como o usuário recebe as notificações da instituição atual.
+	 */
 	@Post("/api/user/updateNotificationSettings")
 	@NoCache
 	@Permissioned
 	@Consumes
 	public void updateNotificationSettings(Long id, int notificationSetting) {
-		if (id == null) {
-			this.result.notFound();
-			return;
-		}
 		if (this.domain == null) {
 			this.fail("Você só pode atualizar configuração de notificação estando em um domínio de uma instituição.");
 			return;
 		}
 		try {
 			User user = this.bs.exists(id, User.class);
-			if (user == null) {
+			boolean manager = this.userSession.getAccessLevel() >= AccessLevels.COMPANY_ADMIN.getLevel()
+					&& this.policy.canManage(user);
+			if (!this.policy.isMember(user) || !(this.policy.isSelf(user) || manager)) {
 				this.result.notFound();
 				return;
 			}
-
 			CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			if (companyUser != null) {
-				companyUser.setNotificationSetting(notificationSetting);
-				;
-				this.bs.persist(companyUser);
-			}
+			companyUser.setNotificationSetting(notificationSetting);
+			this.bs.persist(companyUser);
 			this.success(companyUser);
 		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao atualizar as notificações.", ex);
+			this.fail("Não foi possível atualizar as notificações.");
 		}
 	}
 
@@ -1276,6 +1197,9 @@ public class UserController extends AbstractController {
 	 * @param accessList[]
 	 * 			Vetor de nível de acesso.	
 	 */
+	/**
+	 * Convida uma lista de usuários para a instituição atual.
+	 */
 	@Post("/api/user/importUsers")
 	@Consumes
 	@NoCache
@@ -1283,13 +1207,27 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void importUsers(String nameList[], String emailList[], Integer accessList[]) {
 		try {
+			if (nameList == null || emailList == null || accessList == null || nameList.length != emailList.length
+					|| nameList.length != accessList.length || nameList.length > MAX_IMPORTED_USERS) {
+				this.fail("A lista de usuários é inválida ou tem mais de " + MAX_IMPORTED_USERS + " linhas.");
+				return;
+			}
+			for (int i = 0; i < nameList.length; i++) {
+				if (GeneralUtils.isEmpty(nameList[i]) || GeneralUtils.isEmpty(emailList[i])) {
+					this.fail("O nome e o e-mail são obrigatórios em todas as linhas.");
+					return;
+				}
+				if (!this.canAddUser(accessList[i])) {
+					return;
+				}
+			}
 			for (int i = 0; i < nameList.length; i++) {
 				this.bs.inviteUser(nameList[i], emailList[i], accessList[i]);
 			}
 			this.success();
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("E-mail do usuário já foi cadastrado!");
+			LOGGER.error("Erro ao importar os usuários.", e);
+			this.fail("Não foi possível importar os usuários.");
 		}
 	}
 

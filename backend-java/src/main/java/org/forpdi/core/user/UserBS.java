@@ -29,7 +29,7 @@ import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.permissions.PermissionDTO;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Criteria;
-import org.hibernate.criterion.Disjunction;
+import org.hibernate.criterion.MatchMode;
 import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
@@ -175,30 +175,94 @@ public class UserBS extends HibernateBusiness {
 	 * @throws EmailException
 	 *             Exceção usuário convidado já tem e-mail no banco de dados.
 	 */
+	/**
+	 * Vincula um usuário à instituição atual e envia o convite, se ele ainda não
+	 * tiver concluído o cadastro. A conta de quem já usa o sistema não é alterada.
+	 */
 	public User inviteUser(String name, String email, int accessLevel) throws EmailException {
 		User user = this.existsByEmail(email);
 		if (user == null) {
 			user = new User();
-			user.setName(name);
 			user.setEmail(email);
+		} else if (user.isDeleted()) {
+			this.resetAccount(user);
 		}
-		user.setName(name);
-		user.setDeleted(false);
-		this.dao.persist(user);
-
-		CompanyUser companyUser = new CompanyUser();
-		companyUser.setCompany(domain.getCompany());
-		companyUser.setUser(user);
-		CompanyUser existent = this.exists(companyUser, CompanyUser.class);
-		if (existent == null) {
-			companyUser.setAccessLevel(accessLevel);
-			this.dao.persist(companyUser);
+		if (!user.isActive()) {
+			user.setName(name);
+			this.dao.persist(user);
 		}
-
-		if (GeneralUtils.isEmpty(user.getCpf())) {
+		this.linkToCurrentCompany(user, accessLevel);
+		if (!user.isActive()) {
 			this.sendInvitationEmail(user);
 		}
 		return user;
+	}
+
+	/**
+	 * Cadastra um usuário já ativo. Se o e-mail pertencer a uma conta existente,
+	 * apenas cria o vínculo, sem trocar a senha.
+	 */
+	public User registerUser(String name, String email, String password, int accessLevel) {
+		User user = this.existsByEmail(email);
+		if (user != null && user.isDeleted()) {
+			this.resetAccount(user);
+		} else if (user != null) {
+			this.linkToCurrentCompany(user, accessLevel);
+			return user;
+		} else {
+			user = new User();
+			user.setEmail(email);
+		}
+		user.setName(name);
+		user.setPassword(PasswordHasher.hash(password));
+		user.setActive(true);
+		this.dao.persist(user);
+		this.linkToCurrentCompany(user, accessLevel);
+		return user;
+	}
+
+	/** Reaproveita o cadastro de um usuário excluído, sem manter o acesso anterior. */
+	private void resetAccount(User user) {
+		this.revokeAllTokens(user);
+		user.setDeleted(false);
+		user.setActive(false);
+		user.setPassword(null);
+		user.setAccessLevel(AccessLevels.NONE.getLevel());
+	}
+
+	private void linkToCurrentCompany(User user, int accessLevel) {
+		if (this.retrieveCompanyUser(user, this.domain.getCompany()) == null) {
+			CompanyUser companyUser = new CompanyUser();
+			companyUser.setCompany(this.domain.getCompany());
+			companyUser.setUser(user);
+			companyUser.setAccessLevel(accessLevel);
+			this.dao.persist(companyUser);
+		}
+	}
+
+	/** Remove o vínculo com a instituição atual. A conta só é excluída se não restar outro vínculo. */
+	public void removeFromCurrentCompany(User user) {
+		CompanyUser companyUser = this.retrieveCompanyUser(user, this.domain.getCompany());
+		if (companyUser == null) {
+			return;
+		}
+		this.dao.execute(session -> session
+				.createQuery("delete from " + UserPermission.TABLE + " where user = :user and company = :company")
+				.setParameter("user", user).setParameter("company", this.domain.getCompany()).executeUpdate());
+		this.dao.delete(companyUser);
+		if (this.countCompanies(user) == 0 && user.getAccessLevel() < AccessLevels.SYSTEM_ADMIN.getLevel()) {
+			user.setDeleted(true);
+			user.setInviteToken(null);
+			user.setCellphone(null);
+			user.setCpf(null);
+			this.dao.persist(user);
+			this.revokeAllTokens(user);
+		}
+	}
+
+	public long countCompanies(User user) {
+		return (Long) this.dao.newCriteria(CompanyUser.class).add(Restrictions.eq("user", user))
+				.setProjection(Projections.rowCount()).uniqueResult();
 	}
 
 	/**
@@ -399,10 +463,7 @@ public class UserBS extends HibernateBusiness {
 			List<CompanyUser> companyUsers = this.dao.findByCriteria(criteria, CompanyUser.class);
 			ArrayList<User> users = new ArrayList<User>(companyUsers.size());
 			for (CompanyUser companyUser : companyUsers) {
-				User user = companyUser.getUser();
-				user.setAccessLevel(Math.max(user.getAccessLevel(), companyUser.getAccessLevel()));
-				user.setBlocked(companyUser.isBlocked());
-				users.add(user);
+				users.add(UserView.full(companyUser.getUser(), companyUser));
 			}
 			results.setList(users);
 			results.setTotal((Long) counting.uniqueResult());
@@ -525,25 +586,27 @@ public class UserBS extends HibernateBusiness {
 	 * @return PaginatedList<User> Lista de usuários que contém o nome buscado
 	 *         em alguma parte do nome.
 	 */
+	/**
+	 * Busca usuários da instituição atual pelo nome.
+	 */
 	public PaginatedList<User> listUsersBySearch(String terms) {
 		PaginatedList<User> results = new PaginatedList<User>();
-		Criteria criteria = this.dao.newCriteria(User.class);
-		criteria.add(Restrictions.eq("deleted", false));
-		
-		Criteria count = this.dao.newCriteria(User.class).add(Restrictions.eq("deleted", false))
-				.setProjection(Projections.countDistinct("id"));
-
-		if (terms != null && !terms.isEmpty()) {
-			Disjunction or = Restrictions.disjunction();
-			or.add(Restrictions.like("name", "%" + terms + "%").ignoreCase());
-			criteria.add(or);
-			count.add(or);
+		List<User> users = new ArrayList<User>();
+		if (this.domain != null) {
+			Criteria criteria = this.dao.newCriteria(CompanyUser.class)
+					.add(Restrictions.eq("company", this.domain.getCompany()))
+					.createAlias("user", "user", JoinType.INNER_JOIN)
+					.add(Restrictions.eq("user.deleted", false));
+			if (!GeneralUtils.isEmpty(terms)) {
+				criteria.add(Restrictions.ilike("user.name", terms, MatchMode.ANYWHERE));
+			}
+			for (CompanyUser companyUser : this.dao.findByCriteria(criteria, CompanyUser.class)) {
+				users.add(UserView.summary(companyUser.getUser()));
+			}
 		}
-
-		results.setList(this.dao.findByCriteria(criteria, User.class));
-		results.setTotal((Long) count.uniqueResult());
+		results.setList(users);
+		results.setTotal((long) users.size());
 		return results;
-
 	}
 
 	/**
@@ -621,34 +684,41 @@ public class UserBS extends HibernateBusiness {
 	 * 
 	 * @return void.
 	 */
-	public void saveUserPermission(UserPermission permission, String url) throws EmailException {
-		boolean changePermission = false;
+	/** Indica se o pedido altera o que está gravado para o usuário. */
+	public boolean isPermissionChange(UserPermission permission) {
 		UserPermission existent = this.retrieveUserPermissionByUserAndPermission(permission.getUser(),
 				permission.getPermission());
-		if ((existent == null || existent.isRevoked() != permission.isRevoked()) && !permission.isRevoked())
-			changePermission = true;
+		boolean granted = existent != null && !existent.isRevoked();
+		return granted == permission.isRevoked();
+	}
+
+	public void saveUserPermission(UserPermission permission, String url) throws EmailException {
+		UserPermission existent = this.retrieveUserPermissionByUserAndPermission(permission.getUser(),
+				permission.getPermission());
 		if (existent == null) {
 			existent = new UserPermission();
+			existent.setCompany(permission.getCompany());
+			existent.setPermission(permission.getPermission());
+			existent.setUser(permission.getUser());
 		}
-		existent.setCompany(permission.getCompany());
-		existent.setPermission(permission.getPermission());
-		existent.setUser(permission.getUser());
 		existent.setRevoked(permission.isRevoked());
-		if (changePermission) {
-			CompanyUser companyUser = this.retrieveCompanyUser(permission.getUser(), this.domain.getCompany());
-			if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting()
-					|| companyUser.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
-				this.notificationBS.sendNotification(NotificationType.PERMISSION_CHANGED,
-						this.notificationBS.getPermissionText(permission), null, permission.getUser().getId(), url);
-				this.notificationBS.sendNotificationEmail(NotificationType.PERMISSION_CHANGED,
-						this.notificationBS.getPermissionText(permission), "",
-						this.existsByUser(permission.getUser().getId()), url);
-			} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
-				this.notificationBS.sendNotification(NotificationType.PERMISSION_CHANGED,
-						this.notificationBS.getPermissionText(permission), null, permission.getUser().getId(), url);
-			}
-		}
 		this.dao.persist(existent);
+
+		if (permission.isRevoked()) {
+			return;
+		}
+		CompanyUser companyUser = this.retrieveCompanyUser(permission.getUser(), this.domain.getCompany());
+		int setting = companyUser.getNotificationSetting();
+		boolean byEmail = setting == NotificationSetting.DEFAULT.getSetting()
+				|| setting == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting();
+		if (byEmail || setting == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {
+			this.notificationBS.sendNotification(NotificationType.PERMISSION_CHANGED,
+					this.notificationBS.getPermissionText(permission), null, permission.getUser().getId(), url);
+		}
+		if (byEmail) {
+			this.notificationBS.sendNotificationEmail(NotificationType.PERMISSION_CHANGED,
+					this.notificationBS.getPermissionText(permission), "", permission.getUser(), url);
+		}
 	}
 
 	/**

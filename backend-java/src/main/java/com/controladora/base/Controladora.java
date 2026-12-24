@@ -31,6 +31,12 @@ public class Controladora {
 		this.downloadPath = context.getInitParameter(URL_DOWNLOAD_FILE);
 	}
 
+	/** Indica se a URL aponta para um arquivo recebido por esta classe. */
+	public boolean isUploadedFile(String url) {
+		return url != null && url.startsWith(this.downloadPath + "/")
+				&& url.substring(this.downloadPath.length() + 1).matches("[A-Za-z0-9][A-Za-z0-9._-]*");
+	}
+
 	/**
 	 * Remove um arquivo da pasta de uploads.
 	 *
