@@ -145,4 +145,33 @@ public class UnitControllerTest {
 		assertEquals(1, cenario.dao().newCriteria(Unit.class).list().size());
 	}
 
+	@Test
+	public void avisoDeUnidadeRelacionadaVaiParaOResponsavelGravado() throws Exception {
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		Unit origem = unidade("origem");
+		Unit nova = unidade("nova");
+		Process processo = processo(origem, origem);
+
+		User forjado = new User();
+		forjado.setId(chefe.getId());
+		forjado.setName("Outra pessoa");
+		forjado.setEmail("fora@exemplo.invalid");
+		Unit recebida = new Unit();
+		recebida.setId(nova.getId());
+		recebida.setUser(forjado);
+		Process pedido = new Process();
+		pedido.setId(processo.getId());
+		pedido.setName("Processo");
+		pedido.setObjective("Objetivo");
+		pedido.setFileLink("");
+		pedido.setUnit(origem);
+		pedido.setRelatedUnits(new ArrayList<>(Arrays.asList(recebida)));
+
+		Resposta resposta = cenario.como(chefe).executar(ProcessController.class, "updateProcess", pedido);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(fila).add(email.capture());
+		assertEquals("chefe@a.edu.br", email.getValue().getEmail());
+		assertFalse(email.getValue().getBody().contains("Outra pessoa"));
+	}
 }

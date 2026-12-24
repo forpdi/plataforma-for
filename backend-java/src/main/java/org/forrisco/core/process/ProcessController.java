@@ -237,20 +237,21 @@ public class ProcessController extends AbstractController{
 			}
 			
 			// verifica as unidades que foram/continuam vinculadas
-			for (Unit relatedUnit : relatedUnits) {
+			List<Unit> notifiedUnits = new LinkedList<>();
+			for (Unit requestedUnit : relatedUnits) {
+				// Os dados da unidade e do responsável vêm do banco, e não da requisição.
+				Unit relatedUnit = this.processBS.exists(requestedUnit.getId(), Unit.class);
+				if (relatedUnit == null) {
+					continue;
+				}
 				ProcessUnit processUnit = processUnitsExistentMap.get(relatedUnit.getId());
 				if (processUnit == null) {
 					processUnitsExistentMap.remove(relatedUnit.getId());
 					processUnit = new ProcessUnit();
-					processUnit.setProcess(process);
+					processUnit.setProcess(existent);
 					processUnit.setUnit(relatedUnit);
 					newProcessUnits.add(processUnit);
-					
-					//nova unidade relacionada
-					//envia email de notificação
-					Unit unit = this.processBS.exists(process.getUnit().getId(), Unit.class);
-					sendMail(relatedUnit, unit, relatedUnit.getUser(), existent);
-					
+					notifiedUnits.add(relatedUnit);
 				} else if (processUnit.isDeleted()) {
 					processUnitsExistentMap.remove(relatedUnit.getId());
 					processUnit.setDeleted(false);
@@ -279,6 +280,11 @@ public class ProcessController extends AbstractController{
 			existent.setName(process.getName());
 			existent.setObjective(process.getObjective());
 			this.processBS.persist(existent);
+
+			Unit creator = this.processBS.exists(process.getUnit().getId(), Unit.class);
+			for (Unit notifiedUnit : notifiedUnits) {
+				this.sendMail(notifiedUnit, creator, notifiedUnit.getUser(), existent);
+			}
 			
 			this.success(existent);
 		} catch (Throwable ex) {
@@ -354,8 +360,8 @@ public class ProcessController extends AbstractController{
 			}
 			
 		} catch (Throwable ex) {
-			LOGGER.errorf(ex, "Unexpected error occurred.");
-			this.fail(ex.getMessage());
+			// O processo já foi gravado: a falha no aviso não invalida a operação.
+			LOGGER.error("Erro ao avisar a unidade relacionada ao processo.", ex);
 		}
 	}
 }
