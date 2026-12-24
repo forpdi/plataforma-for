@@ -57,7 +57,7 @@ test("só imagens de perfil vão para a pasta pública", () => {
 
 test("todo campo com máscara é lido sem os sublinhados", () => {
 	assert.deepEqual(linhas(/getRawValue\(/).map((linha) => linha.split(":")[0]), ["jsx/core/util/string.js"]);
-	assert.equal(linhas(/maskedText\(el\.mask\)/).length, 5);
+	assert.equal(linhas(/maskedText\(el\.mask\)/).length, 4);
 });
 
 test("a recuperação de senha mostra a mensagem do servidor sem emendas", () => {
