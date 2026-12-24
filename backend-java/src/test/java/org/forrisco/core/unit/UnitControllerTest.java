@@ -18,12 +18,14 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskController;
 import org.forrisco.core.process.Process;
 import org.forrisco.core.process.ProcessController;
 import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.risk.Incident;
 import org.forrisco.risk.Risk;
 import org.forrisco.risk.RiskLevel;
+import org.forrisco.risk.objective.RiskActivity;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
@@ -154,6 +156,50 @@ public class UnitControllerTest {
 		assertTrue(cenario.executar(UnitController.class, "deleteUnit", copia.getId()).sucesso());
 		assertTrue(ler(processo).isDeleted());
 		assertTrue(vinculos(processo).isEmpty());
+	}
+
+	private void usar(Risk risco, Process processo) {
+		RiskActivity atividade = new RiskActivity(); // a Massa criaria outro risco neste plano
+		atividade.setName("Atividade");
+		atividade.setLinkFPDI("");
+		atividade.setRisk(risco);
+		atividade.setProcess(processo);
+		cenario.salvar(atividade);
+	}
+
+	@Test
+	public void processoComRiscoSoImpedeAExclusaoSeNaoHouverOutraUnidade() {
+		massa.um(RiskLevel.class);
+		Unit criadora = unidade("criadora");
+		Unit vizinha = unidade("vizinha");
+		PlanRisk outroPlano = massa.novo(PlanRisk.class);
+		outroPlano.setName("Plano B");
+		Unit copia = massa.novo(Unit.class);
+		copia.setPlanRisk(cenario.salvar(outroPlano));
+		copia.setName("cópia");
+		Process processo = processo(criadora, criadora, vizinha);
+		cenario.salvar(copia);
+		Risk risco = massa.novo(Risk.class);
+		risco.setUnit(copia);
+		risco.setName("Evasão");
+		usar(cenario.salvar(risco), processo);
+		cenario.como(chefe);
+		Resposta recusa = cenario.executar(PlanRiskController.class, "deletePlanRisk", plano.getId());
+		assertEquals(400, recusa.status());
+		for (String onde : new String[] { processo.getName(), "Evasão", "cópia", "Plano B" }) {
+			assertTrue(onde + " em " + recusa, recusa.corpo().contains(onde));
+		}
+		assertFalse("Tudo é desfeito", ler(processo).isDeleted());
+		assertEquals(2, vinculos(processo).size());
+
+		ProcessUnit daCopia = new ProcessUnit();
+		daCopia.setProcess(processo);
+		daCopia.setUnit(copia);
+		cenario.salvar(daCopia);
+		Resposta aceita = cenario.executar(PlanRiskController.class, "deletePlanRisk", plano.getId());
+		assertTrue(aceita.toString(), aceita.sucesso());
+		assertFalse(ler(processo).isDeleted());
+		assertEquals(copia.getId(), ler(processo).getUnitCreator().getId());
 	}
 
 	@Test

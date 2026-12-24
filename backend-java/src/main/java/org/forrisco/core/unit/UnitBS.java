@@ -19,8 +19,6 @@ import org.forrisco.risk.Risk;
 import org.forrisco.risk.RiskBS;
 import org.forrisco.risk.RiskHistory;
 import org.forrisco.risk.RiskLevel;
-import org.forrisco.core.process.Process;
-import org.forrisco.core.process.ProcessBS;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Criterion;
 import org.hibernate.criterion.Disjunction;
@@ -46,8 +44,6 @@ public class UnitBS extends HibernateBusiness {
 	
 	@Inject
 	private RiskBS riskBS;
-	@Inject 
-	private ProcessBS processBS;
 	
 	
 	/**
@@ -437,19 +433,6 @@ public class UnitBS extends HibernateBusiness {
 		PaginatedList<Risk> risks = this.riskBS.listRiskByUnit(unit);
 		if (risks.getTotal() > 0) {
 			return false;
-		}
-		
-		//verifica se possui processos vinculados com algum risco de outra unidade?
-		//um processo pode estar vinculado a um risco de outra unidade? aparentemente sim
-		PaginatedList<Process> processes = this.processBS.listProcessByUnit(unit);
-		for(Process process :processes.getList()) {
-			
-			if (this.riskBS.hasLinkedRiskProcess(process) && process.getUnitCreator().getId().equals(unit.getId())) {
-				return false;
-			}
-			if (this.riskBS.hasLinkedRiskActivity(process) && process.getUnitCreator().getId().equals(unit.getId())) {
-				return false;
-			}
 		}
 		
 		return true;

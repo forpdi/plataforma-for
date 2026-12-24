@@ -6,6 +6,8 @@ import jakarta.inject.Inject;
 
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.BusinessRuleException;
+import java.io.Serializable;
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,6 +18,9 @@ import org.forpdi.core.company.Company;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.core.unit.Unit;
+import org.forrisco.risk.Risk;
+import org.forrisco.risk.objective.RiskActivity;
+import org.forrisco.risk.objective.RiskProcess;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
@@ -219,10 +224,24 @@ public class ProcessBS extends HibernateBusiness {
 					.min(Comparator.comparing((Unit other) -> !other.getPlanRisk().getId().equals(unit.getPlanRisk().getId())) // o mesmo plano primeiro
 							.thenComparing(Unit::getId)).orElse(null);
 			if (heir == null) {
+				this.requireUnused(process);
 				this.deleteProcess(process);
 			} else {
 				process.setUnitCreator(heir);
 				this.persist(process);
+			}
+		}
+	}
+
+	/** O risco pode ser de uma unidade de outro plano, por isso a mensagem diz onde ele está. */
+	private void requireUnused(Process process) {
+		for (Class<? extends Serializable> link : Arrays.asList(RiskProcess.class, RiskActivity.class)) {
+			Risk risk = (Risk) this.dao.newCriteria(link).add(Restrictions.eq("deleted", false)).add(Restrictions.eq("process", process))
+					.setProjection(Projections.property("risk")).setMaxResults(1).uniqueResult();
+			if (risk != null) {
+				throw new BusinessRuleException(String.format("O processo \"%s\" é usado pelo risco \"%s\", da unidade \"%s\" (plano"
+						+ " \"%s\"). Desvincule os dois antes de excluir.", process.getName(), risk.getName(), risk.getUnit().getName(),
+						risk.getUnit().getPlanRisk().getName()));
 			}
 		}
 	}
