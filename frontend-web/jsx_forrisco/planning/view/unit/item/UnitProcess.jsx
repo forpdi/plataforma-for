@@ -192,7 +192,7 @@ export default React.createClass({
 						<div className="unit-multi-select">
 							<ReactMultiSelectCheckboxes
 								className="unit-mult-select"
-								placeholderButtonLabel="Selecione uma ou mais"
+								placeholderButtonLabel="Selecione"
 								options={this.state.units}
 							/>
 						</div>
@@ -276,7 +276,7 @@ export default React.createClass({
 					name: <div className="unit-multi-select">
 						<ReactMultiSelectCheckboxes
 							className="unit-mult-select"
-							placeholderButtonLabel="Selecione uma ou mais"
+							placeholderButtonLabel="Selecione"
 							options={this.state.units}
 							defaultValue={selectedUnits}
 							onChange={this.unitChangeHandler}
@@ -489,10 +489,12 @@ export default React.createClass({
 		const columns = [{
 			Header: 'Processo',
 			accessor: 'name',
+			minWidth: 90,
 		},
 		{
 			Header: 'Objetivo',
 			accessor: 'objective',
+			minWidth: 90,
 		},
 		{
 			Header: 'Unidade responsável',
@@ -500,6 +502,7 @@ export default React.createClass({
 		},
 		{
 			Header: 'Unidade(s) relacionada(s)',
+			minWidth: 128,
 			Cell: props => <span className=''>{
 				props.original.relatedUnits.map( (unit, idx)=>{
 					if(this.props.unitId != unit.id){
@@ -511,6 +514,7 @@ export default React.createClass({
 		},
 		{
 			Header: 'Anexo',
+			minWidth: 90,
 			accessor: 'fileData',
 			Cell: props => {
 				return props.value.fileName !== undefined
