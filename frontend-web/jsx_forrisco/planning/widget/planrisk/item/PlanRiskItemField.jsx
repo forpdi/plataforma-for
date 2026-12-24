@@ -369,7 +369,7 @@ export default React.createClass({
 														<div id={this.props.field.fieldName}>
 															{this.props.field.fileLink ?
 																<a target="_blank" rel="noopener noreferrer" href={safeUrl(this.props.field.fileLink)}>
-																	{this.props.field.fieldContent}
+																	{this.props.field.fieldContent || this.props.field.fieldName}
 																</a>
 																:
 																$(this.props.field.fieldContent).text()

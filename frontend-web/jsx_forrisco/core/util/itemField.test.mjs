@@ -12,7 +12,8 @@ const CAMPOS = [
 ];
 const [TEXTO, A, B] = CAMPOS;
 const local = { location: { pathname: "/x" }, route: { path: "x" } };
-const copia = () => CAMPOS.map(campo => ({ ...campo }));
+let campos = CAMPOS;
+const copia = () => campos.map(campo => ({ ...campo }));
 
 /** Cada tela, com o que o servidor responde ao abrir e o que ela envia ao salvar. */
 const TELAS = {
@@ -43,16 +44,16 @@ const TELAS = {
 	"subitem do plano de risco": () => doPlano("subitem/DetailPlanRiskSubItem", "detailSubItem", "planRiskSubItem", "planRiskSubItemField")
 };
 
-async function doPlano(arquivo, evento, item, campos) {
+async function doPlano(arquivo, evento, item, lista) {
 	const tela = await abrir(VISOES + "plan/item/" + arquivo + ".jsx", { ...local, params: { planRiskId: 1, itemId: 5, subItemId: 6 } });
 	tela.store("PlanRiskItem").responder("detailItem", { data: { id: 5, name: "Item", planRiskItemField: [] } });
-	tela.store("PlanRiskItem").responder(evento, { data: { id: 5, name: "Item", [campos]: copia() } });
+	tela.store("PlanRiskItem").responder(evento, { data: { id: 5, name: "Item", [lista]: copia() } });
 	tela.alterar = () => tela.instancia.onEdit();
 	tela.cancelar = () => tela.instancia.offEdit();
 	const clicarEmSalvar = tela.salvar;
 	tela.salvar = () => {
 		clicarEmSalvar();
-		return tela.store("PlanRiskItem").enviados.pop().data[item][campos];
+		return tela.store("PlanRiskItem").enviados.pop().data[item][lista];
 	};
 	return tela;
 }
@@ -152,6 +153,18 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		tela.escrever("Texto", "<p>depois</p>");
 		tela.confirmar("Texto");
 		assert.deepEqual(resumo(tela.salvar()), [{ ...TEXTO, description: "<p>depois</p>" }, A, B]);
+	});
+
+	test(nome + ": o link de um anexo sem descrição mostra o título do campo", async () => {
+		campos = [TEXTO, { ...A, description: null }];
+		try {
+			const tela = await abrirTela();
+			assert.equal(tela.textoDoLink(A.fileLink), "A");
+			tela.alterar();
+			assert.equal(tela.textoDoLink(A.fileLink), "A");
+		} finally {
+			campos = CAMPOS;
+		}
 	});
 
 	test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {

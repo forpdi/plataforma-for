@@ -116,6 +116,7 @@ export async function abrir(arquivo, propriedades = {}) {
 		desistir: titulo => clicar(titulo, ".mdi-close"),
 		salvar: () => Simulate.click(elemento.querySelector("button[type=submit]")),
 		enviar: () => Simulate.submit(elemento.querySelector("form")),
+		textoDoLink: link => elemento.querySelector("a[href='" + link + "']").textContent.trim(),
 		renomear: (titulo, novo) => { campo(titulo).querySelector("input[type=text]").value = novo; },
 		escrever: (titulo, texto) => Simulate.change(campo(titulo).querySelector("textarea"), { target: { value: texto } }),
 		mudarTipo(titulo, tipo) {
