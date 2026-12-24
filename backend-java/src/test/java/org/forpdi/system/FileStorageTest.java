@@ -101,6 +101,20 @@ public class FileStorageTest {
 	}
 
 	@Test
+	public void soApagaArquivosDaPropriaPasta() throws IOException {
+		gravar("foto.png", PNG, 1024);
+		java.nio.file.Path listado = storage.list().values().iterator().next();
+		try {
+			storage.delete(listado.resolveSibling("..").resolve("outro.png"));
+			fail("Deveria recusar um arquivo de outra pasta");
+		} catch (IllegalArgumentException esperado) {
+			// recusado
+		}
+		storage.delete(listado);
+		assertTrue(storage.list().isEmpty());
+	}
+
+	@Test
 	public void gravarNoDiscoAvisaSeUmaCopiaNaoExiste() throws IOException {
 		String nome = gravar("foto.png", PNG, 1024);
 		storage.sync(java.util.Arrays.asList(nome));

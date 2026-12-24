@@ -5,8 +5,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URLDecoder;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
@@ -166,11 +171,39 @@ public class FileStorage {
 		return file;
 	}
 
+	/**
+	 * Os arquivos da pasta, pelo nome que têm no disco: cada caractere da chave é um byte dele. Um
+	 * servidor antigo sem UTF-8 gravava nomes que não podem ser lidos como texto.
+	 */
+	public Map<String, Path> list() throws IOException {
+		Map<String, Path> files = new HashMap<>();
+		if (!this.baseDir.exists()) {
+			return files;
+		}
+		try (DirectoryStream<Path> paths = Files.newDirectoryStream(this.baseDir.toPath())) {
+			for (Path path : paths) {
+				if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+					files.put(nameOnDisk(path), path);
+				}
+			}
+		} catch (DirectoryIteratorException ex) {
+			throw ex.getCause();
+		}
+		return files;
+	}
+
+	/** O endereço file: é montado com os bytes do nome, e não com o texto. */
+	private static String nameOnDisk(Path path) {
+		String encoded = path.toUri().getRawPath();
+		return URLDecoder.decode(encoded.substring(encoded.lastIndexOf('/') + 1).replace("+", "%2B"),
+				StandardCharsets.ISO_8859_1);
+	}
+
 	/** Copia um arquivo das versões anteriores com um nome aleatório, sem conferir o tipo nem o tamanho. */
-	public String copyOf(File legacy) throws IOException {
+	public String copyOf(Path legacy) throws IOException {
 		Files.createDirectories(this.baseDir.toPath());
 		String storedName = UUID.randomUUID().toString() + ".antigo";
-		Files.copy(legacy.toPath(), this.resolve(storedName).toPath());
+		Files.copy(legacy, this.resolve(storedName).toPath());
 		return storedName;
 	}
 
@@ -195,6 +228,14 @@ public class FileStorage {
 
 	public boolean delete(String storedName) throws IOException {
 		return Files.deleteIfExists(this.resolve(storedName).toPath());
+	}
+
+	/** Apaga um arquivo devolvido por {@link #list()}. */
+	public void delete(Path listed) throws IOException {
+		if (!this.baseDir.toPath().equals(listed.getParent())) {
+			throw new BusinessRuleException("Nome de arquivo inválido.");
+		}
+		Files.deleteIfExists(listed);
 	}
 
 	public static boolean isImage(String name) {

@@ -31,7 +31,10 @@ public class Archive extends SimpleLogicalDeletableEntity {
 	@Column(nullable = true, length = 64)
 	private String storedName;
 
-	/** Arquivo das versões anteriores, já copiado, que ainda falta apagar da pasta pública. */
+	/**
+	 * Arquivo das versões anteriores, já copiado, que ainda falta apagar da pasta pública. É o nome no
+	 * disco, em que cada caractere é um byte.
+	 */
 	@SkipSerialization
 	@Column(nullable = true, length = 255)
 	private String publishedName;

@@ -1,10 +1,15 @@
 package org.forpdi.system.factory;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,10 +39,16 @@ class LegacyUploads {
 	private static final Pattern LAST_SEGMENT = Pattern.compile("/([^/]+)$");
 	/** Arquivos por transação: uma para cada arquivo levaria minutos em instalações grandes. */
 	private static final int BATCH_SIZE = 200;
+	/** Como um servidor antigo podia gravar o nome no disco. Em US_ASCII, cada acento virava "?". */
+	private static final Charset[] DISK_CHARSETS = { StandardCharsets.UTF_8, StandardCharsets.ISO_8859_1,
+			StandardCharsets.US_ASCII };
+	private static final Pattern NOT_ASCII = Pattern.compile("(?:[^\\x00-\\x7F]|\\?)+");
 
 	private final HibernateDAO dao;
 	private final FileStorage published;
 	private final FileStorage restricted;
+	/** Os arquivos da pasta pública, pelo nome no disco (ver {@link FileStorage#list()}). */
+	private Map<String, Path> files = new HashMap<>();
 	private volatile boolean stopped;
 
 	LegacyUploads(HibernateDAO dao, FileStorage published, FileStorage restricted) {
@@ -71,14 +82,22 @@ class LegacyUploads {
 		}
 	}
 
-	/** Um arquivo da pasta pública e os registros que o citam. */
+	/** Os registros que citam um nome ou, depois de {@link #locate}, um arquivo da pasta pública. */
 	private static class LegacyFile {
 		private final String name;
 		private final List<LegacyArchive> archives = new ArrayList<>();
 		private final List<LegacyAttachment> attachments = new ArrayList<>();
+		/** Instituições que podem ter gravado o arquivo. Com mais de uma, não há como saber de quem ele é. */
+		private final Set<Long> owners = new HashSet<>();
+		/** Outras versões do mesmo nome, que nenhum registro cita. Saem da pasta junto com o arquivo. */
+		private final List<String> spares = new ArrayList<>();
 
 		LegacyFile(String name) {
 			this.name = name;
+		}
+
+		private Company owner(Session session) {
+			return this.owners.size() == 1 ? session.load(Company.class, this.owners.iterator().next()) : null;
 		}
 	}
 
@@ -102,26 +121,24 @@ class LegacyUploads {
 	int move() {
 		Map<String, LegacyFile> cited = this.citedFiles();
 		Map<String, List<Copy>> pending = this.pendingDeletions();
-		pending.keySet().removeAll(cited.keySet()); // será copiado de novo antes de ser apagado
-		if (!(cited.isEmpty() && pending.isEmpty()) && !this.published.canDelete()) {
-			LOG.error("Os anexos antigos continuam na pasta pública, porque o sistema não tem permissão para"
-					+ " alterá-la. Corrija a permissão e reinicie.");
+		try {
+			this.files = this.published.list();
+		} catch (IOException | RuntimeException ex) {
+			LOG.error("Não foi possível procurar os anexos antigos na pasta pública. Corrija a causa e reinicie.", ex);
 			return cited.size() + pending.size();
 		}
 		Set<String> pictures = this.pictures();
+		Map<String, LegacyFile> found = new LinkedHashMap<>();
+		int left = this.locate(cited.values(), found, pictures);
+		if (!(found.isEmpty() && pending.isEmpty()) && !this.published.canDelete()) {
+			LOG.error("Os anexos antigos continuam na pasta pública, porque o sistema não tem permissão para"
+					+ " alterá-la. Corrija a permissão e reinicie.");
+			return left + found.size() + pending.size();
+		}
+		pending.keySet().removeAll(found.keySet()); // será copiado de novo antes de ser apagado
 		this.deletePublished(pending, pictures);
-		List<LegacyFile> found = new ArrayList<>();
-		for (LegacyFile file : cited.values()) {
-			if (exists(this.published, file.name)) {
-				found.add(file);
-			}
-		}
-		if (found.size() < cited.size()) {
-			LOG.warnf("%s arquivos de anexos antigos não estão na pasta de uploads. Se você os copiar para lá,"
-					+ " reinicie o sistema.", cited.size() - found.size());
-		}
-		int moved = found.isEmpty() ? 0 : this.moveAll(found, pictures);
-		int left = found.size() - moved + this.pendingDeletions().size();
+		int moved = found.isEmpty() ? 0 : this.moveAll(new ArrayList<>(found.values()), pictures);
+		left += found.size() - moved + this.pendingDeletions().size();
 		if (left > 0) {
 			LOG.errorf("%s anexos antigos continuam na pasta pública. Corrija a causa e reinicie.", left);
 		} else {
@@ -130,9 +147,85 @@ class LegacyUploads {
 		return left;
 	}
 
-	private static boolean exists(FileStorage storage, String name) {
+	/**
+	 * Reúne em "found" os registros pelo arquivo do disco que eles citam.
+	 *
+	 * @return quantos arquivos podem ser de um anexo que não foi encontrado
+	 */
+	private int locate(Collection<LegacyFile> cited, Map<String, LegacyFile> found, Set<String> pictures) {
+		List<LegacyFile> missing = new ArrayList<>();
+		Map<String, LegacyFile> spares = new LinkedHashMap<>();
+		Map<String, Set<Long>> owners = new HashMap<>();
+		for (LegacyFile record : cited) {
+			List<String> names = this.namesOnDisk(record.name);
+			if (names.isEmpty()) {
+				missing.add(record);
+				continue;
+			}
+			LegacyFile file = found.computeIfAbsent(names.get(0), LegacyFile::new);
+			file.archives.addAll(record.archives);
+			file.attachments.addAll(record.attachments);
+			names.subList(1, names.size()).forEach(name -> spares.putIfAbsent(name, file));
+			for (String name : names) {
+				Set<Long> companies = owners.computeIfAbsent(name, key -> new HashSet<>());
+				record.archives.forEach(archive -> companies.add(archive.companyId));
+				record.attachments.forEach(attachment -> companies.add(attachment.companyId));
+			}
+		}
+		for (LegacyFile file : found.values()) {
+			file.owners.addAll(owners.get(file.name));
+			file.owners.remove(null);
+			if (file.owners.size() > 1) {
+				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
+						file.owners.size());
+			}
+		}
+		spares.keySet().removeAll(found.keySet());
+		spares.keySet().removeAll(pictures);
+		spares.forEach((name, file) -> file.spares.add(name));
+
+		Map<String, List<String>> alike = new HashMap<>();
+		for (String name : this.files.keySet()) {
+			if (!found.containsKey(name) && !spares.containsKey(name) && !pictures.contains(name)) {
+				alike.computeIfAbsent(withoutAccents(name), key -> new ArrayList<>()).add(name);
+			}
+		}
+		Set<String> doubtful = new HashSet<>();
+		int absent = 0;
+		for (LegacyFile record : missing) {
+			List<String> names = alike.getOrDefault(withoutAccents(record.name), List.of());
+			absent += names.isEmpty() ? 1 : 0;
+			for (String name : names) {
+				doubtful.add(name);
+				LOG.errorf("O arquivo %s da pasta pública pode ser o anexo antigo %s, com o nome em outra codificação."
+						+ " Confira o conteúdo, corrija o nome ou retire o arquivo e reinicie.",
+						this.files.get(name).getFileName(), record.name);
+			}
+		}
+		if (absent > 0) {
+			LOG.warnf("%s arquivos de anexos antigos não estão na pasta de uploads. Se você os copiar para lá,"
+					+ " reinicie o sistema.", absent);
+		}
+		return doubtful.size();
+	}
+
+	/** Os nomes que o arquivo pode ter no disco e que existem na pasta, do mais exato ao menos exato. */
+	private List<String> namesOnDisk(String name) {
+		Set<String> names = new LinkedHashSet<>();
+		for (Charset charset : DISK_CHARSETS) {
+			names.add(new String(name.getBytes(charset), StandardCharsets.ISO_8859_1));
+		}
+		names.retainAll(this.files.keySet());
+		return new ArrayList<>(names);
+	}
+
+	private static String withoutAccents(String name) {
+		return NOT_ASCII.matcher(name).replaceAll("?");
+	}
+
+	private boolean isCopied(Copy copy) {
 		try {
-			return storage.resolve(name).isFile();
+			return this.restricted.resolve(copy.storedName).isFile();
 		} catch (IOException | RuntimeException ex) {
 			return false;
 		}
@@ -166,12 +259,13 @@ class LegacyUploads {
 					for (LegacyFile file : files) {
 						this.adopt(session, file, copies);
 						this.link(session, file, copies);
+						this.keepSpares(session, file, copies);
 					}
 					this.sync(copies);
 					session.flush();
 				} catch (RuntimeException ex) {
 					session.getTransaction().rollback(); // o DAO base deixaria a transação aberta
-					copies.values().forEach(list -> list.forEach(copy -> this.delete(this.restricted, copy.storedName)));
+					copies.values().forEach(list -> list.forEach(this::discard));
 					throw ex;
 				} finally {
 					session.clear();
@@ -179,7 +273,7 @@ class LegacyUploads {
 			});
 		} catch (RuntimeException ex) {
 			if (files.size() == 1) {
-				LOG.errorf(ex, "O anexo antigo %s continua na pasta pública.", files.get(0).name);
+				LOG.errorf(ex, "O anexo antigo %s continua na pasta pública.", this.display(files.get(0).name));
 			}
 			// Se o erro foi na gravação final, o banco pode ter gravado: as cópias ficam onde estão.
 			return false;
@@ -195,9 +289,10 @@ class LegacyUploads {
 	private void deletePublished(Map<String, List<Copy>> published, Set<String> pictures) {
 		List<Long> done = new ArrayList<>();
 		published.forEach((name, copies) -> {
-			if (!copies.stream().allMatch(copy -> exists(this.restricted, copy.storedName))) {
-				LOG.errorf("O arquivo %s continua na pasta pública, porque a cópia dele não foi encontrada.", name);
-			} else if (pictures.contains(name) || this.delete(this.published, name)) {
+			if (!copies.stream().allMatch(this::isCopied)) {
+				LOG.errorf("O arquivo %s continua na pasta pública, porque a cópia dele não foi encontrada.",
+						this.display(name));
+			} else if (pictures.contains(name) || this.deleteOriginal(name)) {
 				copies.forEach(copy -> done.add(copy.archiveId));
 			}
 		});
@@ -220,21 +315,38 @@ class LegacyUploads {
 		return pending;
 	}
 
-	private boolean delete(FileStorage storage, String name) {
+	private boolean deleteOriginal(String name) {
+		Path original = this.files.get(name);
+		if (original == null) {
+			return true; // já foi apagado
+		}
 		try {
-			storage.delete(name);
+			this.published.delete(original);
 			return true;
 		} catch (IOException | RuntimeException ex) {
-			LOG.errorf(ex, "O arquivo %s não foi apagado. Uma nova tentativa será feita ao reiniciar.", name);
+			LOG.errorf(ex, "O arquivo %s não foi apagado. Uma nova tentativa será feita ao reiniciar.", this.display(name));
 			return false;
 		}
 	}
 
-	private String copy(LegacyFile file) {
+	private void discard(Copy copy) {
 		try {
-			return this.restricted.copyOf(this.published.resolve(file.name));
+			this.restricted.delete(copy.storedName);
+		} catch (IOException | RuntimeException ex) {
+			LOG.errorf(ex, "A cópia %s não é usada e não foi apagada.", copy.storedName);
+		}
+	}
+
+	private String display(String name) {
+		Path path = this.files.get(name);
+		return path == null ? name : path.getFileName().toString();
+	}
+
+	private String copy(String name) {
+		try {
+			return this.restricted.copyOf(this.files.get(name));
 		} catch (IOException ex) {
-			throw new IllegalStateException("Não foi possível copiar o arquivo " + file.name, ex);
+			throw new IllegalStateException("Não foi possível copiar o arquivo " + this.display(name), ex);
 		}
 	}
 
@@ -248,20 +360,16 @@ class LegacyUploads {
 		}
 	}
 
-	private static void add(Map<String, List<Copy>> copies, LegacyFile file, Long archiveId, String storedName) {
-		copies.computeIfAbsent(file.name, name -> new ArrayList<>()).add(new Copy(archiveId, storedName));
+	private static void add(Map<String, List<Copy>> copies, String name, Long archiveId, String storedName) {
+		copies.computeIfAbsent(name, key -> new ArrayList<>()).add(new Copy(archiveId, storedName));
 	}
 
 	private void adopt(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
-		Set<Long> owners = new HashSet<>();
-		file.archives.forEach(archive -> owners.add(archive.companyId));
-		owners.remove(null);
 		for (LegacyArchive archive : file.archives) {
-			String storedName = this.copy(file);
-			add(copies, file, archive.id, storedName);
-			// Com mais de uma instituição, não há como saber de quem é o conteúdo.
+			String storedName = this.copy(file.name);
+			add(copies, file.name, archive.id, storedName);
 			session.createQuery("update " + Archive.class.getName() + " set storedName = :storedName, publishedName = :publishedName"
-					+ (owners.size() > 1 ? ", company = null" : "") + " where id = :id")
+					+ (file.owners.size() > 1 ? ", company = null" : "") + " where id = :id")
 					.setParameter("storedName", storedName).setParameter("publishedName", file.name)
 					.setParameter("id", archive.id).executeUpdate();
 		}
@@ -272,30 +380,43 @@ class LegacyUploads {
 	 * nomes diferentes, inclusive excluídos, podem citar o mesmo arquivo: cada nome recebe uma cópia.
 	 */
 	private void link(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
-		Set<Long> owners = new HashSet<>();
 		Map<String, List<LegacyAttachment>> byName = new LinkedHashMap<>();
 		for (LegacyAttachment attachment : file.attachments) {
-			owners.add(attachment.companyId);
 			byName.computeIfAbsent(attachment.name, name -> new ArrayList<>()).add(attachment);
-		}
-		if (owners.size() > 1) {
-			LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", file.name, owners.size());
 		}
 		byName.forEach((name, attachments) -> {
 			Archive archive = new Archive();
 			archive.setName(name);
-			archive.setStoredName(this.copy(file));
+			archive.setStoredName(this.copy(file.name));
 			archive.setPublishedName(file.name);
 			archive.setOwnerSearched(true);
 			archive.setDeleted(attachments.stream().allMatch(attachment -> attachment.deleted));
-			archive.setCompany(owners.size() == 1 ? session.load(Company.class, owners.iterator().next()) : null);
+			archive.setCompany(file.owner(session));
 			session.save(archive);
-			add(copies, file, archive.getId(), archive.getStoredName());
+			add(copies, file.name, archive.getId(), archive.getStoredName());
 			List<Long> ids = new ArrayList<>();
 			attachments.forEach(attachment -> ids.add(attachment.id));
 			session.createQuery("update " + Attachment.class.getName() + " set fileLink = :link where id in (:ids)")
 					.setParameter("link", ArchiveBS.linkOf(archive)).setParameterList("ids", ids).executeUpdate();
 		});
+	}
+
+	/**
+	 * O servidor antigo mudou de codificação e há duas versões do mesmo nome. Os registros ficam com a
+	 * de nome exato. A outra sai da pasta pública e não é entregue a ninguém, mas não se perde.
+	 */
+	private void keepSpares(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
+		for (String spare : file.spares) {
+			Archive archive = new Archive();
+			archive.setName(this.display(file.name));
+			archive.setStoredName(this.copy(spare));
+			archive.setPublishedName(spare);
+			archive.setOwnerSearched(true);
+			session.save(archive);
+			add(copies, spare, archive.getId(), archive.getStoredName());
+			LOG.warnf("Há mais de um arquivo com o nome %s. A outra versão foi guardada, sem instituição, no registro %s"
+					+ " de fpdi_archive.", archive.getName(), archive.getId());
+		}
 	}
 
 	private Map<String, LegacyFile> citedFiles() {
@@ -326,7 +447,7 @@ class LegacyUploads {
 		return files;
 	}
 
-	/** Fotos e logotipos continuam públicos. */
+	/** Fotos e logotipos continuam públicos. São os nomes no disco. */
 	private Set<String> pictures() {
 		Set<String> names = new HashSet<>();
 		this.dao.execute(session -> {
@@ -336,7 +457,7 @@ class LegacyUploads {
 			for (Object link : links) {
 				Matcher name = LAST_SEGMENT.matcher((String) link);
 				if (name.find()) {
-					names.add(name.group(1));
+					this.namesOnDisk(name.group(1)).stream().limit(1).forEach(names::add);
 				}
 			}
 		});

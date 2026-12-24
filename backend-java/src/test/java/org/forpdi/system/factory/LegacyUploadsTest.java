@@ -8,14 +8,21 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import org.forpdi.core.company.BackupAndRestoreController;
 import org.forpdi.core.company.Company;
@@ -83,6 +90,51 @@ public class LegacyUploadsTest {
 
 	private void arquivo(String nome) throws IOException {
 		Files.write(new File(publica, nome).toPath(), nome.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** Grava o arquivo com o nome nos bytes que um servidor com outra codificação usaria. */
+	private Path arquivo(String nome, Charset codificacao, String conteudo) throws Exception {
+		StringBuilder endereco = new StringBuilder(publica.toPath().toUri().toString());
+		for (byte letra : nome.getBytes(codificacao)) {
+			endereco.append(String.format("%%%02X", letra));
+		}
+		return Files.write(Path.of(new URI(endereco.toString())), conteudo.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private List<String> avisos(Runnable acao) {
+		List<String> avisos = new ArrayList<>();
+		Handler coletor = new Handler() {
+			@Override
+			public void publish(LogRecord registro) {
+				avisos.add(new SimpleFormatter().formatMessage(registro));
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		};
+		Logger log = Logger.getLogger(LegacyUploads.class.getName());
+		log.addHandler(coletor);
+		try {
+			acao.run();
+		} finally {
+			log.removeHandler(coletor);
+		}
+		return avisos;
+	}
+
+	private void assertLiberado(boolean liberado, int restantes, FileStorage publicados) {
+		List<String> avisos = avisos(() -> assertEquals(restantes, mover(publicados)));
+		assertEquals(avisos.toString(), liberado, avisos.contains("Nenhum anexo antigo continua na pasta pública."));
+		assertEquals(avisos.toString(), !liberado, avisos.stream().anyMatch(aviso -> aviso.contains("na pasta pública. Corrija")));
+	}
+
+	private Archive ler(Archive archive) {
+		return cenario.dao().exists(archive.getId(), Archive.class);
 	}
 
 	private Attachment anexo(Company dona, User autor, String link) {
@@ -231,7 +283,7 @@ public class LegacyUploadsTest {
 		Archive doForRisco = anexoDoForRisco("organograma.png", a);
 		anexo(a, ana, "/upload/logo.png");
 		FileStorage parou = Mockito.spy(new FileStorage(publica.getPath()));
-		Mockito.doThrow(new IOException("parou")).when(parou).delete(Mockito.anyString());
+		Mockito.doThrow(new IOException("parou")).when(parou).delete(Mockito.any(Path.class));
 		assertEquals("Copiado, mas ainda público", 2, mover(parou));
 		String link = ler(doPlano).getFileLink();
 		assertTrue("Já foi copiado", ArchiveBS.isLink(link));
@@ -360,7 +412,7 @@ public class LegacyUploadsTest {
 		Mockito.doAnswer(chamada -> {
 			mudanca.stop();
 			return chamada.callRealMethod();
-		}).when(publicados).delete(Mockito.anyString());
+		}).when(publicados).delete(Mockito.any(Path.class));
 		mudanca.move();
 		assertEquals("O segundo lote fica para a próxima inicialização", 5, publica.list().length);
 		mover();
@@ -417,5 +469,86 @@ public class LegacyUploadsTest {
 		mover();
 		assertEquals("Só é movido uma vez", link, ler(anexo).getFileLink());
 		assertFalse(new File(publica, "levelinstance-5_0.pdf").exists());
+	}
+
+	/** O Java 8 gravava o nome na codificação do sistema. Na imagem Docker antiga, cada acento virava "?". */
+	@Test
+	public void nomeComAcentoEhEncontradoComoOServidorAntigoGravou() throws Exception {
+		for (Charset codificacao : Arrays.asList(StandardCharsets.UTF_8, StandardCharsets.ISO_8859_1, StandardCharsets.US_ASCII)) {
+			String nome = "relatório + ação 100% " + codificacao + ".png";
+			String doPlano = "levelinstance-5_0.situação " + codificacao + ".pdf";
+			arquivo(nome, codificacao, "imagem");
+			arquivo(doPlano, codificacao, "plano");
+			Archive imagem = anexoDoForRisco(nome, a);
+			Attachment plano = anexo(a, ana, "/upload/" + doPlano);
+			assertLiberado(true, 0, new FileStorage(publica.getPath()));
+
+			assertEquals(codificacao.name(), 0, publica.list().length);
+			assertEquals("imagem", conteudo(ler(imagem)));
+			assertEquals(nome, ler(imagem).getName());
+			assertEquals("plano", conteudo(arquivoDe(plano)));
+			assertEquals(200, baixar("a.edu.br", ana, imagem));
+		}
+	}
+
+	@Test
+	public void nomesQueViraramOMesmoArquivoSoAbremSeForemDaMesmaInstituicao() throws Exception {
+		arquivo("relatório.png", StandardCharsets.US_ASCII, "de quem gravou por último");
+		arquivo("média.png", StandardCharsets.US_ASCII, "de A");
+		Archive deA = anexoDoForRisco("relatório.png", a);
+		Archive deB = anexoDoForRisco("relatêrio.png", b);
+		Archive media = anexoDoForRisco("média.png", a);
+		Archive midia = anexoDoForRisco("mídia.png", a);
+		List<String> avisos = avisos(this::mover);
+		assertTrue(avisos.toString(), avisos.contains("O anexo antigo relat?rio.png é citado por 2 instituições e não será entregue."));
+		assertEquals(0, publica.list().length);
+		assertNull(ler(deA).getCompany());
+		assertNull(ler(deB).getCompany());
+		assertEquals(200, baixar("a.edu.br", ana, media));
+		assertEquals(200, baixar("a.edu.br", ana, midia));
+	}
+
+	/** Se o servidor antigo passou a usar UTF-8, há um arquivo de cada época. */
+	@Test
+	public void asDuasVersoesDoMesmoNomeSaemJuntasDaPastaPublica() throws Exception {
+		arquivo("relatório.png", StandardCharsets.UTF_8, "atual");
+		Path anterior = arquivo("relatório.png", StandardCharsets.US_ASCII, "anterior");
+		Archive archive = anexoDoForRisco("relatório.png", a);
+		Files.setPosixFilePermissions(anterior, Collections.emptySet());
+		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(anterior));
+		assertLiberado(false, 1, new FileStorage(publica.getPath()));
+		assertEquals("Uma não sai sem a outra, que seria esquecida", 2, publica.list().length);
+
+		Files.setPosixFilePermissions(anterior, PosixFilePermissions.fromString("rw-------"));
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertEquals(0, publica.list().length);
+		assertEquals("atual", conteudo(ler(archive)));
+		Archive guardado = (Archive) cenario.dao().newCriteria(Archive.class).add(Restrictions.ne("id", archive.getId())).uniqueResult();
+		assertEquals("relatório.png", guardado.getName());
+		assertEquals("anterior", conteudo(guardado));
+		assertEquals("Ninguém abre a outra versão", 404, baixar("a.edu.br", ana, guardado));
+	}
+
+	@Test
+	public void aFotoNaoProtegeUmAnexoDeNomeParecido() throws Exception {
+		arquivo("médico.png", StandardCharsets.UTF_8, "foto");
+		arquivo("médico.png", StandardCharsets.US_ASCII, "anexo");
+		ana.setPicture("/upload/médico.png");
+		cenario.salvar(ana);
+		Archive anexo = anexoDoForRisco("múdico.png", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertArrayEquals(new String[] { "médico.png" }, publica.list());
+		assertEquals("anexo", conteudo(ler(anexo)));
+	}
+
+	@Test
+	public void nomeEmCodificacaoDesconhecidaImpedeALiberacao() throws Exception {
+		Path arquivo = arquivo("relatório.png", Charset.forName("IBM850"), "imagem");
+		Archive archive = anexoDoForRisco("relatório.png", a);
+		assertLiberado(false, 1, new FileStorage(publica.getPath()));
+		assertNull(ler(archive).getStoredName());
+		Files.move(arquivo, arquivo.resolveSibling("relatório.png"));
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertEquals("imagem", conteudo(ler(archive)));
 	}
 }
