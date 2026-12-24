@@ -270,11 +270,9 @@ public class DocumentBS extends HibernateBusiness {
 	 * 
 	 * @param documentSection
 	 *            Seção do documento
-	 * @param planId
-	 *            Id do Plano
 	 * @return List<DocumentAttribute> list Lista de atributos
 	 */
-	public List<DocumentAttribute> listAttributesBySection(DocumentSection documentSection, Long planId) {
+	public List<DocumentAttribute> listAttributesBySection(DocumentSection documentSection) {
 		Criteria criteria = this.dao.newCriteria(DocumentAttribute.class);
 		criteria.add(Restrictions.eq("section", documentSection)).add(Restrictions.eq("deleted", false))
 				.addOrder(Order.asc("sequence"));
@@ -297,37 +295,15 @@ public class DocumentBS extends HibernateBusiness {
 				}
 				documentAttribute.setTableFields(tableFields);
 			} else if (documentAttribute.getType().equals(StrategicObjective.class.getCanonicalName())) {
-				if (planId != null) {
-
-					Plan plan = this.planBS.retrieveById(planId);
-					PaginatedList<Plan> plans = new PaginatedList<Plan>();
-					ArrayList<Plan> plansAux = new ArrayList<Plan>();
-					plansAux.add(plan);
-					plans.setList(plansAux);
-					plans.setTotal((long) plansAux.size());
-
-					PaginatedList<StructureLevelInstance> levelInstances = this.structureBS.listObjective(plans);
-					for (int i = 0; i < levelInstances.getList().size(); i++) {
-						levelInstances.getList().get(i).getLevel().setAttributes(
-								this.structureBS.retrieveLevelSonsAttributes(levelInstances.getList().get(i)));
-					}
-					documentAttribute.setStrategicObjectives(levelInstances.getList());
-				} else {
-					Long planMacroId = documentSection.getDocument().getPlan().getId();
-					PlanMacro planMacro = this.planBS.retrievePlanMacroById(planMacroId);
-					PaginatedList<Plan> plans = this.planBS.listPlans(planMacro, false, 0, null, null, 1);
-					if (!plans.getList().isEmpty()) {
-						PaginatedList<StructureLevelInstance> levelInstances = this.structureBS.listObjective(plans);
-						for (int i = 0; i < levelInstances.getList().size(); i++) {
-							levelInstances.getList().get(i).getLevel().setAttributes(
-									this.structureBS.retrieveLevelSonsAttributes(levelInstances.getList().get(i)));
-						}
-						documentAttribute.setStrategicObjectives(levelInstances.getList());
-					}
-
-				}
 				PaginatedList<Plan> plans = this.planBS.listPlans(documentSection.getDocument().getPlan(), false, 0,
 						null, null, 0);
+				if (!plans.getList().isEmpty()) {
+					PaginatedList<StructureLevelInstance> levelInstances = this.structureBS.listObjective(plans);
+					for (StructureLevelInstance objective : levelInstances.getList()) {
+						objective.getLevel().setAttributes(this.structureBS.retrieveLevelSonsAttributes(objective));
+					}
+					documentAttribute.setStrategicObjectives(levelInstances.getList());
+				}
 
 				documentAttribute.setSelectPlans(plans.getList());
 
@@ -493,13 +469,11 @@ public class DocumentBS extends HibernateBusiness {
 	 * 
 	 * @param sections
 	 *            Lista de seções para preencher esse atributo.
-	 * @param planId
-	 *            Id do plano macro do documento.
 	 */
-	public void setSectionsFilled(List<DocumentSection> sections, Long planId) {
+	public void setSectionsFilled(List<DocumentSection> sections) {
 		for (DocumentSection section : sections) {
 			section.setFilled(false);
-			section.setDocumentAttributes(this.listAttributesBySection(section, planId));
+			section.setDocumentAttributes(this.listAttributesBySection(section));
 			for (int i = 0; !section.isFilled() && i < section.getDocumentAttributes().size(); i++) {
 				if (section.getDocumentAttributes().get(i).getValue() != null
 						&& !section.getDocumentAttributes().get(i).getValue().equals(""))
@@ -520,7 +494,7 @@ public class DocumentBS extends HibernateBusiness {
 
 			section.setSectionsSons(this.listSectionsSons(section));
 			for (DocumentSection son : section.getSectionsSons()) {
-				son.setDocumentAttributes(this.listAttributesBySection(son, planId));
+				son.setDocumentAttributes(this.listAttributesBySection(son));
 				for (int i = 0; !section.isFilled() && i < son.getDocumentAttributes().size(); i++) {
 					if (son.getDocumentAttributes().get(i).getValue() != null
 							&& !son.getDocumentAttributes().get(i).getValue().equals(""))
@@ -623,7 +597,7 @@ public class DocumentBS extends HibernateBusiness {
 	public boolean duplicateDocumentSectionAttribute(DocumentSection section, DocumentSection copy,
 			Boolean keepContent) {
 		try {
-			List<DocumentAttribute> attributes = this.listAttributesBySection(section, null);
+			List<DocumentAttribute> attributes = this.listAttributesBySection(section);
 			for (DocumentAttribute attr : attributes) {
 				DocumentAttribute attrCopy = new DocumentAttribute();
 				attrCopy.setName(attr.getName());

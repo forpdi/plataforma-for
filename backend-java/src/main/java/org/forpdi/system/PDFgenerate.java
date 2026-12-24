@@ -348,7 +348,7 @@ public InputStream exportDocument(String author, String title, String lista)
 
 	for (int i = 0; i < sections.length; i++) {
 		DocumentSection ds = this.docBS.retrieveSectionById(Long.parseLong(sections[i]));
-		ds.setDocumentAttributes(this.docBS.listAttributesBySection(ds, ds.getDocument().getPlan().getId()));
+		ds.setDocumentAttributes(this.docBS.listAttributesBySection(ds));
 
 		subSecIndex = 0;
 		String secName = ds.getName();
@@ -652,7 +652,7 @@ public InputStream exportDocument(String author, String title, String lista)
 			}
 			
 			List<DocumentSection> dsList = this.docBS.listSectionsSons(ds);
-			this.docBS.setSectionsFilled(dsList, ds.getDocument().getPlan().getId());
+			this.docBS.setSectionsFilled(dsList);
 
 			//subitens de um item
 			for (DocumentSection d : dsList) {
@@ -672,8 +672,7 @@ public InputStream exportDocument(String author, String title, String lista)
 					 */
 					// }
 
-					List<DocumentAttribute> attList = this.docBS.listAttributesBySection(d,
-							d.getDocument().getPlan().getId());
+					List<DocumentAttribute> attList = this.docBS.listAttributesBySection(d);
 					// LOGGER.info("attList.size: " + attList.size());
 					for (DocumentAttribute a : attList) {
 						if (a.getType().equals(TextArea.class.getCanonicalName())) {

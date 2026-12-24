@@ -62,20 +62,18 @@ public class DocumentController extends AbstractController {
 	 * 
 	 * @param sectionId
 	 *            Id da seção onde estão os atributos.
-	 * @param planId
-	 *            Id do plano de metas.
 	 * @return DocumentSection Seção do documento com seus atributos.
 	 */
 	@Get(BASEPATH + "/document/sectionattributes")
 	@NoCache
 	@Permissioned
-	public void getSectionAttributes(Long sectionId, Long planId) {
+	public void getSectionAttributes(Long sectionId) {
 		try {
 			DocumentSection documentSection = this.bs.retrieveSectionById(sectionId);
 			if (documentSection == null) {
 				this.fail("Seção inexistente!");
 			} else {
-				List<DocumentAttribute> list = this.bs.listAttributesBySection(documentSection, planId);
+				List<DocumentAttribute> list = this.bs.listAttributesBySection(documentSection);
 				documentSection.setDocumentAttributes(list);
 				this.success(documentSection);
 			}
@@ -219,7 +217,7 @@ public class DocumentController extends AbstractController {
 			PlanMacro planMacro = this.planBs.retrievePlanMacroById(planId);
 			Document document = this.bs.retrieveDocumentByPlan(planMacro);
 			PaginatedList<DocumentSection> sections = this.bs.listRootSectionsByDocument(document);
-			this.bs.setSectionsFilled(sections.getList(), planId);
+			this.bs.setSectionsFilled(sections.getList());
 			this.success(sections);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
