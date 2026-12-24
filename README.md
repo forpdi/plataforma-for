@@ -215,7 +215,8 @@ Confira também:
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
 - O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e `fbkupload` no código.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
-- Os anexos antigos continuam na pasta `/upload` e abrem por quem souber o endereço. Os novos ficam em `STORE_FILES` e exigem permissão.
+- As imagens (fotos, logotipos e as dos textos) e os anexos antigos dos planos ficam na pasta `/upload` e abrem para quem souber o endereço. Os anexos novos ficam em `STORE_FILES` e só abrem para quem entra na instituição.
+- A exportação de planos não leva os arquivos anexados. Ao importar em outra instituição, os anexos novos são ignorados, com um aviso no log.
 
 ## Licença
 
