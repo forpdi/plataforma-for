@@ -78,4 +78,10 @@ public class CamposDeNivelTest {
 		assertEquals(Collections.singletonList(emUso.getId()), cenario.executarBS(StructureBS.class).listIndicators().getList().stream()
 				.map(StructureLevelInstance::getId).collect(Collectors.toList()));
 	}
+
+	@Test
+	public void formatoEmBrancoEhNumerico() {
+		assertEquals(FormatValue.NUMERIC, FormatValue.forAttributeInstance(null));
+		assertEquals(FormatValue.NUMERIC, FormatValue.forAttributeInstance(new AttributeInstance()));
+	}
 }

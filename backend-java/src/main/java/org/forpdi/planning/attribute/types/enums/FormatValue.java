@@ -12,7 +12,7 @@ public enum FormatValue {
 			"dias"), MOTHS(6, "meses");
 
 	public static FormatValue forAttributeInstance(AttributeInstance attr) {
-		if (attr == null) {
+		if (attr == null || attr.getValue() == null) {
 			return FormatValue.NUMERIC;
 		} else {
 			switch (attr.getValue()) {

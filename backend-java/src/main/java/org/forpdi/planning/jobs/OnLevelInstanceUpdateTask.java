@@ -142,7 +142,7 @@ public class OnLevelInstanceUpdateTask implements Task {
 			
 			if (expected != null && reached != null) {
 				AttributeInstance polarity = attrHelper.retrievePolarityAttributeInstance(levelInstance.getParent());
-				if (polarity == null || polarity.getValue().equals("Maior-melhor")) {
+				if (polarity == null || polarity.getValue() == null || polarity.getValue().equals("Maior-melhor")) {
 					if (expected == 0) {
 						levelInstance.setLevelValue(100.0);
 						levelInstance.setLevelMinimum(100.0);

@@ -191,7 +191,7 @@ public class DashboardBS extends HibernateBusiness {
 		if (x == null || y == null)
 			return false;
 
-		if (polarity == null || polarity.getValue().equals("Maior-melhor")) {
+		if (polarity == null || polarity.getValue() == null || polarity.getValue().equals("Maior-melhor")) {
 			return x > y;
 		} else if (polarity.getValue().equals("Menor-melhor")) {
 			return x < y;

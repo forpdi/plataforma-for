@@ -4,11 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import java.util.Arrays;
+import java.util.function.BiConsumer;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.AggregateIndicator;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.enums.CalculationType;
 import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -124,5 +127,36 @@ public class OnLevelInstanceUpdateTaskTest {
 		tarefa.add(base);
 		tarefa.process(cenario.factory());
 		assertEquals(15.0, valor(topo), 0.0001);
+	}
+
+	/** A tela exige a polaridade, mas a API aceitava o campo em branco. */
+	@Test
+	public void polaridadeEmBrancoEhMaiorMelhor() {
+		StructureLevelInstance indicador = nivel(true, null, null);
+		StructureLevel tipo = massa.novo(StructureLevel.class);
+		tipo.setGoal(true);
+		StructureLevelInstance meta = massa.novo(StructureLevelInstance.class);
+		meta.setLevel(cenario.salvar(tipo));
+		meta.setParent(indicador.getId());
+		cenario.salvar(meta);
+		valor(indicador, null, Attribute::setPolarityField);
+		valor(meta, 10.0, Attribute::setExpectedField);
+		valor(meta, 5.0, Attribute::setReachedField);
+		valor(meta, 4.0, Attribute::setMinimumField);
+		valor(meta, 12.0, Attribute::setMaximumField);
+		tarefa.add(meta);
+		tarefa.process(cenario.factory());
+		assertEquals(50.0, valor(meta), 0.0001);
+	}
+
+	private void valor(StructureLevelInstance nivel, Double numero, BiConsumer<Attribute, Boolean> tipo) {
+		Attribute campo = massa.novo(Attribute.class);
+		campo.setLevel(nivel.getLevel());
+		tipo.accept(campo, true);
+		AttributeInstance valor = massa.novo(AttributeInstance.class);
+		valor.setAttribute(cenario.salvar(campo));
+		valor.setLevelInstance(nivel);
+		valor.setValueAsNumber(numero);
+		cenario.salvar(valor);
 	}
 }
