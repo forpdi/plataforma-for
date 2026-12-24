@@ -3274,6 +3274,10 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 				cell = new PdfPCell(new Phrase(related));
 				table.addCell(cell);
 				
+				if (GeneralUtils.isEmpty(processes.get(k).getFileLink())) {
+					table.addCell(new PdfPCell(new Phrase("-")));
+					continue;
+				}
 				Chunk c = new Chunk(processes.get(k).getFile() != null ? processes.get(k).getFile().getName() : "(link)", 
 						new Font(Font.FontFamily.TIMES_ROMAN, 12, Font.NORMAL, WebColors.getRGBColor("#0085D9")));
 				c.setAnchor(processes.get(k).getFileLink());

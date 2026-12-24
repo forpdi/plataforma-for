@@ -18,6 +18,7 @@ import org.hibernate.criterion.Restrictions;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
+import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
 
 /**
@@ -39,8 +40,7 @@ public class ProcessBS extends HibernateBusiness {
 	public void save(Process process) throws Exception {
 		process.setDeleted(false);
 		
-		if(process.getFileLink() != null && process.getFile()==null||
-				process.getFileLink() ==null && process.getFile() !=null) {
+		if (GeneralUtils.isEmpty(process.getFileLink()) != (process.getFile() == null)) {
 			throw new BusinessRuleException("Link do arquivo inconsistente");
 		}
 		this.persist(process);	

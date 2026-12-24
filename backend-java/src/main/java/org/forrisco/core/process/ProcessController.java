@@ -320,6 +320,9 @@ public class ProcessController extends AbstractController{
 	/** Troca o anexo recebido no JSON pelo registro gravado, se ele for da instituição atual. */
 	private boolean resolveFile(Process process) {
 		if (process.getFile() == null) {
+			if (process.getFileLink() == null) {
+				process.setFileLink(""); // o anexo é opcional, mas a coluna não aceita nulo
+			}
 			return true;
 		}
 		Archive archive = this.archiveBS.retrieve(process.getFile().getId());

@@ -174,6 +174,31 @@ public class UnitControllerTest {
 	}
 
 	@Test
+	public void processoPodeNaoTerAnexo() {
+		Unit unidade = unidade("unidade");
+		Process pedido = new Process();
+		pedido.setName("Processo");
+		pedido.setObjective("Objetivo");
+		pedido.setUnit(unidade);
+		Resposta resposta = cenario.como(chefe).executar(ProcessController.class, "saveProcess", pedido);
+		assertTrue(resposta.toString(), resposta.sucesso());
+
+		pedido = new Process();
+		pedido.setId(resposta.dados().getAsJsonObject().get("id").getAsLong());
+		pedido.setName("Outro nome");
+		pedido.setObjective("Objetivo");
+		pedido.setUnit(unidade);
+		pedido.setRelatedUnits(new ArrayList<>());
+		resposta = cenario.executar(ProcessController.class, "updateProcess", pedido);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("Outro nome", ler(pedido).getName());
+
+		pedido.setId(null);
+		pedido.setFileLink("https://a.edu.br/arquivo.pdf");
+		assertFalse("Link sem anexo", cenario.executar(ProcessController.class, "saveProcess", pedido).sucesso());
+	}
+
+	@Test
 	public void avisoDeProcessoNovoVaiParaOResponsavelGravado() throws Exception {
 		assertAvisoVaiParaOResponsavelGravado("saveProcess");
 	}
@@ -198,7 +223,7 @@ public class UnitControllerTest {
 		pedido.setFileLink("");
 		pedido.setUnit(origem);
 		pedido.setRelatedUnits(new ArrayList<>(Arrays.asList(recebida)));
-		if (pedido.getId() == null) { // o cadastro exige um arquivo
+		if (pedido.getId() == null) {
 			cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", System.getProperty("java.io.tmpdir"));
 			Archive arquivo = new Archive();
 			arquivo.setName("ausente.pdf");
