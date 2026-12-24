@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,6 +17,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.Test;
+import org.mockito.Mockito;
+
+import br.com.caelum.vraptor.Result;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServletResponse;
 
 /** Regras do código dos controllers que o compilador não confere. */
 public class RespostasTest {
@@ -73,6 +79,22 @@ public class RespostasTest {
 		assertEquals("O tipo do valor não é aceito.", resposta(new BusinessRuleException("O tipo do valor não é aceito.")));
 		assertFalse(resposta(new IllegalStateException("tabela fpdi_user")).contains("fpdi_user"));
 		assertFalse(resposta(new NumberFormatException("segredo")).contains("segredo"));
+	}
+
+	/** Sem isso, alguns navegadores mostrariam o PDF em branco. */
+	@Test
+	public void aPoliticaDeConteudoNaoBloqueiaOLeitorDePdf() throws IOException {
+		HttpServletResponse resposta = Mockito.mock(HttpServletResponse.class);
+		Mockito.when(resposta.getOutputStream()).thenReturn(Mockito.mock(ServletOutputStream.class));
+		AbstractController controller = new AbstractController() {
+			{
+				this.httpResponse = resposta;
+				this.result = Mockito.mock(Result.class);
+			}
+		};
+		controller.sendPdf(new ByteArrayInputStream(new byte[1]), "Relatório");
+		Mockito.verify(resposta).setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+		Mockito.verify(resposta, Mockito.never()).reset();
 	}
 
 	private static String resposta(Throwable erro) {

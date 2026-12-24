@@ -44,6 +44,8 @@ public abstract class AbstractController extends br.com.caelum.vraptor.boilerpla
 		name = URLEncoder.encode((name.isEmpty() ? "documento" : name) + ".pdf", "UTF-8").replace("+", "%20");
 		// Sem reset(), que descartaria os cabeçalhos de segurança já definidos.
 		this.httpResponse.setContentType("application/pdf");
+		// Alguns navegadores aplicam a política de conteúdo ao próprio leitor de PDF, que ficaria em branco.
+		this.httpResponse.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
 		this.httpResponse.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + name);
 		try (OutputStream out = this.httpResponse.getOutputStream()) {
 			IOUtils.copy(content, out);
