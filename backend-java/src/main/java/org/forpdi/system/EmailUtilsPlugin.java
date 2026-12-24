@@ -13,19 +13,6 @@ import org.forpdi.core.properties.SystemConfigs;
 public class EmailUtilsPlugin {
 	
 	/**
-	 * Envia email de notificações
-	 * @param toEmail
-	 * 			Email
-	 * @param toName
-	 * 			Nome
-	 * @param subject
-	 * 			Assunto
-	 * @param msg
-	 * 		Mensagem
-	 * @return
-	 * @throws EmailException
-	 */
-	/**
 	 * Envia um e-mail de texto simples.
 	 */
 	public static String sendSimpleEmail(String toEmail, String toName, String subject, String msg) throws EmailException {
@@ -56,19 +43,6 @@ public class EmailUtilsPlugin {
 		return email;
 	}
 	
-	/**
-	 * Eviar email com imagens e outros contéudos
-	 * @param toEmail
-	 * 			Email
-	 * @param toName
-	 * 			Nome
-	 * @param subject
-	 * 			Assunto
-	 * @param msg
-	 * 			Mensagem
-	 * @return
-	 * @throws EmailException
-	 */
 	/**
 	 * Envia um e-mail em HTML.
 	 *

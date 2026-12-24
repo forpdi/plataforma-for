@@ -25,12 +25,15 @@ public class User extends SimpleLogicalDeletableEntity {
 	private static final long serialVersionUID = 1L;
 
 	@Column(nullable=false, unique=true, length=255)
+	@SkipSerialization
 	private String email;
 
 	@Column(nullable=true, unique=true, length=255)
+	@SkipSerialization
 	private String cpf;
 
 	@Column(nullable=true, unique=true, length=255)
+	@SkipSerialization
 	private String cellphone;
 
 	@Column(nullable=true, length=255)
@@ -41,6 +44,7 @@ public class User extends SimpleLogicalDeletableEntity {
 	private String name;
 
 	@Column(nullable=true, length=255)
+	@SkipSerialization
 	private String phone;
 
 	@Column(nullable=true, length=255)
@@ -51,6 +55,7 @@ public class User extends SimpleLogicalDeletableEntity {
 
 	@Temporal(TemporalType.DATE)
 	@Column(nullable=true)
+	@SkipSerialization
 	private Date birthdate;
 	
 	@Temporal(TemporalType.TIMESTAMP)

@@ -28,11 +28,6 @@ public class CompanyBS extends HibernateBusiness {
 	private static final int PAGESIZE = 12;
 
 	/**
-	 * Recupera a instância do objeto CompanyDomain que está ativo no momento
-	 * 
-	 * @return Domínio ativo no momento
-	 */
-	/**
 	 * Recupera o domínio da requisição pelo cabeçalho Host. As tarefas internas
 	 * informam o domínio de cada instituição que processam.
 	 * 

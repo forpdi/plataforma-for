@@ -231,4 +231,20 @@ public class UserControllerTest {
 		}
 		assertTrue(cenario.executar(CONTROLLER, "updatePictureUser", null, "/upload/abc-1.png").sucesso());
 	}
+
+	@Test
+	public void perfilAceitaOsDadosPessoaisEnviadosEOsDevolveAoDono() {
+		Company instituicao = cenario.instituicao("Perfil");
+		User dono = cenario.membro("dono@perfil.edu.br", instituicao, AccessLevels.COLABORATOR);
+		cenario.em(cenario.dominio(instituicao, "perfil.edu.br")).como(dono);
+		Resposta resposta = cenario.enviarJson(UserController.class, "updateProfile",
+				"{\"user\": {\"name\": \"Dono\", \"email\": \"novo@perfil.edu.br\", \"cpf\": \"529.982.247-25\","
+						+ " \"cellphone\": \"(35) 99999-0000\", \"phone\": \"(35) 3333-0000\"}}");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("529.982.247-25", resposta.dados().getAsJsonObject().get("cpf").getAsString());
+		User salvo = cenario.dao().exists(dono.getId(), User.class);
+		assertEquals("529.982.247-25", salvo.getCpf());
+		assertEquals("(35) 99999-0000", salvo.getCellphone());
+		assertEquals("novo@perfil.edu.br", salvo.getEmail());
+	}
 }

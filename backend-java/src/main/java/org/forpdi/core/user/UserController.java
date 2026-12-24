@@ -82,17 +82,6 @@ public class UserController extends AbstractController {
 	private NotificationBS notificationBS;
 
 	/**
-	 * Salvar um usuário
-	 * 
-	 * @param name
-	 *            Nome do usuário.
-	 * @param email
-	 *            Email do usuário.
-	 * @param accessLevel
-	 *            Nível de acesso do usuário.
-	 * @return User Usuário salvo
-	 */
-	/**
 	 * Convida um usuário para a instituição atual.
 	 */
 	@Post("/api/user")
@@ -105,7 +94,7 @@ public class UserController extends AbstractController {
 			if (!this.canAddUser(accessLevel)) {
 				return;
 			}
-			this.success(this.bs.inviteUser(name, email, accessLevel));
+			this.success(this.profileOf(this.bs.inviteUser(name, email, accessLevel)));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao convidar o usuário.", e);
 			this.fail("Não foi possível convidar o usuário.");
@@ -126,19 +115,6 @@ public class UserController extends AbstractController {
 	}
 	
 	/**
-	 * Cadastra um usuário sem enviar convite
-	 * 
-	 * @param name
-	 *            Nome do usuário.
-	 * @param email
-	 *            Email do usuário.
-	 * @param password
-	 * 			  Senha do usuário.
-	 * @param accessLevel
-	 *            Nível de acesso do usuário.
-	 * @return User Usuário cadastrado
-	 */
-	/**
 	 * Cadastra um usuário já ativo na instituição atual.
 	 */
 	@Post("/api/user/register")
@@ -156,25 +132,13 @@ public class UserController extends AbstractController {
 				this.fail(passwordError);
 				return;
 			}
-			this.success(this.bs.registerUser(name, email, password, accessLevel));
+			this.success(this.profileOf(this.bs.registerUser(name, email, password, accessLevel)));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao cadastrar o usuário.", e);
 			this.fail("Não foi possível cadastrar o usuário.");
 		}
 	}
 
-	/**
-	 * Atualizar um determinado campo do usuário.
-	 * 
-	 * @param id
-	 *            Id do usuário que se deseja atualizar o campo.
-	 * @param field
-	 *            Campo que se deseja atualizar.
-	 * @param value
-	 *            Novo valor do campo.
-	 * 
-	 * @return void
-	 */
 	/**
 	 * Atualiza um campo do usuário.
 	 */
@@ -235,13 +199,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Reenviar convite para usuário acessar o sistema.
-	 * 
-	 * @param id
-	 *            Id do usuário.
-	 * @return Mensagem de feedback.
-	 */
-	/**
 	 * Reenvia o convite para quem ainda não concluiu o cadastro.
 	 */
 	@Post("/api/user/{id}/reinvite")
@@ -268,19 +225,6 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	/**
-	 * Update em todos os campos do perfil do usuário.
-	 * 
-	 * @param user
-	 *            Usuário que terá seus campos atualizados.
-	 * @param passwordCurrent
-	 *            Password atual do usuário.
-	 * @param passwordNew
-	 *            Novo passdoword do usuário.
-	 * @param passwordNewTo
-	 *            Confirmação do novo password.
-	 * @return User Usuário com todos os campos do perfil atualizado.
-	 */
 	/**
 	 * Atualiza os dados do próprio usuário.
 	 */
@@ -315,7 +259,7 @@ public class UserController extends AbstractController {
 				this.bs.changePassword(passwordNew, existent);
 				this.userSession.login(this.bs.createToken(existent));
 			}
-			this.success(existent);
+			this.success(this.profileOf(existent));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao atualizar o perfil.", e);
 			this.fail("Não foi possível atualizar o perfil.");
@@ -357,16 +301,6 @@ public class UserController extends AbstractController {
 		return found != null && !found.getId().equals(owner.getId());
 	}
 
-	/**
-	 * Usuário do tipo administrador realiza update em todos os campos de um
-	 * usuário.
-	 * 
-	 * @param user
-	 *            Usuário que terá seus campos atualizados.
-	 * @param passwordNew
-	 *            Novo password do usuário.
-	 * @return User Usuário com todos os campos atualizados.
-	 */
 	/**
 	 * Edita outro usuário da instituição atual: o nível de acesso e, se a conta não
 	 * pertencer a mais nenhuma instituição, os dados pessoais e a senha.
@@ -428,7 +362,7 @@ public class UserController extends AbstractController {
 			if (changeAccessLevel) {
 				this.notifyAccessLevelChange(existent, companyUser);
 			}
-			this.success(existent);
+			this.success(this.profileOf(existent));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao editar o usuário.", e);
 			this.fail("Não foi possível editar o usuário.");
@@ -451,15 +385,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Atualizar a imagem de perfil do usuário.
-	 * 
-	 * @param user
-	 *            Usuário que terá sua imagem de perfil atualizada.
-	 * @param url
-	 *            Url que contém a foto de perfil do usuário.
-	 * @return User Usuário com a foto de perfil atualizada.
-	 */
-	/**
 	 * Atualiza a foto do próprio usuário.
 	 */
 	@Post("/api/user/picture")
@@ -479,22 +404,13 @@ public class UserController extends AbstractController {
 			User existent = this.bs.exists(target.getId(), User.class);
 			existent.setPicture(url);
 			this.bs.persist(existent);
-			this.success(existent);
+			this.success(this.profileOf(existent));
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao atualizar a foto.", e);
 			this.fail("Não foi possível atualizar a foto.");
 		}
 	}
 
-	/**
-	 * Usuário do tipo administrador realiza update na foto de perfil de um
-	 * usuário.
-	 * 
-	 * @param user
-	 *            Usuário que terá a foto de perfil atualizada.
-	 * @param url
-	 *            Url que contém a foto do perfil do usuário.
-	 */
 	/**
 	 * Atualiza a foto de outro usuário.
 	 */
@@ -512,15 +428,6 @@ public class UserController extends AbstractController {
 		this.updatePicture(existent, url);
 	}
 
-	/**
-	 * Realiza login do usuário.
-	 * 
-	 * @param email
-	 *            Email do usuário.
-	 * @param password
-	 *            Password do usuário.
-	 * @return SessionInfo Nova sessão com o usuário
-	 */
 	/**
 	 * Autentica o usuário na instituição atual.
 	 */
@@ -667,14 +574,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Recuperar password do usuário.
-	 * 
-	 * @param email
-	 *            E-mail do usuário para recuperar a senha.
-	 * @throws EmailException
-	 * @throws UnknownHostException
-	 */
-	/**
 	 * Envia o link de recuperação de senha. A resposta é a mesma quando o e-mail
 	 * não existe, para não revelar quem tem cadastro.
 	 */
@@ -759,7 +658,7 @@ public class UserController extends AbstractController {
 
 					this.bs.persist(existent);
 					this.notificationBS.sendNotificationEmail(NotificationType.WELCOME, "", "", existent, null);
-					this.success(existent);
+					this.success(this.profileOf(existent));
 				} else {
 					this.fail(msgError);
 				}
@@ -848,13 +747,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Buscar usuário da instituição do domínio acessado.
-	 * 
-	 * @param id
-	 *            Id do usuário.
-	 * @return User usuário da instituição.
-	 */
-	/**
 	 * Retorna um usuário da instituição atual.
 	 */
 	@Get("/api/user/{id}")
@@ -869,21 +761,13 @@ public class UserController extends AbstractController {
 				this.result.notFound();
 				return;
 			}
-			CompanyUser companyUser = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			this.success(UserView.full(user, companyUser));
+			this.success(this.profileOf(user));
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao recuperar o usuário.", ex);
 			this.fail("Não foi possível recuperar o usuário.");
 		}
 	}
 
-	/**
-	 * Buscar uma página com vários usuários de acordo com o número da página.
-	 * 
-	 * @param page
-	 *            Número da página que se deseja recuperar os usuários.
-	 * @return PaginatedList Lista dos usuários.
-	 */
 	/**
 	 * Lista os usuários da instituição atual. Quem não administra usuários recebe
 	 * apenas os dados necessários para escolher um responsável.
@@ -893,19 +777,19 @@ public class UserController extends AbstractController {
 	@Permissioned
 	public void listUsers(Integer page, Integer pageSize) {
 		try {
-			PaginatedList<User> users = this.bs.listFromCurrentCompany(page, pageSize);
-			if (!this.canViewUsers()) {
-				List<User> summaries = new ArrayList<User>(users.getList().size());
-				for (User user : users.getList()) {
-					summaries.add(UserView.summary(user));
-				}
-				users.setList(summaries);
-			}
+			PaginatedList<UserProfile> users = this.bs.listFromCurrentCompany(page, pageSize, this.canViewUsers());
 			this.success(users.getList(), users.getTotal());
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao listar os usuários.", ex);
 			this.fail("Não foi possível listar os usuários.");
 		}
+	}
+
+	/** Perfil completo do usuário. Só chame para o próprio usuário ou para quem administra usuários. */
+	private UserProfile profileOf(User user) {
+		CompanyUser companyUser = this.domain == null ? null
+				: this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+		return UserProfile.full(user, companyUser);
 	}
 
 	private boolean canViewUsers() {
@@ -919,14 +803,6 @@ public class UserController extends AbstractController {
 						org.forrisco.core.authz.permissions.ViewUsersPermission.class.getCanonicalName());
 	}
 
-	/**
-	 * Deletar usuário.
-	 * 
-	 * @param id
-	 *            Id do usuário que será deletado.
-	 * @return boolean true - usuário deletado com sucesso. false - usuário não
-	 *         deletado.
-	 */
 	/**
 	 * Remove um usuário da instituição atual.
 	 */
@@ -953,13 +829,6 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	/**
-	 * Bloquear usuário.
-	 * 
-	 * @param id
-	 *            Id do usuário que será bloquado.
-	 * @return CompanyUser Instituição que o usuário está bloquado.
-	 */
 	/**
 	 * Bloqueia o acesso de um usuário à instituição atual.
 	 */
@@ -989,13 +858,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Desbloquear usuário.
-	 * 
-	 * @param id
-	 *            Id do usuário que será desbloqueado.
-	 * @return companyUser Instituição que o usuário está desbloqueado.
-	 */
-	/**
 	 * Desbloqueia o acesso de um usuário à instituição atual.
 	 */
 	@Post("/api/user/{id}/unblock")
@@ -1006,13 +868,6 @@ public class UserController extends AbstractController {
 		this.setBlocked(id, false);
 	}
 
-	/**
-	 * Buscar todos os campos do usuário.
-	 * 
-	 * @param id
-	 *            Id do usuário para buscar todos os seus campos.
-	 * @return User Usuário com todos os seus campos.
-	 */
 	/**
 	 * Retorna o perfil de um usuário. Os dados pessoais só aparecem para o próprio
 	 * usuário e para quem administra usuários na instituição.
@@ -1030,12 +885,10 @@ public class UserController extends AbstractController {
 				return;
 			}
 			if (!self && !this.canViewUsers()) {
-				this.success(UserView.summary(user));
+				this.success(UserProfile.summary(user));
 				return;
 			}
-			CompanyUser companyUser = this.domain == null ? null
-					: this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			this.success(UserView.full(user, companyUser));
+			this.success(this.profileOf(user));
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao recuperar o perfil.", ex);
 			this.fail("Não foi possível recuperar o perfil.");
@@ -1063,13 +916,6 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	/**
-	 * Salvar as permissões do usuário.
-	 * 
-	 * @param permissions
-	 *            Lista com as permissões a serem salvas.
-	 * @return UserPermission Lista de permissões do usuário.
-	 */
 	/**
 	 * Salva as permissões de usuários da instituição atual.
 	 */
@@ -1116,14 +962,6 @@ public class UserController extends AbstractController {
 	}
 
 	/**
-	 * Listar as permições do sistema, se o usuário possuir essa permição local,
-	 * o atributo "granted" vira como true
-	 * 
-	 * @param userId
-	 *            id do usuário
-	 * @return lista com as permições desse usuário
-	 */
-	/**
 	 * Lista as permissões do próprio usuário ou, para quem administra usuários, de
 	 * outro usuário da instituição.
 	 */
@@ -1145,15 +983,6 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	/**
-	 * Atualizar configuração de notificação.
-	 * 
-	 * @param id
-	 *            Id do usuário que atualizará configurações de notificação.
-	 * @param notificationSetting
-	 *            Nova configuração de notificação.
-	 * @return companyUser Instituição que o usuário está desbloqueado.
-	 */
 	/**
 	 * Altera como o usuário recebe as notificações da instituição atual.
 	 */
@@ -1185,16 +1014,6 @@ public class UserController extends AbstractController {
 	}
 
 	
-	/**
-	 * Importar usuários.
-	 * 
-	 * @param nameList[]
-	 *          Vetor de nomes.
-	 * @param emailList[]
-	 *            Vetor de emails.
-	 * @param accessList[]
-	 * 			Vetor de nível de acesso.	
-	 */
 	/**
 	 * Convida uma lista de usuários para a instituição atual.
 	 */

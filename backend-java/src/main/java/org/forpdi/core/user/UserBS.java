@@ -163,19 +163,6 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Envia convite para usuário acessar o sistema.
-	 * 
-	 * @param name
-	 *            Nome do usuário.
-	 * @param email
-	 *            E-mail do usuário.
-	 * @param accessLevel
-	 *            Nível de acesso do usuário.
-	 * @return User Usuário que foi convidado.
-	 * @throws EmailException
-	 *             Exceção usuário convidado já tem e-mail no banco de dados.
-	 */
-	/**
 	 * Vincula um usuário à instituição atual e envia o convite, se ele ainda não
 	 * tiver concluído o cadastro. A conta de quem já usa o sistema não é alterada.
 	 */
@@ -319,13 +306,6 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Buscar usuário pelo id.
-	 * 
-	 * @param idUser
-	 *            Id do usuário.
-	 * @return User Usuário que contém o id.
-	 */
-	/**
 	 * Busca um usuário pelo id, se ele participar da instituição atual. Os ids vêm
 	 * de campos preenchidos livremente, como o responsável por uma meta.
 	 * 
@@ -449,7 +429,7 @@ public class UserBS extends HibernateBusiness {
 	 * 
 	 * @return PaginatedList<User> Lista de usuários.
 	 */
-	public PaginatedList<User> listFromCurrentCompany(Integer page, Integer pageSize) {
+	public PaginatedList<UserProfile> listFromCurrentCompany(Integer page, Integer pageSize, boolean personalData) {
 
 		if (page == null || page < 1) {
 			page = 1;
@@ -457,12 +437,16 @@ public class UserBS extends HibernateBusiness {
 		if (pageSize == null) {
 			pageSize = Consts.MIN_PAGE_SIZE;
 		}
-		PaginatedList<User> results = new PaginatedList<User>();
+		PaginatedList<UserProfile> results = new PaginatedList<UserProfile>();
 		if (this.domain == null) {
 			Criteria criteria = this.dao.newCriteria(User.class).setFirstResult((page - 1) * pageSize)
 					.setMaxResults(pageSize).addOrder(Order.asc("name"));
 			Criteria counting = this.dao.newCriteria(User.class).setProjection(Projections.countDistinct("id"));
-			results.setList(this.dao.findByCriteria(criteria, User.class));
+			List<UserProfile> users = new ArrayList<UserProfile>();
+			for (User user : this.dao.findByCriteria(criteria, User.class)) {
+				users.add(personalData ? UserProfile.full(user, null) : UserProfile.summary(user));
+			}
+			results.setList(users);
 			results.setTotal((Long) counting.uniqueResult());
 
 		} else {
@@ -479,9 +463,10 @@ public class UserBS extends HibernateBusiness {
 					.setProjection(Projections.countDistinct("user.id"));
 			
 			List<CompanyUser> companyUsers = this.dao.findByCriteria(criteria, CompanyUser.class);
-			ArrayList<User> users = new ArrayList<User>(companyUsers.size());
+			List<UserProfile> users = new ArrayList<UserProfile>(companyUsers.size());
 			for (CompanyUser companyUser : companyUsers) {
-				users.add(UserView.full(companyUser.getUser(), companyUser));
+				users.add(personalData ? UserProfile.full(companyUser.getUser(), companyUser)
+						: UserProfile.summary(companyUser.getUser()));
 			}
 			results.setList(users);
 			results.setTotal((Long) counting.uniqueResult());
@@ -597,14 +582,6 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Buscar usuários de acordo com um nome.
-	 * 
-	 * @param terms
-	 *            Nome buscado.
-	 * @return PaginatedList<User> Lista de usuários que contém o nome buscado
-	 *         em alguma parte do nome.
-	 */
-	/**
 	 * Busca usuários da instituição atual pelo nome.
 	 */
 	public PaginatedList<User> listUsersBySearch(String terms) {
@@ -619,7 +596,7 @@ public class UserBS extends HibernateBusiness {
 				criteria.add(Restrictions.ilike("user.name", terms, MatchMode.ANYWHERE));
 			}
 			for (CompanyUser companyUser : this.dao.findByCriteria(criteria, CompanyUser.class)) {
-				users.add(UserView.summary(companyUser.getUser()));
+				users.add(companyUser.getUser());
 			}
 		}
 		results.setList(users);
@@ -693,15 +670,6 @@ public class UserBS extends HibernateBusiness {
 		return (UserPermission) criteria.uniqueResult();
 	}
 
-	/**
-	 * Salvar a permissão de um usuário.
-	 * 
-	 * @param permission
-	 *            Permissão a ser salva.
-	 * @throws EmailException
-	 * 
-	 * @return void.
-	 */
 	/** Indica se o pedido altera o que está gravado para o usuário. */
 	public boolean isPermissionChange(UserPermission permission) {
 		UserPermission existent = this.retrieveUserPermissionByUserAndPermission(permission.getUser(),

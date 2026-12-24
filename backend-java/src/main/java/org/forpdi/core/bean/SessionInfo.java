@@ -3,7 +3,7 @@ package org.forpdi.core.bean;
 import java.io.Serializable;
 import java.util.List;
 
-import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserProfile;
 import org.forpdi.core.user.auth.UserAccessToken;
 import org.forpdi.core.user.auth.UserSession;
 
@@ -15,7 +15,7 @@ import org.forpdi.core.user.auth.UserSession;
 public class SessionInfo implements Serializable {
 	private static final long serialVersionUID = 1L;
 	
-	private User user;
+	private UserProfile user;
 	private String token;
 	private long ttl;
 	private List<String> permissions;
@@ -23,7 +23,7 @@ public class SessionInfo implements Serializable {
 	
 	public SessionInfo(UserSession session) {
 		UserAccessToken accessToken = session.getToken();
-		this.user = accessToken.getUser();
+		this.user = UserProfile.full(accessToken.getUser(), null);
 		this.token = accessToken.getRawToken();
 		this.ttl = accessToken.getExpiration().getTime() - System.currentTimeMillis();
 		this.permissions = session.getPermissions();
@@ -31,10 +31,10 @@ public class SessionInfo implements Serializable {
 		
 	}
 	
-	public User getUser() {
+	public UserProfile getUser() {
 		return user;
 	}
-	public void setUser(User user) {
+	public void setUser(UserProfile user) {
 		this.user = user;
 	}
 	public String getToken() {

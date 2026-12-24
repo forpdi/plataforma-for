@@ -90,15 +90,6 @@ public class BackupAndRestoreController extends AbstractController  {
 
 	
 	/**
-	 * Restaura tabelas a partir de um arquivo
-	 *         
-	 * @param file
-	 * 		arquivo para restore
-	 *  
-	 * @param id
-	 * 		id company
-	 */
-	/**
 	 * Recebe o arquivo de backup, que fica guardado na sessão até a chamada de {@link #restore()}.
 	 *         
 	 * @param file
@@ -126,10 +117,6 @@ public class BackupAndRestoreController extends AbstractController  {
 	}
 	
 
-	/**
-	 * Restaura tabelas a partir de um arquivo
-	 *         
-	 */
 	/**
 	 * Restaura tabelas a partir do arquivo enviado antes pelo mesmo usuário
 	 *         

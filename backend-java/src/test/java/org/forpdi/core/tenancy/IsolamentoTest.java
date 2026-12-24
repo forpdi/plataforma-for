@@ -28,6 +28,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import br.com.caelum.vraptor.Get;
+
 /**
  * Chama todos os endpoints como administrador da instituição A. Cada entidade tem
  * um registro por instituição, com id 1 em A e id 2 em B, então basta trocar o
@@ -178,6 +180,32 @@ public class IsolamentoTest {
 			}
 		}
 		assertTrue("Chamou " + chamadas, chamadas > 200);
+		assertEquals(new ArrayList<String>(), vazamentos);
+	}
+
+	@Test
+	public void dadosPessoaisNaoAparecemParaColegas() throws Exception {
+		Company a = cenario.dao().exists(ID_DE_A, Company.class);
+		chefe = cenario.dao().exists(chefe.getId(), User.class);
+		chefe.setCpf("cpf-sigiloso");
+		chefe.setCellphone("celular-sigiloso");
+		chefe.setPhone("telefone-sigiloso");
+		chefe.setEmail("email-sigiloso@a.edu.br");
+		cenario.dao().persist(chefe);
+		User colega = cenario.membro("colega@a.edu.br", a, AccessLevels.COLABORATOR);
+		List<String> vazamentos = new ArrayList<>();
+		int comNome = 0;
+		for (Method rota : Rotas.todas()) {
+			if (!rota.isAnnotationPresent(Get.class) || "logout".equals(rota.getName())) {
+				continue;
+			}
+			String corpo = cenario.como(colega).executar(rota, argumentos(rota, ID_DE_A)).corpo();
+			comNome += corpo.contains(chefe.getName()) ? 1 : 0;
+			if (corpo.contains("-sigiloso")) {
+				vazamentos.add(rota.getDeclaringClass().getSimpleName() + "." + rota.getName());
+			}
+		}
+		assertTrue("Respostas que citam a pessoa: " + comNome, comNome > 5);
 		assertEquals(new ArrayList<String>(), vazamentos);
 	}
 
