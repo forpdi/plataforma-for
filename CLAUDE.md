@@ -41,7 +41,7 @@ mvnfor test -Dtest=UserControllerTest         # uma classe
 mvnfor test -Dtest='UserControllerTest#emailDeOutraContaEhRecusado'
 
 yarnfor install --frozen-lockfile --ignore-scripts
-yarnfor test                                  # node --test em {jsx,conf}/**/*.test.mjs
+yarnfor test                                  # node --test em {jsx,jsx_forrisco,conf}/**/*.test.mjs; tela.mjs executa uma tela com React
 yarnfor build                                 # frontend-web/dist
 ```
 
