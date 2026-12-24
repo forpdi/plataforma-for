@@ -8,24 +8,35 @@ import java.util.TreeSet;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.tenancy.TenantAwareDAO;
+import org.forpdi.core.user.User;
+import org.forpdi.system.Archive;
 import org.forpdi.system.SecurityFilter;
+import org.forpdi.testes.BancoDeTeste;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
 import org.hibernate.service.spi.ServiceRegistryImplementor;
 import org.junit.Assert;
+import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mockito;
 import org.mockito.invocation.Invocation;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
 
 public class ApplicationSetupTest {
+
+	@Rule
+	public BancoDeTeste banco = new BancoDeTeste();
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private static BeanManager comDao(Class<?> tipo) {
@@ -47,8 +58,7 @@ public class ApplicationSetupTest {
 	@Test
 	public void registraAsConferenciasDeLeituraEGravacao() {
 		EventListenerRegistry registro = Mockito.mock(EventListenerRegistry.class);
-		ServiceRegistryImplementor servicos = Mockito.mock(ServiceRegistryImplementor.class);
-		Mockito.when(servicos.getService(EventListenerRegistry.class)).thenReturn(registro);
+		ServiceRegistryImplementor servicos = servicosCom(registro);
 		SessionFactoryImplementor factory = Mockito.mock(SessionFactoryImplementor.class);
 		Mockito.when(factory.getServiceRegistry()).thenReturn(servicos);
 
@@ -62,6 +72,47 @@ public class ApplicationSetupTest {
 		Assert.assertEquals(new TreeSet<>(Arrays.asList("post-load TenantLoadListener", "pre-insert TenantWriteListener",
 				"pre-update TenantWriteListener", "pre-delete TenantWriteListener", "pre-insert SafeLinkListener",
 				"pre-update SafeLinkListener")), registrados);
+	}
+
+	/** Prepara os dados das versões anteriores: senhas e instituições. */
+	@Test
+	public void inicializacaoAtualizaOsDadosAntigos() throws Exception {
+		Company a = banco.salvar(instituicao());
+		User ana = new User();
+		ana.setName("Ana");
+		ana.setEmail("ana@a.edu.br");
+		ana.setPassword("hash antigo");
+		ana.setPasswordCompany(null);
+		CompanyUser vinculo = new CompanyUser();
+		vinculo.setUser(banco.salvar(ana));
+		vinculo.setCompany(a);
+		banco.salvar(vinculo);
+		Archive antigo = new Archive();
+		antigo.setName("contrato.pdf");
+		banco.salvar(antigo);
+		SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
+		SessionFactoryImplementor factory = Mockito.mock(SessionFactoryImplementor.class,
+				AdditionalAnswers.delegatesTo(banco.factory()));
+		Mockito.doReturn(servicosCom(Mockito.mock(EventListenerRegistry.class))).when(factory).getServiceRegistry();
+		Mockito.when(factories.getInstance()).thenReturn(factory);
+		new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
+
+		banco.novaRequisicao();
+		Assert.assertEquals(a.getId(), banco.dao().exists(ana.getId(), User.class).getPasswordCompany());
+		Assert.assertTrue(banco.dao().exists(antigo.getId(), Archive.class).getOwnerSearched());
+	}
+
+	private static ServiceRegistryImplementor servicosCom(EventListenerRegistry registro) {
+		ServiceRegistryImplementor servicos = Mockito.mock(ServiceRegistryImplementor.class);
+		Mockito.when(servicos.getService(EventListenerRegistry.class)).thenReturn(registro);
+		return servicos;
+	}
+
+	private static Company instituicao() {
+		Company company = new Company();
+		company.setName("A");
+		company.setLogo("logo.png");
+		return company;
 	}
 
 	/** O filtro precisa cobrir tudo e estar no web.xml para rodar antes do VRaptor. */
