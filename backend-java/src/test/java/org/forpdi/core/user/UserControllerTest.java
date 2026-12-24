@@ -105,6 +105,32 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void nivelGlobalAntigoNaoDesfazORebaixamento() {
+		User antigo = cenario.usuario("antigo@a.edu.br", AccessLevels.COMPANY_ADMIN);
+		cenario.vincular(antigo, a, AccessLevels.COMPANY_ADMIN);
+		cenario.como(chefe);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(antigo, 15, null)).sucesso());
+		int exibido = cenario.executar(CONTROLLER, "retrieveUserProfile", antigo.getId()).dados().getAsJsonObject()
+				.get("accessLevel").getAsInt();
+		assertEquals(15, exibido);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(antigo, exibido, null)).sucesso());
+		assertEquals(15, nivelEm(antigo, a));
+	}
+
+	@Test
+	public void nivelGlobalSoGuardaOAdministradorDoSistema() {
+		cenario.como(raiz);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 50, null)).sucesso());
+		assertEquals(0, ler(colaborador).getAccessLevel());
+		assertEquals(50, nivelEm(colaborador, a));
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 100, null)).sucesso());
+		assertEquals(100, ler(colaborador).getAccessLevel());
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(colaborador, 15, null)).sucesso());
+		assertEquals(0, ler(colaborador).getAccessLevel());
+		assertEquals(15, nivelEm(colaborador, a));
+	}
+
+	@Test
 	public void administradorNaoAlcancaUsuariosDeOutraInstituicao() {
 		cenario.como(chefe);
 		assertEquals(404, cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 15, "senha-nova-1")).status());

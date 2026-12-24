@@ -9,6 +9,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import jakarta.persistence.Transient;
 
+import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.user.authz.AccessLevels;
 
 import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
@@ -177,8 +178,18 @@ public class User extends SimpleLogicalDeletableEntity {
 		this.active = active;
 	}
 
+	/** Nível gravado no usuário. Só conta para o administrador do sistema: veja {@link #accessLevelIn}. */
 	public int getAccessLevel() {
 		return accessLevel;
+	}
+
+	/** Nível que vale na instituição do vínculo, que pode ser null. */
+	public int accessLevelIn(CompanyUser link) {
+		if (this.accessLevel >= AccessLevels.SYSTEM_ADMIN.getLevel()) {
+			return AccessLevels.SYSTEM_ADMIN.getLevel();
+		}
+		return link == null ? AccessLevels.NONE.getLevel()
+				: Math.min(link.getAccessLevel(), AccessLevels.COMPANY_ADMIN.getLevel());
 	}
 
 	public void setAccessLevel(int accessLevel) {

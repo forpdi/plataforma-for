@@ -318,8 +318,7 @@ public class UserController extends AbstractController {
 				return;
 			}
 			CompanyUser companyUser = this.bs.retrieveCompanyUser(existent, this.domain.getCompany());
-			int currentLevel = companyUser == null ? existent.getAccessLevel() : companyUser.getAccessLevel();
-			boolean changeAccessLevel = currentLevel != user.getAccessLevel();
+			boolean changeAccessLevel = existent.accessLevelIn(companyUser) != user.getAccessLevel();
 			boolean changePassword = passwordNew != null && !passwordNew.trim().isEmpty();
 			boolean editAccount = this.policy.canEditAccount(existent);
 
@@ -342,7 +341,8 @@ public class UserController extends AbstractController {
 					existent.setCpf(emptyToNull(user.getCpf()));
 				}
 				if (this.policy.isSystemAdmin()) {
-					existent.setAccessLevel(user.getAccessLevel());
+					boolean systemAdmin = user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel();
+					existent.setAccessLevel((systemAdmin ? AccessLevels.SYSTEM_ADMIN : AccessLevels.NONE).getLevel());
 				}
 				this.bs.persist(existent);
 			}

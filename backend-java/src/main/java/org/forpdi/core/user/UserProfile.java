@@ -57,9 +57,8 @@ public class UserProfile implements Serializable {
 		profile.cellphone = user.getCellphone();
 		profile.phone = user.getPhone();
 		profile.birthdate = user.getBirthdate();
-		profile.accessLevel = user.getAccessLevel();
+		profile.accessLevel = user.accessLevelIn(companyUser);
 		if (companyUser != null) {
-			profile.accessLevel = Math.max(user.getAccessLevel(), companyUser.getAccessLevel());
 			profile.blocked = companyUser.isBlocked();
 			profile.notificationSettings = companyUser.getNotificationSetting();
 		}
