@@ -28,7 +28,7 @@ export default React.createClass({
             loading: false,
             hide: false,
 			budgetElements	: [],
-			editingIdx: -1
+			editingId: null
         };
     },
 
@@ -110,7 +110,7 @@ export default React.createClass({
 			}
 			this.setState({
 				loading: false,
-				editingIdx: -1
+				editingId: null
 			});
 		},this);
 
@@ -264,16 +264,14 @@ export default React.createClass({
 	},
 	rejectEditbudget(idx){
 		this.setState({
-			editingIdx: -1
+			editingId: null
 		});
 		this.forceUpdate();
 	},
 
 	editBudget(id, idx, evt){
-		//var array = this.state.editingIdx;
-		//array.push(idx);
 		this.setState({
-			editingIdx: idx
+			editingId: id
 		});
 		this.forceUpdate();
 
@@ -281,7 +279,7 @@ export default React.createClass({
 
 	renderEditLine(model, idx){
 		return(
-			<tr key={'new-budgetElement-'+idx}>
+			<tr key={'new-budgetElement-'+model.id}>
 				<td><input type='text' maxLength='255' className='budget-field-table' ref={'nameBudgetElement'+idx}
 				 	onKeyPress={this.onKeyUp} defaultValue={model.subAction}/>
 				 	<div className="formAlertError" ref="formAlertErrorSubActionEdit"></div>
@@ -376,11 +374,11 @@ export default React.createClass({
                     <tbody>
                     {this.state.adding ? this.renderNewBudget() : undefined}
 					{this.state.budgetElements.map((model, idx) => {
-							if(this.state.editingIdx == idx){
+							if(this.state.editingId == model.id){
 								return(this.renderEditLine(model, idx));
 							}
 							return(
-								<tr key={"budget-element"+idx}>
+								<tr key={"budget-element"+model.id}>
 									<td id={'subAction'+idx} className="textAlignCenter">{model.subAction.toUpperCase()}</td>
 									<td id={'budgetLoa'+idx} className="textAlignCenter">{"R$" + this.formatBR(this.formatEUA(model.budgetLoa))} </td>
 									<td className="textAlignCenter"> {"R$" + this.formatBR(this.formatEUA(model.balanceAvailable))}</td>

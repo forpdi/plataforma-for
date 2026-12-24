@@ -29,7 +29,7 @@ export default React.createClass({
 			budgets: this.props.data,
 			loading: false,
 			hide: false,
-			editingIdx: -1,
+			editingId: null,
 			budgetSelectList: [],
 		};
 	},
@@ -116,7 +116,7 @@ export default React.createClass({
 			}
 			this.setState({
 				loading: false,
-				editingIdx: -1
+				editingId: null
 			});
 		},this);
 
@@ -250,25 +250,20 @@ export default React.createClass({
 	},
 
 	rejectEditbudget(idx){
-		//var array = this.state.editingIdx;
-		//var i = array.indexOf(idx);
-		//array.splice(i);
 		this.setState({
-			editingIdx: -1
+			editingId: null
 		});
 	},
 
 	editBudget(id, idx, evt){
-		//var array = this.state.editingIdx;
-		//array.push(idx);
 		this.setState({
-			editingIdx: idx
+			editingId: id
 		});
 	},
 
 	renderEditLine(model, idx){
 		return(
-			<tr key={'new-budget-'+idx}>
+			<tr key={'new-budget-'+model.budget.id}>
 				<td>
 					<SubActionSelectBox
 						ref={"subActions-edit-"+idx}
@@ -415,12 +410,11 @@ export default React.createClass({
 						<tbody>
 						{this.state.adding ? this.renderNewBudget() : undefined}
 						{this.state.budgets.map((model, idx) => {
-							//if( _.contains(this.state.editingIdx, idx) ){
-							if(this.state.editingIdx == idx){
+							if(this.state.editingId == model.budget.id){
 								return(this.renderEditLine(model, idx));
 							}
 							return(
-								<tr key={"budget-"+idx}>
+								<tr key={"budget-"+model.budget.id}>
 									<td id={'subAction'+idx}>{model.budget.subAction}</td>
 									<td id={'name'+idx}>{model.budget.name}</td>
 									<td id={'budgetLoa' + idx}>{"R$"  + this.formatBR(this.formatEUA(model.budgetLoa))}</td>
