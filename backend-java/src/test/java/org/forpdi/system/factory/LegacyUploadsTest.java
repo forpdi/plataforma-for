@@ -606,6 +606,8 @@ public class LegacyUploadsTest {
 		Archive anexo = anexoDoForRisco("médico.png", a);
 		assertLiberado(false, 2, new FileStorage(publica.getPath()));
 		assertEquals("Nada é apagado", 2, publica.list().length);
+		String orientacao = "Troque a imagem no sistema, retire da pasta só a antiga e reinicie.";
+		assertTrue(avisos(this::mover).stream().anyMatch(aviso -> aviso.endsWith(orientacao)));
 		assertNull(ler(anexo).getStoredName());
 
 		// O log manda trocar a imagem no sistema e retirar da pasta só a antiga.
