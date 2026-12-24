@@ -285,37 +285,25 @@ public class PolicyController extends AbstractController {
 				return;
 			}
 
-			PaginatedList<RiskLevel> existentLevels = this.policyBS.listRiskLevelbyPolicy(existent);
-			List<Risk> risks = new ArrayList<Risk>();
-			
-			//pegar os riscos associados
-			PaginatedList<PlanRisk> plans = this.policyBS.listPlanbyPolicy(existent);
-			for(PlanRisk plan : plans.getList()) {
-				PaginatedList<Unit> units = this.unitBS.listUnitsbyPlanRisk(plan);
-				for(Unit unit : units.getList()) {
-					PaginatedList<Risk> localrisks = this.riskBS.listRiskByUnit(unit);
-					risks.addAll(localrisks.getList());
-				}
-			}
-			
-
-			//para alterar quantidade de graus de risco/linhas/colunas
-			//não podem existir riscos vinculados
-			if(policy.getNcolumn() != existent.getNcolumn() 
-				|| policy.getNline() != existent.getNline()
-				|| policy.getLevels() != existentLevels.getTotal()) {
-			
-				if (!risks.isEmpty()) {
-					this.fail("Impossível modificar política com Risco(s) vinculado(s)");
-					return;
-				}
-			}
-			
 			// Lê a matriz nova antes de gravar: se for inválida, nada muda.
 			new RiskMatrix(policy);
-			PolicyLabels labels = risks.isEmpty() ? null : new PolicyLabels(existent, policy);
 			this.transactions.runExclusively(existent, () -> {
-				this.updateRiskLevels(existent, policy, existentLevels.getList());
+				List<RiskLevel> existentLevels = this.policyBS.listRiskLevelbyPolicy(existent).getList();
+				List<Risk> risks = new ArrayList<>();
+				for (PlanRisk plan : this.policyBS.listPlanbyPolicy(existent).getList()) {
+					for (Unit unit : this.unitBS.listUnitsbyPlanRisk(plan).getList()) {
+						risks.addAll(this.riskBS.listRiskByUnit(unit).getList());
+					}
+				}
+
+				//para alterar quantidade de graus de risco/linhas/colunas
+				//não podem existir riscos vinculados
+				if (!risks.isEmpty() && (policy.getNcolumn() != existent.getNcolumn()
+						|| policy.getNline() != existent.getNline() || policy.getLevels() != existentLevels.size())) {
+					throw new BusinessRuleException("Impossível modificar política com Risco(s) vinculado(s)");
+				}
+				PolicyLabels labels = risks.isEmpty() ? null : new PolicyLabels(existent, policy);
+				this.updateRiskLevels(existent, policy, existentLevels);
 
 				existent.setName(policy.getName());
 				existent.setDescription(policy.getDescription());

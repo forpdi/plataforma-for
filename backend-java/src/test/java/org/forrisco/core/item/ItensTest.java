@@ -405,6 +405,21 @@ public class ItensTest {
 		assertEspera(PlanRisk.class, UnitController.class, "deleteUnit", vazia.getId());
 	}
 
+	@Test
+	public void editarAPoliticaAoMesmoTempoNaoDuplicaOsGraus() throws Exception {
+		RiskLevel grau = massa.um(RiskLevel.class);
+		Policy politica = massa.um(Policy.class);
+		politica.setLevels(1);
+		politica.setRisk_level(new String[][] { { "Meu" }, { "0" } });
+		RiskLevel daOutra = massa.novo(RiskLevel.class);
+		assertTrue(durante(outra -> {
+			outra.get(Policy.class, politica.getId(), LockOptions.UPGRADE);
+			outra.get(RiskLevel.class, grau.getId()).setDeleted(true);
+			outra.persist(daOutra);
+		}, PolicyController.class, "Policy", politica).sucesso());
+		assertEquals("Só ficam os graus de quem salvou por último", 1, ativos(RiskLevel.class));
+	}
+
 	/** A tela de quem edita ainda mostra o registro que outra pessoa acabou de excluir. */
 	@Test
 	public void editarNaoReativaOQueFoiExcluido() throws Exception {
