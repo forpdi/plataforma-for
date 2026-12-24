@@ -30,8 +30,16 @@ test("não executa texto como código", () => {
 	assert.deepEqual(linhas(/\beval\(|new Function\(/), []);
 });
 
-test("links gravados pelos usuários são conferidos", () => {
-	assert.deepEqual(linhas(/href=\{[^}]*(fileLink|linkFPDI|fieldDef[^}]*\.link)\b/, (linha) => /href=\{safeUrl\(/.test(linha)), []);
+test("todo link montado pelo código é conferido ou começa por um caminho fixo", () => {
+	const achados = [];
+	for (const arquivo of arquivos) {
+		for (const [, valor] of readFileSync(arquivo, "utf8").matchAll(/\bhref=\{\s*([^\n]*)/g)) {
+			if (!/^(safeUrl\(|["'`](#|\/(?!\/)|mailto:))/.test(valor)) {
+				achados.push(arquivo + " " + valor);
+			}
+		}
+	}
+	assert.deepEqual(achados, []);
 });
 
 test("não carrega conteúdo de outros servidores", () => {
