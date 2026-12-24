@@ -1,44 +1,44 @@
 package org.forpdi.core.properties;
 
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.PropertyResourceBundle;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 /**
- * @author Renato Oliveira
+ * Configurações do sistema. A ordem de busca é: variável de ambiente com o nome da
+ * chave, variável em maiúsculas com sublinhados (smtp.password vira SMTP_PASSWORD),
+ * propriedade da JVM e, por fim, o arquivo properties/system.properties.
  *
+ * @author Renato Oliveira
  */
 public final class SystemConfigs {
 
-	/** O bundle com as configura��es do sistema. */
-	private static final ResourceBundle BUNDLE = PropertyResourceBundle.getBundle("properties.system");
+	private static final ResourceBundle BUNDLE = ResourceBundle.getBundle("properties.system");
 
-	/** Mapa singleton com as configura��es. */
-	private static Map<String, String> CONFIG_MAP;
+	private SystemConfigs() {
+	}
 
 	public static String getConfig(String key) {
-		try {
-			if(System.getenv().containsKey(key))
-				return System.getenv(key);
-			if(System.getProperties().containsKey(key))
-				return System.getProperty(key);
-			return SystemConfigs.BUNDLE.getString(key);
-		} catch (Exception ex) {
-			return "???"+key+"???";
-		}
+		String value = lookup(key);
+		return value == null ? "???" + key + "???" : value;
 	}
-	public static Map<String, String> getConfigMap() {
-		if (SystemConfigs.CONFIG_MAP == null) {
-			HashMap<String, String> map = new HashMap<String, String>();
-			Enumeration<String> keys = SystemConfigs.BUNDLE.getKeys();
-			while (keys.hasMoreElements()) {
-				String key = keys.nextElement();
-				map.put(key, SystemConfigs.BUNDLE.getString(key));
-			}
-			SystemConfigs.CONFIG_MAP = map;
+
+	/** Retorna o valor padrão se a chave não existir, estiver vazia ou não tiver sido filtrada pelo Maven. */
+	public static String getConfig(String key, String defaultValue) {
+		String value = lookup(key);
+		return value == null || value.isEmpty() || value.startsWith("$" + "{") ? defaultValue : value;
+	}
+
+	private static String lookup(String key) {
+		String value = System.getenv(key);
+		if (value == null) {
+			value = System.getenv(key.replace('.', '_').toUpperCase(Locale.ROOT));
 		}
-		return SystemConfigs.CONFIG_MAP;
+		if (value == null) {
+			value = System.getProperty(key);
+		}
+		if (value == null && BUNDLE.containsKey(key)) {
+			value = BUNDLE.getString(key);
+		}
+		return value;
 	}
 }

@@ -18,9 +18,6 @@ import javax.net.ssl.X509TrustManager;
 import javax.servlet.ServletContext;
 
 import org.forpdi.core.properties.SystemConfigs;
-import org.forpdi.core.user.User;
-import org.forpdi.core.user.auth.PasswordHasher;
-import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.fields.budget.BudgetElement;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Restrictions;
@@ -77,54 +74,7 @@ public class ApplicationSetup {
 			ex.printStackTrace();
 		}
 
-		Criteria criteria = dao.newCriteria(User.class).add(Restrictions.eq("email", "admin@forpdi.org"));
-		User user = (User) criteria.uniqueResult();
-		if (user == null) {
-			user = new User();
-			user.setCpf("00000000000");
-			user.setEmail("admin@forpdi.org");
-			user.setName("Administrador ForPDI");
-			user.setPassword(PasswordHasher.hash("12345"));
-			user.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
-			dao.persist(user);
-		}
-
-		criteria = dao.newCriteria(User.class).add(Restrictions.eq("email", "gustavo@forpdi.org"));
-		User user1 = (User) criteria.uniqueResult();
-		if (user1 == null) {
-			user1 = new User();
-			user1.setCpf("11111111111");
-			user1.setEmail("gustavo@forpdi.org");
-			user1.setName("Gustavo Melo");
-			user1.setPassword(PasswordHasher.hash("12345"));
-			user1.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
-			dao.persist(user1);
-		}
-
-		criteria = dao.newCriteria(User.class).add(Restrictions.eq("email", "everton@forpdi.org"));
-		User user2 = (User) criteria.uniqueResult();
-		if (user2 == null) {
-			user2 = new User();
-			user2.setCpf("22222222222");
-			user2.setEmail("everton@forpdi.org");
-			user2.setName("Everton Almeida");
-			user2.setPassword(PasswordHasher.hash("12345"));
-			user2.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
-			dao.persist(user2);
-		}
-
-		criteria = dao.newCriteria(User.class).add(Restrictions.eq("email", "guilherme@forpdi.org"));
-		User user3 = (User) criteria.uniqueResult();
-		if (user3 == null) {
-			user3 = new User();
-			user3.setCpf("33333333333");
-			user3.setEmail("guilherme@forpdi.org");
-			user3.setName("Guilherme Henrique");
-			user3.setPassword(PasswordHasher.hash("12345"));
-			user1.setAccessLevel(AccessLevels.COMPANY_ADMIN.getLevel());
-			dao.persist(user3);
-		}
-		
+		new InitialAccounts(dao).setup();
 
 		try {
 			ClassLoader classLoader = getClass().getClassLoader();
@@ -136,7 +86,7 @@ public class ApplicationSetup {
 			while (scanner.hasNextLine()) {
 				String line = scanner.nextLine();
 				String subAction = line.split(" ")[0];
-				criteria = dao.newCriteria(BudgetElement.class).add(Restrictions.eq("subAction", subAction));
+				Criteria criteria = dao.newCriteria(BudgetElement.class).add(Restrictions.eq("subAction", subAction));
 				BudgetElement simulation = (BudgetElement) criteria.uniqueResult();
 				if (simulation == null) {
 					simulation = new BudgetElement();

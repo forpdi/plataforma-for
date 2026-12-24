@@ -351,12 +351,9 @@ cp -R ./* FRONTEND_DIR
 service httpd restart # pode variar entre distros
 ```
 
-O primeiro acesso deve ser feito utilizando o usuário administrador de sistema:
+O primeiro acesso deve ser feito com o administrador de sistema, `admin@forpdi.org`. Defina a senha inicial na variável de ambiente `ADMIN_INITIAL_PASSWORD` antes da primeira execução (mínimo de 8 caracteres). Sem ela, o sistema gera uma senha aleatória e a escreve uma única vez no log de inicialização.
 
-```
-E-mail: admin@forpdi.org
-Senha: 12345
-```
+Instalações anteriores que ainda usam a senha padrão `12345` têm essa senha trocada da mesma forma na próxima inicialização. Troque a senha inicial no primeiro acesso.
 
 Para um guia mais detalhado da configuração inicial, acesse [o vídeo de instrução dos primeiros passos no ForPDI](https://youtu.be/4INjIqucYRo),
 que explica as configurações e recursos mínimos para iniciar a utilização do ForPDI/ForRisco.

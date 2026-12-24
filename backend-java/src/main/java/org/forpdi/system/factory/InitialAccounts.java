@@ -1,0 +1,89 @@
+package org.forpdi.system.factory;
+
+import java.util.Date;
+
+import org.forpdi.core.properties.SystemConfigs;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserRecoverRequest;
+import org.forpdi.core.user.auth.PasswordHasher;
+import org.forpdi.core.user.auth.PasswordPolicy;
+import org.forpdi.core.user.auth.SecureTokens;
+import org.forpdi.core.user.auth.UserAccessToken;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.hibernate.criterion.Restrictions;
+import org.jboss.logging.Logger;
+
+import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+
+/**
+ * Cria o administrador do sistema na primeira execução e desativa a senha padrão
+ * que as versões anteriores publicavam no código e no README.
+ */
+class InitialAccounts {
+
+	static final String PASSWORD_CONFIG = "admin.initial.password";
+	static final String ADMIN_EMAIL = "admin@forpdi.org";
+	private static final String PUBLISHED_PASSWORD = "12345";
+	/** Contas de desenvolvedores que as versões anteriores criavam em toda instalação. */
+	private static final String[] OLD_ACCOUNTS = { "gustavo@forpdi.org", "everton@forpdi.org", "guilherme@forpdi.org" };
+	private static final Logger LOG = Logger.getLogger(InitialAccounts.class);
+
+	private final HibernateDAO dao;
+
+	InitialAccounts(HibernateDAO dao) {
+		this.dao = dao;
+	}
+
+	void setup() {
+		User admin = this.find(ADMIN_EMAIL);
+		if (admin == null) {
+			admin = new User();
+			admin.setEmail(ADMIN_EMAIL);
+			admin.setName("Administrador ForPDI");
+			admin.setCreation(new Date());
+			admin.setActive(true);
+			admin.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
+			this.replacePassword(admin, this.initialPassword());
+		} else if (PasswordHasher.matches(PUBLISHED_PASSWORD, admin.getPassword())) {
+			LOG.warn("O administrador do sistema ainda usava a senha padrão, que é pública. Ela foi trocada.");
+			this.replacePassword(admin, this.initialPassword());
+		}
+		for (String email : OLD_ACCOUNTS) {
+			User user = this.find(email);
+			if (user != null && PasswordHasher.matches(PUBLISHED_PASSWORD, user.getPassword())) {
+				LOG.warnf("A conta %s usava a senha padrão, que é pública. O acesso dela foi removido.", email);
+				user.setAccessLevel(AccessLevels.NONE.getLevel());
+				this.replacePassword(user, null);
+			}
+		}
+	}
+
+	private User find(String email) {
+		return (User) this.dao.newCriteria(User.class).add(Restrictions.eq("email", email)).uniqueResult();
+	}
+
+	private void replacePassword(User user, String password) {
+		user.setPassword(password == null ? null : PasswordHasher.hash(password));
+		this.dao.persist(user);
+		this.dao.execute(session -> {
+			session.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user")
+					.setParameter("user", user).executeUpdate();
+			session.createQuery("update " + UserRecoverRequest.TABLE + " set used = true where user = :user")
+					.setParameter("user", user).executeUpdate();
+		});
+	}
+
+	private String initialPassword() {
+		String configured = SystemConfigs.getConfig(PASSWORD_CONFIG, null);
+		if (configured != null) {
+			String error = PUBLISHED_PASSWORD.equals(configured) ? "É a senha padrão." : PasswordPolicy.validate(configured);
+			if (error == null) {
+				return configured;
+			}
+			LOG.errorf("A configuração %s foi ignorada: %s", PASSWORD_CONFIG, error);
+		}
+		String generated = SecureTokens.generate().substring(0, 24);
+		LOG.warnf("Senha inicial de %s: %s. Troque-a no primeiro acesso.", ADMIN_EMAIL, generated);
+		return generated;
+	}
+}
