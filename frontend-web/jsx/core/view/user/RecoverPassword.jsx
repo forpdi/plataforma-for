@@ -52,7 +52,7 @@ export default React.createClass({
 			if (model.success) {
 				Modal.confirm(
 					Messages.get("label.attention"),
-					Messages.get("label.recoveryPasswordRecovery") + " " + model.message + "." + "  " + Messages.get("label.recoveryPasswordRecoverySpam"),
+					model.message + " " + Messages.get("label.recoveryPasswordRecoverySpam"),
 					() => {
 						Modal.hide();
 						location.assign("#/");
