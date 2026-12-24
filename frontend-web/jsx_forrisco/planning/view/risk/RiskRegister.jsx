@@ -757,7 +757,7 @@ export default React.createClass({
 		var objectivePDI= this.refs["objectivePDI"]
 		var objectiveProcess= this.refs["objectiveProcess"]
 
-		if(data.processes.total == 0 && objectivePDI.checked){
+		if(data.strategies.total == 0 && objectivePDI.checked){
 			if(msg==""){msg=Messages.get("notification.risk.objectivePDI")}
 			this.setState({
 				StrategyError:true

@@ -29,3 +29,12 @@ test("cada atividade continua no próprio processo, mesmo com nomes repetidos", 
 	assert.deepEqual(avisos, []);
 	assert.deepEqual(dados.activities.list.map(({ name, process }) => [name, process.id]), [["Atividade 3", 3], ["Atividade 1", 1], ["Atividade 2", 2]]);
 });
+
+test("um risco pode ter só o objetivo do PDI, e ele é exigido", async () => {
+	const objetivo = { name: "Expandir", structure: { id: 7, name: "Expandir" } };
+	const processo = { name: "Compras", process: { id: 2, name: "Compras" } };
+	const { dados, avisos } = await editar({ risk_pdi: true, strategies: lista([objetivo]) });
+	assert.deepEqual(avisos, []);
+	assert.deepEqual(dados.strategies.list.map(({ structure }) => structure.id), [7]);
+	assert.equal((await editar({ risk_pdi: true, risk_obj_process: true, processes: lista([processo]) })).dados, undefined);
+});
