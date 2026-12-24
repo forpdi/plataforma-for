@@ -206,6 +206,10 @@ export default React.createClass({
 				});
 
 				ItemStore.on("itemField", fieldModel => {
+					if (!fieldModel || !fieldModel.data) {
+						me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
+						return;
+					}
 					this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
 				});
 			}

@@ -203,10 +203,10 @@ export default React.createClass({
 		var onSuccess = function (resp) {
 			Modal.hide();
 			var file = {
-				fieldName: Modal.fileName,
-				description: Modal.fileName,
+				fieldName: resp.data.name,
+				description: resp.data.name,
 				id: resp.data.id,
-				fieldContent: Modal.fileName,
+				fieldContent: resp.data.name,
 				fileLink: BACKEND_URL + "file/" + (resp.data.id),
 				isText: false,
 				levelInstance: {
@@ -216,7 +216,7 @@ export default React.createClass({
 
 			me.setState({
 				fileData: file,
-				description: Modal.fileName
+				description: resp.data.name
 			});
 
 			me.setImgValue(file);
@@ -250,9 +250,9 @@ export default React.createClass({
 		var onSuccess = function (resp) {
 			Modal.hide();
 			var file = {
-				name: Modal.fileName,
+				name: resp.data.name,
 				id: resp.data.id,
-				description: Modal.fileName,
+				description: resp.data.name,
 				fileLink: BACKEND_URL + "file/" + (resp.data.id),
 				levelInstance: {
 					id: me.props.levelInstanceId
@@ -261,7 +261,7 @@ export default React.createClass({
 
 			me.setState({
 				fileData: file,
-				description: Modal.fileName
+				description: resp.data.name
 			});
 		};
 

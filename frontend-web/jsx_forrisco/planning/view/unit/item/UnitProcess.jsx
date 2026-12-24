@@ -359,9 +359,9 @@ export default React.createClass({
 		const onSuccess = (resp) => {
 			Modal.hide();
 			const fileData = {
-				name: Modal.fileName,
+				name: resp.data.name,
 				id: resp.data.id,
-				description: Modal.fileName,
+				description: resp.data.name,
 				fileLink: `${BACKEND_URL}file/${resp.data.id}`,
 				levelInstance: {
 					id: me.props.levelInstanceId
@@ -376,7 +376,7 @@ export default React.createClass({
 					file: {name: fileData.name, id:  fileData.id}
 				},
 			});
-			$('#process-file-upload').text(Modal.fileName);
+			$('#process-file-upload').text(resp.data.name);
 		};
 
 		const onFailure = (resp) => {

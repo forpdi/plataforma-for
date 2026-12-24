@@ -57,9 +57,9 @@ export default React.createClass({
 		var onSuccess = function (resp) {
 			Modal.hide();
 			var file = {
-				name: Modal.fileName,
+				name: resp.data.name,
 				id: resp.data.id,
-				description: Modal.fileName,
+				description: resp.data.name,
 				fileLink: BACKEND_URL+"file/"+(resp.data.id),
 				levelInstance: {
 					id: me.props.levelInstanceId
@@ -68,11 +68,10 @@ export default React.createClass({
 
 			me.setState({
 				//loading: true
-				//description: Modal.fileName,
 				fileData:{
 					file: file
 				},
-				description:this.fileName
+				description: resp.data.name
 			});
 			/*AttachmentStore.dispatch({
 				action: AttachmentStore.ACTION_CREATE,

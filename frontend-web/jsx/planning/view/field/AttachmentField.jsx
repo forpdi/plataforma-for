@@ -96,7 +96,7 @@ export default React.createClass({
 		var onSuccess = function (resp) {
 			Modal.hide();
 			var file = {
-				name: Modal.fileName,
+				name: resp.data.name,
 				description: "",
 				fileLink: "/plataforma-for/api/file/" + resp.data.id,
 				levelInstance: {

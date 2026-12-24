@@ -106,9 +106,9 @@ export default React.createClass({
 		var onSuccess = function (resp) {
 			Modal.hide();
 			var file = {
-				name: Modal.fileName,
+				name: resp.data.name,
 				id: resp.data.id,
-				description: Modal.fileName,
+				description: resp.data.name,
 				fileLink: BACKEND_URL + "file/" +(resp.data.id),
 				levelInstance: {
 					id: me.props.levelInstanceId
@@ -117,7 +117,7 @@ export default React.createClass({
 
 			me.setState({
 				fileData:{file: file},
-				description:Modal.fileName
+				description:resp.data.name
 			});
 		};
 
