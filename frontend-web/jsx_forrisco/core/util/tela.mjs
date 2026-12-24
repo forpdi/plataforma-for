@@ -39,15 +39,22 @@ function criarStore() {
 	return new Proxy(store, { get: (alvo, nome) => alvo[nome] || (/^ACTION_/.test(String(nome)) ? nome : undefined) });
 }
 
+/** A janela de confirmação responde na hora: sim, a menos que o teste tenha chamado "negar". */
+const perguntar = (confirmar, texto) => {
+	Modal.perguntas.push(texto);
+	Modal.aceita && confirmar();
+};
 const Modal = {
+	perguntas: [],
+	aceita: true,
 	enviado: null,
 	limite: null,
 	hide() {},
 	alert(fechar) { fechar(); },
 	GraphHistory: () => null,
-	confirmCustom(confirmar) { confirmar(); },
-	confirmCancelCustom(confirmar) { confirmar(); },
-	deleteConfirm(confirmar) { confirmar(); },
+	confirmCustom: perguntar,
+	confirmCancelCustom: perguntar,
+	deleteConfirm: perguntar,
 	uploadFile(...argumentos) { Modal.limite = argumentos[9]; argumentos[6]({ data: Modal.enviado }); }
 };
 const EditorDeTexto = React.createClass({
@@ -64,6 +71,7 @@ const mensagem = chave => chave;
 export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const modulos = new Map();
 	const stores = new Map();
+	Object.assign(Modal, { perguntas: [], aceita: true });
 
 	function trocado(nome) {
 		if (/\/store\//.test(nome)) {
@@ -132,6 +140,8 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
 		stores: () => [...stores.values()],
 		limiteDoEnvio: () => Modal.limite,
+		perguntas: Modal.perguntas,
+		negar: () => { Modal.aceita = false; },
 		clicarEm: seletor => Simulate.click(elemento.querySelector(seletor)),
 		store: nome => [...stores].find(([caminho]) => caminho.endsWith("/" + nome + ".jsx"))[1],
 		editar: titulo => clicar(titulo, ".mdi-pencil"),

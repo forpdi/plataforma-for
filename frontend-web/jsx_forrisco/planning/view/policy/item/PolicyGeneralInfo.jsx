@@ -98,20 +98,13 @@ export default React.createClass({
 		var me = this;
 		var msg = "Você tem certeza que deseja excluir essa política?"
 
-		if (this.state.policyModel.data) {
+		Modal.confirmCustom(() => {
+			Modal.hide();
 			PolicyStore.dispatch({
 				action: PolicyStore.ACTION_DELETE,
 				data: me.state.policyModel.data.id
 			});
-		} else {
-			Modal.confirmCustom(() => {
-				Modal.hide();
-				PolicyStore.dispatch({
-					action: PolicyStore.ACTION_DELETE,
-					data: me.state.policyModel.data.id
-				});
-			}, msg, me.refreshCancel);
-		}
+		}, msg, me.refreshCancel);
 	},
 
 	refreshCancel() {
