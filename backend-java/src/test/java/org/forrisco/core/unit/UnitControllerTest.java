@@ -92,6 +92,22 @@ public class UnitControllerTest {
 				.add(Restrictions.eq("deleted", false)).list();
 	}
 
+	/** A lista de unidades da tela pode ter sido carregada antes da exclusão. */
+	@Test
+	public void processoNaoFicaLigadoAUnidadeExcluida() {
+		Unit criadora = unidade("criadora");
+		Unit excluida = unidade("excluida");
+		excluida.setDeleted(true);
+		cenario.salvar(excluida);
+		Process processo = processo(criadora, criadora, excluida);
+		processo.setUnit(criadora);
+		processo.setRelatedUnits(Arrays.asList(criadora, excluida));
+		cenario.como(chefe);
+		assertTrue(cenario.executar(ProcessController.class, "updateProcess", processo).sucesso());
+		assertEquals(1, vinculos(processo).size());
+		assertEquals(criadora.getId(), vinculos(processo).get(0).getUnit().getId());
+	}
+
 	@Test
 	public void excluirUnidadeSoExcluiOsProcessosCriadosPorEla() {
 		Unit criadora = unidade("criadora");

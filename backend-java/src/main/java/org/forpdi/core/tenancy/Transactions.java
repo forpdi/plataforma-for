@@ -48,6 +48,14 @@ public class Transactions {
 		});
 	}
 
+	/**
+	 * Dentro de uma operação, impede que outra pessoa exclua ou altere este registro até o fim dela.
+	 * Recusa um registro que já foi excluído.
+	 */
+	public void hold(Serializable record) {
+		this.dao.lock(record);
+	}
+
 	/** Executa a operação e desfaz tudo o que ela gravou se houver uma exceção. */
 	public void run(Operation operation) {
 		this.dao.join(() -> {

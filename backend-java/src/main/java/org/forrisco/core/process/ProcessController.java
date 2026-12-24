@@ -1,6 +1,7 @@
 package org.forrisco.core.process;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -80,12 +81,9 @@ public class ProcessController extends AbstractController{
 				this.processBS.save(process);
 				this.link(process, unit);
 				if (process.getRelatedUnits() != null) {
-					for (Unit requested : process.getRelatedUnits()) {
-						Unit relatedUnit = this.processBS.exists(requested.getId(), Unit.class);
-						if (relatedUnit != null && !relatedUnit.isDeleted()) {
-							this.link(process, relatedUnit);
-							related.add(relatedUnit);
-						}
+					for (Unit relatedUnit : this.activeUnits(process.getRelatedUnits())) {
+						this.link(process, relatedUnit);
+						related.add(relatedUnit);
 					}
 				}
 			});
@@ -98,6 +96,23 @@ public class ProcessController extends AbstractController{
 			LOGGER.error("Unexpected runtime error", ex);
 			this.fail(ex);
 		}
+	}
+
+	/**
+	 * As unidades pedidas que ainda existem, protegidas contra a exclusão até o fim da operação. A lista da
+	 * tela pode estar desatualizada, e os dados da unidade e do responsável vêm sempre do banco.
+	 */
+	private List<Unit> activeUnits(List<Unit> requested) {
+		List<Unit> units = new ArrayList<>();
+		for (Unit reference : requested) {
+			Unit unit = this.processBS.exists(reference.getId(), Unit.class);
+			if (unit != null && !unit.isDeleted()) {
+				units.add(unit);
+			}
+		}
+		units.sort(Comparator.comparing(Unit::getId)); // sempre na mesma ordem, para que ninguém espere em círculo
+		units.forEach(this.transactions::hold);
+		return units;
 	}
 
 	/** O plano da unidade que criou o processo: excluí-lo ou excluir a unidade também exclui o processo. */
@@ -246,12 +261,7 @@ public class ProcessController extends AbstractController{
 				}
 
 				// verifica as unidades que foram/continuam vinculadas
-				for (Unit requestedUnit : relatedUnits) {
-					// Os dados da unidade e do responsável vêm do banco, e não da requisição.
-					Unit relatedUnit = this.processBS.exists(requestedUnit.getId(), Unit.class);
-					if (relatedUnit == null) {
-						continue;
-					}
+				for (Unit relatedUnit : this.activeUnits(relatedUnits)) {
 					ProcessUnit processUnit = processUnitsExistentMap.get(relatedUnit.getId());
 					if (processUnit == null) {
 						processUnitsExistentMap.remove(relatedUnit.getId());

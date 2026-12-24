@@ -402,6 +402,10 @@ public class ItensTest {
 		processo.setRelatedUnits(new ArrayList<>());
 		assertEspera(PlanRisk.class, ProcessController.class, "saveProcess", processo);
 		assertEspera(PlanRisk.class, ProcessController.class, "updateProcess", processo);
+		Unit relacionada = cenario.salvar(massa.novo(Unit.class));
+		processo.setRelatedUnits(Arrays.asList(relacionada));
+		assertTrue(durante(outra -> outra.get(Unit.class, relacionada.getId(), LockOptions.UPGRADE), ProcessController.class,
+				"updateProcess", processo).sucesso());
 		assertEspera(PlanRisk.class, ProcessController.class, "deleteProcesses", processo.getId());
 		Unit vazia = cenario.salvar(massa.novo(Unit.class));
 		assertEspera(PlanRisk.class, UnitController.class, "deleteUnit", vazia.getId());
