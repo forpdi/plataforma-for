@@ -327,6 +327,21 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 	});
 }
 
+for (const nome of ["item da política", "subitem da política"]) {
+	test(nome + ": dois cliques em Salvar enviam uma só edição", async () => {
+		const tela = await TELAS[nome]();
+		tela.alterar();
+		const { enviados } = tela.store("Item");
+		enviados.splice(0);
+		tela.instancia.onSubmit();
+		tela.instancia.onSubmit();
+		assert.equal(enviados.length, 1);
+		tela.recusar();
+		tela.instancia.onSubmit();
+		assert.equal(enviados.length, 2, "Depois de um erro, dá para tentar de novo");
+	});
+}
+
 for (const [nome, abrirTela] of [...Object.entries(TELAS), ...Object.entries(CADASTROS).map(([nome, tela]) => ["cadastro de " + nome, tela])]) {
 	test(nome + ": a tela fechada deixa de ouvir as stores", async () => {
 		const tela = await abrirTela();
