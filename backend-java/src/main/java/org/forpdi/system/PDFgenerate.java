@@ -196,6 +196,12 @@ public class PDFgenerate {
  * @throws SQLException
  * @throws ClassNotFoundException
  */
+	/** Nas versões anteriores, o documento de um PDI importado ou copiado podia citar o plano de metas de outro PDI. */
+	private Plan selectedPlan(DocumentAttribute attribute) {
+		return GeneralUtils.isEmpty(attribute.getValue()) ? null
+				: this.planBS.retrieveById(Long.valueOf(attribute.getValue()), attribute.getSection().getDocument().getPlan());
+	}
+
 public InputStream exportDocument(String author, String title, String lista)
 		throws IOException, DocumentException, SQLException, ClassNotFoundException {
 
@@ -617,8 +623,8 @@ public InputStream exportDocument(String author, String title, String lista)
 						lastAttWasPlan = false;
 					}
 				} else if (a.getType().equals(SelectPlan.class.getCanonicalName())) {
-					if (a.getValue() != null) {
-						Plan plan = planBS.retrieveById(Long.parseLong(a.getValue()));
+					Plan plan = this.selectedPlan(a);
+					if (plan != null) {
 						List<PdfPTable> planTableList = this.generatePDFplanTable(plan);
 						boolean first = true;
 						// LOGGER.info("2 - " + plan.getName());
@@ -837,8 +843,8 @@ public InputStream exportDocument(String author, String title, String lista)
 								lastAttWasPlan = false;
 							}
 						} else if (a.getType().equals(SelectPlan.class.getCanonicalName())) {
-							if (a.getValue() != null) {
-								Plan plan = planBS.retrieveById(Long.parseLong(a.getValue()));
+							Plan plan = this.selectedPlan(a);
+							if (plan != null) {
 								// LOGGER.info("2 - " + plan.getName());
 								List<PdfPTable> planTableList = this.generatePDFplanTable(plan);
 								boolean first = true;

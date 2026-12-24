@@ -3,6 +3,7 @@ package org.forpdi.planning.plan;
 import java.time.Year;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -201,6 +202,12 @@ public class PlanBS extends HibernateBusiness {
 		return this.dao.findByCriteria(criteria, Plan.class);
 	}
 
+	/** O plano de metas com este id, só se ele fizer parte do PDI. */
+	public Plan retrieveById(Long id, PlanMacro macro) {
+		return (Plan) this.dao.newCriteria(Plan.class).add(Restrictions.eq("id", id)).add(Restrictions.eq("parent", macro))
+				.uniqueResult();
+	}
+
 	/**
 	 * Retorna o plano de metas pelo id.
 	 * @param id
@@ -270,10 +277,13 @@ public class PlanBS extends HibernateBusiness {
 	 * 			Level a ser duplicado.
 	 * @param keepContent
 	 * 			Flag para determinar se o conteúdo será duplicado também.
+	 * @param copies
+	 * 			Recebe a cópia de cada plano de metas, pelo id do original.
 	 * @return boolean
 	 * 			Retorna true se o level foi duplicado com sucesso, caso contrário retorna false.
 	 */
-	public boolean duplicatePlanLevel(PlanMacro macro, PlanMacro copy, StructureBS sbs, Boolean keepContent) {
+	public boolean duplicatePlanLevel(PlanMacro macro, PlanMacro copy, StructureBS sbs, Boolean keepContent,
+			Map<String, Plan> copies) {
 		try {
 			PaginatedList<Plan> list = this.listPlans(macro, false, 0, null, null, 1);
 			for (Plan plan : list.getList()) {
@@ -293,6 +303,7 @@ public class PlanBS extends HibernateBusiness {
 				clone.setUpdated(plan.isUpdated());
 				clone.setAuxValue(plan.getAuxValue());
 				this.persist(clone);
+				copies.put(plan.getId().toString(), clone);
 
 				if(sbs.duplicatePlanLevelInstance(plan, clone, keepContent)){
 					LOGGER.info("Plano "+plan.getName()+" duplicado com sucesso");

@@ -661,6 +661,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 				if (SelectPlan.class.getCanonicalName().equals(attribute.getType())) {
 					final Plan plan = isId(attribute.getValue()) ? plans.get(Long.valueOf(attribute.getValue())) : null;
 					attribute.setValue(plan == null ? null : plan.getId().toString());
+					attribute.setValueAsNumber(plan == null ? null : plan.getId().doubleValue());
 				}
 			}
 

@@ -241,7 +241,7 @@ public class BackupAndRestoreTest {
 		massa.um(TableValues.class);
 		Long plano = massa.um(Plan.class).getId();
 		massa.com("DocumentAttribute.type", SelectPlan.class.getCanonicalName()).com("DocumentAttribute.value", plano.toString())
-				.um(DocumentAttribute.class);
+				.com("DocumentAttribute.valueAsNumber", plano.doubleValue()).um(DocumentAttribute.class); // como a tela grava
 		ByteArrayOutputStream saida = new ByteArrayOutputStream();
 		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
 		byte[] backup = alterar(saida.toByteArray(), "TableValues.json",
@@ -254,6 +254,7 @@ public class BackupAndRestoreTest {
 		Plan importado = ultimo(Plan.class);
 		assertTrue(importado.getId() > plano);
 		assertEquals(importado.getId().toString(), ultimo(DocumentAttribute.class).getValue());
+		assertEquals(importado.getId().doubleValue(), ultimo(DocumentAttribute.class).getValueAsNumber(), 0);
 
 		cenario.vincular(ana, b, AccessLevels.COLABORATOR);
 		cenario.como(bia);
@@ -266,6 +267,7 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(semPlano).sucesso());
 		assertTrue(restaurar().sucesso());
 		assertNull("Não aponta para um plano alheio", ultimo(DocumentAttribute.class).getValue());
+		assertNull(ultimo(DocumentAttribute.class).getValueAsNumber());
 	}
 
 	@Test

@@ -2,9 +2,14 @@ package org.forpdi.planning.document;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import org.forpdi.planning.attribute.types.SelectPlan;
+import org.forpdi.planning.attribute.types.TextArea;
+import org.forpdi.planning.plan.PlanController;
 import org.forpdi.planning.attribute.types.StrategicObjective;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.structure.StructureLevelInstance;
@@ -35,7 +40,7 @@ public class DocumentBSTest {
 		massa.um(DocumentSection.class);
 		PlanMacro copia = cenario.salvar(massa.novo(PlanMacro.class));
 		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
-		assertTrue(cenario.executarBS(DocumentBS.class).duplicateDocument(massa.um(PlanMacro.class), copia, true));
+		assertTrue(cenario.executarBS(DocumentBS.class).duplicateDocument(massa.um(PlanMacro.class), copia, true, Collections.emptyMap()));
 		cenario.novaRequisicao();
 		List<DocumentSection> secoes = cenario.dao().findByCriteria(
 				cenario.dao().newCriteria(DocumentSection.class).addOrder(Order.asc("id")), DocumentSection.class);
@@ -68,5 +73,62 @@ public class DocumentBSTest {
 		assertTrue(preenchidas.toString(), preenchidas.sucesso());
 		cenario.executar(DocumentController.class, "exportDocument", "autor", "título", massa.um(DocumentSection.class).getId().toString());
 		assertTrue(new String(cenario.arquivoDaResposta(), StandardCharsets.ISO_8859_1).startsWith("%PDF"));
+	}
+
+	private DocumentAttribute ultimoCampo() {
+		cenario.novaRequisicao();
+		return cenario.dao().findByCriteria(cenario.dao().newCriteria(DocumentAttribute.class).addOrder(Order.desc("id")).setMaxResults(1),
+				DocumentAttribute.class).get(0);
+	}
+
+	@Test
+	public void documentoDaCopiaUsaOsPlanosDaCopia() {
+		Company a = cenario.instituicao("A");
+		User administrador = cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, administrador).com("DocumentAttribute.type", SelectPlan.class.getCanonicalName());
+		Long original = massa.um(Plan.class).getId();
+		massa.com("DocumentAttribute.value", original.toString()).com("DocumentAttribute.valueAsNumber", original.doubleValue());
+		massa.um(DocumentAttribute.class);
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		for (boolean comPlanos : new boolean[] { true, false }) {
+			PlanMacro copia = massa.novo(PlanMacro.class);
+			copia.setId(massa.um(PlanMacro.class).getId());
+			cenario.como(administrador);
+			Resposta resposta = cenario.executar(PlanController.class, "duplicate", copia, comPlanos, comPlanos, true, true);
+			assertTrue(resposta.toString(), resposta.sucesso());
+			DocumentAttribute campo = ultimoCampo();
+			assertEquals(resposta.dados().getAsJsonObject().get("id").getAsLong(),
+					campo.getSection().getDocument().getPlan().getId().longValue());
+			if (!comPlanos) {
+				assertNull("A cópia não tem planos de metas", campo.getValue());
+				assertNull(campo.getValueAsNumber());
+				continue;
+			}
+			Plan copiado = cenario.dao().exists(Long.valueOf(campo.getValue()), Plan.class);
+			assertEquals(copia.getId(), copiado.getParent().getId());
+			assertEquals(copiado.getId().doubleValue(), campo.getValueAsNumber(), 0);
+		}
+	}
+
+	/** Um documento importado por uma versão anterior podia citar o plano de metas de outra instituição. */
+	@Test
+	public void pdfIgnoraOPlanoDeOutroPdi() {
+		Company a = cenario.instituicao("A");
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		Company b = cenario.instituicao("B");
+		Plan alheio = new Massa(cenario, b, cenario.membro("bia@b.edu.br", b, AccessLevels.MANAGER)).um(Plan.class);
+		Massa massa = new Massa(cenario, a, gerente).com("DocumentAttribute.type", TextArea.class.getCanonicalName())
+				.com("DocumentAttribute.value", "Texto da seção");
+		massa.um(DocumentAttribute.class);
+		for (String valor : new String[] { alheio.getId().toString(), "" }) {
+			DocumentAttribute campo = massa.novo(DocumentAttribute.class);
+			campo.setType(SelectPlan.class.getCanonicalName());
+			campo.setValue(valor);
+			cenario.salvar(campo);
+		}
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
+		Resposta resposta = cenario.executar(DocumentController.class, "exportDocument", "autor", "título",
+				massa.um(DocumentSection.class).getId().toString());
+		assertTrue(resposta.toString(), new String(cenario.arquivoDaResposta(), StandardCharsets.ISO_8859_1).startsWith("%PDF"));
 	}
 }

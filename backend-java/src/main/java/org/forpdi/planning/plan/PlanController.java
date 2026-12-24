@@ -6,7 +6,9 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -667,18 +669,19 @@ public class PlanController extends AbstractController {
 				macro.setId(null);
 				macro.setDocumented(existent.isDocumented());
 				PlanMacro[] copy = new PlanMacro[1];
+				Map<String, Plan> planCopies = new HashMap<>();
 				this.transactions.run(() -> {
 					copy[0] = this.bs.duplicatePlanMacro(macro);
 					if (copy[0] == null) {
 						throw new BusinessRuleException("Não foi possível duplicar o plano.");
 					}
 					if (Boolean.TRUE.equals(keepPlanLevel)
-							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent)) {
+							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent, planCopies)) {
 						throw new BusinessRuleException("Não foi possível duplicar os níveis do plano.");
 					}
 					this.budgetBS.settlePlan(copy[0]);
 					if (Boolean.TRUE.equals(keepDocSection)
-							&& !this.dbs.duplicateDocument(existent, copy[0], keepDocContent)) {
+							&& !this.dbs.duplicateDocument(existent, copy[0], keepDocContent, planCopies)) {
 						throw new BusinessRuleException("Não foi possível duplicar as seções do documento.");
 					}
 				});

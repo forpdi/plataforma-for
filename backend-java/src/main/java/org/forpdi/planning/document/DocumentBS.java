@@ -533,7 +533,8 @@ public class DocumentBS extends HibernateBusiness {
 	 * @return boolean Se o documento foi duplicado retorna true, caso contrário
 	 *         retorna false.
 	 */
-	public boolean duplicateDocument(PlanMacro macro, PlanMacro macroCopy, Boolean keepContent) {
+	public boolean duplicateDocument(PlanMacro macro, PlanMacro macroCopy, Boolean keepContent,
+			Map<String, Plan> planCopies) {
 		try {
 			Document doc = this.retrieveByPlan(macro);
 			Document docCopy = new Document();
@@ -560,7 +561,7 @@ public class DocumentBS extends HibernateBusiness {
 				copy.setId(null);
 				this.persist(copy);
 				map.put(section.getId(), copy);
-				this.duplicateDocumentSectionAttribute(section, copy, keepContent);
+				this.duplicateDocumentSectionAttribute(section, copy, keepContent, planCopies);
 
 			}
 			return true;
@@ -584,7 +585,7 @@ public class DocumentBS extends HibernateBusiness {
 	 *         retorna false.
 	 */
 	public boolean duplicateDocumentSectionAttribute(DocumentSection section, DocumentSection copy,
-			Boolean keepContent) {
+			Boolean keepContent, Map<String, Plan> planCopies) {
 		try {
 			List<DocumentAttribute> attributes = this.listAttributesBySection(section);
 			for (DocumentAttribute attr : attributes) {
@@ -601,6 +602,11 @@ public class DocumentBS extends HibernateBusiness {
 					attrCopy.setValue(attr.getValue());
 					attrCopy.setValueAsDate(attr.getValueAsDate());
 					attrCopy.setValueAsNumber(attr.getValueAsNumber());
+					if (attr.getType().equals(SelectPlan.class.getCanonicalName())) {
+						Plan plan = planCopies.get(attr.getValue()); // o documento da cópia usa os planos da cópia
+						attrCopy.setValue(plan == null ? null : plan.getId().toString());
+						attrCopy.setValueAsNumber(plan == null ? null : plan.getId().doubleValue());
+					}
 				}
 				attrCopy.setId(null);
 				this.persist(attrCopy);
