@@ -1,11 +1,19 @@
 package org.forpdi.testes;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
+import org.forpdi.core.tenancy.TenantLoadListener;
+import org.forpdi.core.tenancy.TenantViolationException;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.event.service.spi.EventListenerRegistry;
+import org.hibernate.event.spi.EventType;
+import org.hibernate.event.spi.PostLoadEvent;
 import org.junit.rules.ExternalResource;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
@@ -17,6 +25,8 @@ import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
  */
 public class BancoDeTeste extends ExternalResource {
 
+	/** Consultas que carregaram registros de outra instituição e foram interrompidas. */
+	protected final List<TenantViolationException> violacoes = new ArrayList<>();
 	private SessionFactory factory;
 	private SessionManager sessionManager;
 	private HibernateDAO dao;
@@ -38,11 +48,26 @@ public class BancoDeTeste extends ExternalResource {
 		config.getProperties().remove("hibernate.connection.provider_class");
 		this.factory = config.buildSessionFactory(
 				new StandardServiceRegistryBuilder().applySettings(config.getProperties()).build());
+		((SessionFactoryImplementor) this.factory).getServiceRegistry().getService(EventListenerRegistry.class)
+				.appendListeners(EventType.POST_LOAD, new TenantLoadListener() {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					public void onPostLoad(PostLoadEvent event) {
+						try {
+							super.onPostLoad(event);
+						} catch (TenantViolationException ex) {
+							violacoes.add(ex);
+							throw ex;
+						}
+					}
+				});
 		this.novaRequisicao();
 	}
 
 	@Override
 	protected void after() {
+		this.novaRequisicao();
 		this.sessionManager.closeSession();
 		this.factory.close();
 	}

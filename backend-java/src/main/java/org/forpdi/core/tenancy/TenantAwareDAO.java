@@ -1,0 +1,303 @@
+package org.forpdi.core.tenancy;
+
+import java.io.Serializable;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import javax.annotation.PreDestroy;
+import javax.enterprise.context.RequestScoped;
+import javax.enterprise.inject.Specializes;
+import javax.inject.Inject;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.company.CompanyUser;
+import org.forpdi.core.company.CurrentDomainProducer;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.structure.StructureLevelInstance;
+import org.hibernate.Hibernate;
+import org.hibernate.Session;
+import org.hibernate.criterion.Projections;
+import org.hibernate.criterion.Restrictions;
+import org.hibernate.engine.spi.EntityEntry;
+import org.hibernate.engine.spi.SessionImplementor;
+import org.hibernate.metadata.ClassMetadata;
+import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.type.Type;
+import org.jboss.logging.Logger;
+
+import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
+
+/**
+ * DAO usado nas requisições, restrito à instituição do domínio acessado:
+ * <ul>
+ * <li>{@link #exists} devolve null para registros de outra instituição;</li>
+ * <li>as consultas falham se carregarem um registro alheio ({@link TenantLoadListener});</li>
+ * <li>as gravações falham se o registro, ou algum que ele referencie, for alheio.</li>
+ * </ul>
+ * As tarefas agendadas criam o próprio {@link HibernateDAO} e não passam por aqui.
+ */
+@Specializes
+@RequestScoped
+public class TenantAwareDAO extends HibernateDAO {
+
+	private static final Logger LOG = Logger.getLogger(TenantAwareDAO.class);
+	private static final ThreadLocal<TenantAwareDAO> CURRENT = new ThreadLocal<TenantAwareDAO>();
+
+	@Inject private CurrentDomainProducer domains;
+
+	private boolean resolving = false;
+	private boolean resolved = false;
+	private Long companyId;
+	private final Set<Long> knownMembers = new HashSet<Long>();
+
+	@Deprecated
+	protected TenantAwareDAO() {
+		this(null);
+	}
+
+	@Inject
+	public TenantAwareDAO(SessionManager sessionManager) {
+		super(sessionManager);
+	}
+
+	static TenantAwareDAO current() {
+		return CURRENT.get();
+	}
+
+	/** Desvincula o DAO da thread ao fim da requisição. */
+	@PreDestroy
+	public void release() {
+		if (CURRENT.get() == this) {
+			CURRENT.remove();
+		}
+	}
+
+	@Override
+	protected Session getSession() {
+		CURRENT.set(this);
+		if (!this.resolved && !this.resolving) {
+			this.resolving = true;
+			try {
+				CompanyDomain domain = this.domains.getInstance();
+				this.companyId = domain == null ? null : domain.getCompany().getId();
+				this.resolved = true;
+			} finally {
+				this.resolving = false;
+			}
+		}
+		return super.getSession();
+	}
+
+	// ---------------------------------------------------------------- leitura
+
+	@Override
+	public <E extends Serializable> E exists(Serializable id, Class<E> clazz) {
+		if (id == null) {
+			return null;
+		}
+		try {
+			E entity = super.exists(id, clazz);
+			if (entity == null || this.isAccessible(entity)) {
+				return entity;
+			}
+			LOG.warnf("Acesso negado a %s %s, de outra instituição.", clazz.getSimpleName(), id);
+			this.getSession().evict(entity);
+		} catch (TenantViolationException ex) {
+			// O registro ou algum dono dele é de outra instituição. A sessão do Hibernate fica
+			// inconsistente depois de um erro no carregamento e precisa ser descartada.
+			LOG.warnf("Acesso negado a %s %s: %s", clazz.getSimpleName(), id, ex.getMessage());
+			this.closeSession();
+		}
+		return null;
+	}
+
+	private boolean isAccessible(Object entity) {
+		if (this.resolving || !TenantOwnership.isOwned(Hibernate.getClass(entity))) {
+			return true;
+		}
+		Long owner = TenantOwnership.companyOf(entity, this::find);
+		return owner == null || owner.equals(this.companyId);
+	}
+
+	void checkLoaded(Object entity) {
+		if (this.resolving || !TenantOwnership.isOwned(Hibernate.getClass(entity))) {
+			return;
+		}
+		Long owner = TenantOwnership.companyOf(entity, null);
+		if (owner != null && !owner.equals(this.companyId)) {
+			throw new TenantViolationException(
+					"Consulta carregou " + Hibernate.getClass(entity).getSimpleName() + " de outra instituição.");
+		}
+	}
+
+	private Object find(Class<?> type, Long id) {
+		return id == null ? null : this.getSession().get(type, id);
+	}
+
+	// ---------------------------------------------------------------- escrita
+
+	@Override
+	public void persist(Serializable entity) {
+		this.checkWrite(entity);
+		super.persist(entity);
+	}
+
+	@Override
+	public Serializable save(Serializable entity) {
+		this.checkWrite(entity);
+		return super.save(entity);
+	}
+
+	@Override
+	public void update(Serializable entity) {
+		this.checkWrite(entity);
+		super.update(entity);
+	}
+
+	@Override
+	public void delete(Serializable entity) {
+		this.checkWrite(entity);
+		super.delete(entity);
+	}
+
+	/**
+	 * Confere a entidade e as demais já carregadas, porque o commit grava todas as
+	 * que tiverem sido alteradas na requisição.
+	 */
+	private void checkWrite(Serializable entity) {
+		SessionImplementor session = (SessionImplementor) this.getSession();
+		this.checkOwnership(session, entity);
+		for (Map.Entry<Object, EntityEntry> managed : session.getPersistenceContext().reentrantSafeEntityEntries()) {
+			this.checkReferences(session, managed.getKey(), managed.getValue());
+		}
+	}
+
+	private void checkOwnership(SessionImplementor session, Serializable entity) {
+		Class<?> type = Hibernate.getClass(entity);
+		if (!TenantOwnership.isOwned(type)) {
+			return;
+		}
+		EntityEntry entry = session.getPersistenceContext().getEntry(entity);
+		if (entry == null) {
+			this.checkReferences(session, entity, null);
+			ClassMetadata metadata = session.getFactory().getClassMetadata(type);
+			if (!metadata.getIdentifierType().isComponentType()) {
+				Serializable id = metadata.getIdentifier(entity, session);
+				if (id != null && this.exists(id, type.asSubclass(Serializable.class)) == null) {
+					throw this.violation(type, id);
+				}
+			}
+		}
+		if (this.companyId == null) {
+			throw new TenantViolationException("Não há instituição definida para gravar " + type.getSimpleName() + ".");
+		}
+		Long owner = TenantOwnership.companyOf(this.withLoadedOwner(session, entity, type), this::find);
+		if (!this.companyId.equals(owner)) {
+			throw this.violation(type, "novo");
+		}
+	}
+
+	/**
+	 * As associações recebidas no JSON só têm o id preenchido. Depois de conferidas
+	 * pelo {@link #checkReferences}, basta uma delas para saber a instituição.
+	 */
+	private Object withLoadedOwner(SessionImplementor session, Object entity, Class<?> type) {
+		if (TenantOwnership.companyOf(entity, this::find) != null) {
+			return entity;
+		}
+		ClassMetadata metadata = session.getFactory().getClassMetadata(type);
+		Type[] types = metadata.getPropertyTypes();
+		String[] names = metadata.getPropertyNames();
+		for (int i = 0; i < types.length; i++) {
+			if (types[i].isEntityType() && TenantOwnership.isOwned(types[i].getReturnedClass())) {
+				Serializable id = this.identifierOf(session, metadata.getPropertyValue(entity, names[i]));
+				Object loaded = this.find(types[i].getReturnedClass(), (Long) id);
+				if (loaded != null && TenantOwnership.companyOf(loaded, this::find) != null) {
+					return loaded;
+				}
+			}
+		}
+		return entity;
+	}
+
+	private void checkReferences(SessionImplementor session, Object entity, EntityEntry entry) {
+		Class<?> type = Hibernate.getClass(entity);
+		if (!TenantOwnership.isOwned(type)) {
+			return;
+		}
+		ClassMetadata metadata = session.getFactory().getClassMetadata(type);
+		Type[] types = metadata.getPropertyTypes();
+		String[] names = metadata.getPropertyNames();
+		for (int i = 0; i < types.length; i++) {
+			if (!types[i].isEntityType()) {
+				continue;
+			}
+			Object value = metadata.getPropertyValue(entity, names[i]);
+			Object loaded = this.loadedValue(entry, names[i]);
+			if (value == null || value == loaded) {
+				continue;
+			}
+			Serializable id = this.identifierOf(session, value);
+			if (id != null && !id.equals(this.identifierOf(session, loaded))) {
+				this.checkReference(types[i].getReturnedClass(), id);
+			}
+		}
+		if (entity instanceof StructureLevelInstance) {
+			Long parent = ((StructureLevelInstance) entity).getParent();
+			if (parent != null && !parent.equals(this.loadedValue(entry, "parent"))) {
+				this.checkReference(StructureLevelInstance.class, parent);
+			}
+		}
+	}
+
+	private Object loadedValue(EntityEntry entry, String property) {
+		return entry == null || entry.getLoadedState() == null ? null : entry.getLoadedValue(property);
+	}
+
+	private Serializable identifierOf(SessionImplementor session, Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof HibernateProxy) {
+			return ((HibernateProxy) value).getHibernateLazyInitializer().getIdentifier();
+		}
+		return session.getFactory().getClassMetadata(value.getClass()).getIdentifier(value, session);
+	}
+
+	private void checkReference(Class<?> type, Serializable id) {
+		boolean allowed;
+		if (type == Company.class) {
+			allowed = id.equals(this.companyId);
+		} else if (type == User.class) {
+			allowed = this.isMember((Long) id);
+		} else {
+			allowed = !TenantOwnership.isOwned(type) || this.exists(id, type.asSubclass(Serializable.class)) != null;
+		}
+		if (!allowed) {
+			throw this.violation(type, id);
+		}
+	}
+
+	private boolean isMember(Long userId) {
+		if (this.knownMembers.contains(userId)) {
+			return true;
+		}
+		User user = this.exists(userId, User.class);
+		boolean member = user != null && (user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()
+				|| (Long) this.newCriteria(CompanyUser.class).add(Restrictions.eq("user", user))
+						.add(Restrictions.eq("company.id", this.companyId)).setProjection(Projections.rowCount())
+						.uniqueResult() > 0);
+		if (member) {
+			this.knownMembers.add(userId);
+		}
+		return member;
+	}
+
+	private TenantViolationException violation(Class<?> type, Object id) {
+		return new TenantViolationException(type.getSimpleName() + " " + id + " não pertence à instituição atual.");
+	}
+}

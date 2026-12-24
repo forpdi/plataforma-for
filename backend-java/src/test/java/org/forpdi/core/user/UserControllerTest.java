@@ -16,6 +16,7 @@ import org.forpdi.core.user.authz.permission.ExportDataPermission;
 import org.forpdi.core.user.authz.permission.ManageUsersPermission;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Resposta;
+import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -59,7 +60,9 @@ public class UserControllerTest {
 	}
 
 	private int nivelEm(User user, Company company) {
-		CompanyUser vinculo = cenario.executarBS(UserBS.class).retrieveCompanyUser(user, company);
+		cenario.novaRequisicao();
+		CompanyUser vinculo = (CompanyUser) cenario.dao().newCriteria(CompanyUser.class)
+				.add(Restrictions.eq("user", user)).add(Restrictions.eq("company", company)).uniqueResult();
 		return vinculo == null ? -1 : vinculo.getAccessLevel();
 	}
 

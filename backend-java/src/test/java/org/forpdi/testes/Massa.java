@@ -27,6 +27,7 @@ public class Massa {
 	private final User user;
 	private final Map<Class<?>, Object> criados = new HashMap<>();
 	private final Map<String, Object> valores = new HashMap<>();
+	private String marca = "";
 
 	public Massa(BancoDeTeste banco, Company company, User user) {
 		this.banco = banco;
@@ -38,6 +39,12 @@ public class Massa {
 		this.com("Policy.matrix", "[0,0]Baixa;[0,1]Pequeno");
 		this.com("Risk.type", "Ameaça");
 		this.com("Risk.periodicity", "Mensal");
+	}
+
+	/** Acrescenta um texto aos campos gerados, para reconhecer os dados em uma resposta. */
+	public Massa marcar(String marca) {
+		this.marca = marca;
+		return this;
 	}
 
 	/** Define o valor de um campo, no formato Entidade.campo. */
@@ -100,7 +107,7 @@ public class Massa {
 		if ("attributeId".equals(campo.getName())) {
 			campo.set(entidade, this.um(Attribute.class).getId());
 		} else if (campo.getType() == String.class) {
-			campo.set(entidade, campo.getName());
+			campo.set(entidade, campo.getName() + this.marca);
 		} else if (campo.getType() == Date.class) {
 			campo.set(entidade, new Date());
 		} else if (campo.getType() == Double.class) {

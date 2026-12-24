@@ -28,6 +28,9 @@ import javax.servlet.http.HttpSession;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
+import org.forpdi.core.company.CurrentDomainProducer;
+import org.forpdi.core.tenancy.TenantAwareDAO;
+import org.forpdi.core.tenancy.TenantViolationException;
 import org.forpdi.core.user.User;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.auth.LoginState;
@@ -81,7 +84,7 @@ public class Cenario extends BancoDeTeste {
 	private final Map<String, String> cabecalhos = new HashMap<>();
 	private final Map<String, String> parametros = new HashMap<>();
 	private Map<Class<?>, Object> escopo = new HashMap<>();
-	private Long dominioId;
+	private TenantAwareDAO daoRestrito;
 	private LoginState login;
 	private String ip = "10.0.0.1";
 	private HttpServletRequest request;
@@ -152,11 +155,7 @@ public class Cenario extends BancoDeTeste {
 	// ---------------------------------------------------------------- contexto da requisição
 
 	public Cenario em(CompanyDomain domain) {
-		this.dominioId = domain == null ? null : domain.getId();
-		if (domain != null) {
-			this.cabecalho("Host", domain.getHost());
-		}
-		return this;
+		return this.cabecalho("Host", domain == null ? "desconhecido" : domain.getHost());
 	}
 
 	public Cenario anonimo() {
@@ -205,6 +204,11 @@ public class Cenario extends BancoDeTeste {
 		return this.login;
 	}
 
+	/** Consultas sem filtro de instituição feitas desde o início do cenário. */
+	public List<TenantViolationException> violacoes() {
+		return this.violacoes;
+	}
+
 	public HttpServletRequest request() {
 		return this.request;
 	}
@@ -215,6 +219,11 @@ public class Cenario extends BancoDeTeste {
 	public Resposta executar(Class<?> controller, String metodo, Object... args) {
 		this.iniciarRequisicao();
 		return this.invocar(controller, metodo(controller, metodo, args.length), args);
+	}
+
+	public Resposta executar(Method rota, Object... args) {
+		this.iniciarRequisicao();
+		return this.invocar(rota.getDeclaringClass(), rota, args);
 	}
 
 	/** Chama o método convertendo o JSON nos parâmetros, como faz o VRaptor. */
@@ -261,8 +270,8 @@ public class Cenario extends BancoDeTeste {
 				method.invoke(this.obter(controller), args);
 			} catch (InvocationTargetException ex) {
 				throw new AssertionError("O controller lançou uma exceção", ex.getCause());
-			} catch (IllegalAccessException ex) {
-				throw new AssertionError(ex);
+			} catch (IllegalAccessException | IllegalArgumentException ex) {
+				throw new AssertionError("Argumentos inválidos para " + method, ex);
 			}
 		}
 		Resposta resposta = new Resposta(this.status, this.corpo.toString());
@@ -299,7 +308,7 @@ public class Cenario extends BancoDeTeste {
 	@SuppressWarnings("unchecked")
 	public <T> T obter(Class<T> tipo) {
 		if (tipo == HibernateDAO.class) {
-			return (T) this.dao();
+			return (T) this.daoDaRequisicao();
 		}
 		if (tipo == SessionManager.class) {
 			return (T) this.sessionManager();
@@ -334,15 +343,31 @@ public class Cenario extends BancoDeTeste {
 				if (!campo.isAnnotationPresent(Inject.class)) {
 					continue;
 				}
-				Object valor = campo.isAnnotationPresent(Current.class) ? this.dominioAtual()
+				Object valor = campo.isAnnotationPresent(Current.class)
+						? this.obter(CurrentDomainProducer.class).getInstance()
 						: this.obter(campo.getType());
 				definir(objeto, campo, valor);
 			}
 		}
 	}
 
-	private CompanyDomain dominioAtual() {
-		return this.dominioId == null ? null : this.dao().exists(this.dominioId, CompanyDomain.class);
+	/** DAO restrito à instituição da requisição, como em produção. */
+	private TenantAwareDAO daoDaRequisicao() {
+		if (this.daoRestrito == null) {
+			this.daoRestrito = new TenantAwareDAO(this.sessionManager());
+			this.injetar(this.daoRestrito);
+		}
+		return this.daoRestrito;
+	}
+
+	/** Volta ao DAO sem restrição, usado para montar a massa de dados. */
+	@Override
+	public void novaRequisicao() {
+		if (this.daoRestrito != null) {
+			this.daoRestrito.release();
+			this.daoRestrito = null;
+		}
+		super.novaRequisicao();
 	}
 
 	private static boolean instanciavel(Class<?> tipo) {
@@ -359,8 +384,17 @@ public class Cenario extends BancoDeTeste {
 		return false;
 	}
 
-	private static Object instanciar(Class<?> tipo) {
+	private Object instanciar(Class<?> tipo) {
 		try {
+			for (Constructor<?> construtor : tipo.getDeclaredConstructors()) {
+				if (construtor.isAnnotationPresent(Inject.class)) {
+					Object[] args = new Object[construtor.getParameterTypes().length];
+					for (int i = 0; i < args.length; i++) {
+						args[i] = this.obter(construtor.getParameterTypes()[i]);
+					}
+					return construtor.newInstance(args);
+				}
+			}
 			Constructor<?> construtor = tipo.getDeclaredConstructor();
 			construtor.setAccessible(true);
 			return construtor.newInstance();

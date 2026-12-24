@@ -6,7 +6,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.text.DateFormat;
 import java.text.ParseException;
@@ -30,7 +29,6 @@ import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.event.Current;
-import org.forpdi.core.properties.SystemConfigs;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
 import org.forpdi.core.user.auth.UserSession;
@@ -64,7 +62,6 @@ import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.planning.structure.xml.StructureImporter;
 import org.forpdi.system.CriteriaCompanyFilter;
 import org.hibernate.Criteria;
-import org.hibernate.SQLQuery;
 import org.hibernate.criterion.Disjunction;
 import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
@@ -918,10 +915,11 @@ public class StructureBS extends HibernateBusiness {
 	 */
 	public PaginatedList<StructureLevelInstance> listIndicators() {
 		PaginatedList<StructureLevelInstance> result = new PaginatedList<>();
-		Criteria criteria = this.dao.newCriteria(StructureLevel.class);
+		Criteria criteria = this.dao.newCriteria(StructureLevel.class)
+				.createAlias("structure", "structure", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("deleted", false));
 		criteria.add(Restrictions.eq("indicator", true));
-		List<StructureLevel> levelList = this.dao.findByCriteria(criteria, StructureLevel.class);
+		List<StructureLevel> levelList = this.filter.filterAndList(criteria, StructureLevel.class, "structure.company");
 
 		List<StructureLevelInstance> list = new ArrayList<>();
 		for (StructureLevel level : levelList) {
@@ -952,10 +950,11 @@ public class StructureBS extends HibernateBusiness {
 	 */
 	public PaginatedList<StructureLevelInstance> listObjective(Plan plan) {
 		PaginatedList<StructureLevelInstance> result = new PaginatedList<>();
-		Criteria criteria = this.dao.newCriteria(StructureLevel.class);
+		Criteria criteria = this.dao.newCriteria(StructureLevel.class)
+				.createAlias("structure", "structure", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("deleted", false));
 		criteria.add(Restrictions.eq("objective", true));
-		List<StructureLevel> levelList = this.dao.findByCriteria(criteria, StructureLevel.class);
+		List<StructureLevel> levelList = this.filter.filterAndList(criteria, StructureLevel.class, "structure.company");
 
 		List<StructureLevelInstance> list = new ArrayList<>();
 		for (StructureLevel level : levelList) {
@@ -1052,10 +1051,11 @@ public class StructureBS extends HibernateBusiness {
 	 */
 	public PaginatedList<StructureLevelInstance> listObjective(PaginatedList<Plan> plans) {
 		PaginatedList<StructureLevelInstance> result = new PaginatedList<>();
-		Criteria criteria = this.dao.newCriteria(StructureLevel.class);
+		Criteria criteria = this.dao.newCriteria(StructureLevel.class)
+				.createAlias("structure", "structure", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("deleted", false));
 		criteria.add(Restrictions.eq("objective", true));
-		List<StructureLevel> levelList = this.dao.findByCriteria(criteria, StructureLevel.class);
+		List<StructureLevel> levelList = this.filter.filterAndList(criteria, StructureLevel.class, "structure.company");
 
 		List<StructureLevelInstance> list = new ArrayList<>();
 		for (StructureLevel level : levelList) {
@@ -1263,10 +1263,16 @@ public class StructureBS extends HibernateBusiness {
 	 *            Level para buscar o id da estrutura.
 	 * @return id Id da estrutura encontrada.
 	 */
-	public BigInteger retrieveStructureIdByLevel(StructureLevel level) {
-		String sql = String.format("SELECT structure_id AS id FROM %s.fpdi_structure_level WHERE id=%d", SystemConfigs.getConfig("db.name"), level.getId());
-		SQLQuery query = this.dao.newSQLQuery(sql);
-		return (BigInteger) query.uniqueResult();
+	/**
+	 * Buscar o id da estrutura pelo level.
+	 * 
+	 * @param level
+	 *            Level para buscar o id da estrutura.
+	 * @return id Id da estrutura encontrada.
+	 */
+	public Long retrieveStructureIdByLevel(StructureLevel level) {
+		return (Long) this.dao.newCriteria(StructureLevel.class).add(Restrictions.eq("id", level.getId()))
+				.setProjection(Projections.property("structure.id")).uniqueResult();
 	}
 
 	/**
@@ -1465,10 +1471,13 @@ public class StructureBS extends HibernateBusiness {
 		PaginatedList<StructureLevelInstance> result = new PaginatedList<>();
 		Criteria criteria = this.dao.newCriteria(StructureLevelInstance.class);
 		criteria.createAlias("level", "level", JoinType.INNER_JOIN);
+		criteria.createAlias("plan", "plan", JoinType.INNER_JOIN);
+		criteria.createAlias("plan.parent", "macro", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("level.goal", true));
 		criteria.add(Restrictions.eq("deleted", false));
 
-		List<StructureLevelInstance> list = this.dao.findByCriteria(criteria, StructureLevelInstance.class);
+		List<StructureLevelInstance> list = this.filter.filterAndList(criteria, StructureLevelInstance.class,
+				"macro.company");
 		result.setList(list);
 		result.setTotal((long) list.size());
 		return result;
@@ -1796,9 +1805,10 @@ public class StructureBS extends HibernateBusiness {
 
 
 		criteria = this.dao.newCriteria(StructureLevel.class)
+		.createAlias("structure", "structure", JoinType.INNER_JOIN)
 		.add(Restrictions.eq("deleted", false))
 		.add(Restrictions.eq("indicator", true));
-		List<StructureLevel> levelList = this.dao.findByCriteria(criteria, StructureLevel.class);
+		List<StructureLevel> levelList = this.filter.filterAndList(criteria, StructureLevel.class, "structure.company");
 
 		List<StructureLevelInstance> list = new ArrayList<>();
 		criteria = this.dao.newCriteria(StructureLevelInstance.class)
@@ -1865,7 +1875,7 @@ public class StructureBS extends HibernateBusiness {
 			criteria.add(Restrictions.eq("plan.parent", macro));
 		}
 
-		List<Budget> budgetList = this.dao.findByCriteria(criteria, Budget.class);
+		List<Budget> budgetList = this.filter.filterAndList(criteria, Budget.class, "macro.company");
 
 		result.setList(budgetList);
 		result.setTotal((long) budgetList.size());
@@ -1881,10 +1891,11 @@ public class StructureBS extends HibernateBusiness {
 	 */
 	public PaginatedList<StructureLevelInstance> listIndicators(Plan plan) {
 		PaginatedList<StructureLevelInstance> result = new PaginatedList<>();
-		Criteria criteria = this.dao.newCriteria(StructureLevel.class);
+		Criteria criteria = this.dao.newCriteria(StructureLevel.class)
+				.createAlias("structure", "structure", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("deleted", false));
 		criteria.add(Restrictions.eq("indicator", true));
-		List<StructureLevel> levelList = this.dao.findByCriteria(criteria, StructureLevel.class);
+		List<StructureLevel> levelList = this.filter.filterAndList(criteria, StructureLevel.class, "structure.company");
 		
 
 		List<StructureLevelInstance> list = new ArrayList<>();
@@ -2057,7 +2068,8 @@ public class StructureBS extends HibernateBusiness {
 			criteria.add(Restrictions.eq("parent", thematicAxis.getId()));
 		}
 
-		List<StructureLevelInstance> objectiveList = this.dao.findByCriteria(criteria, StructureLevelInstance.class);
+		List<StructureLevelInstance> objectiveList = this.filter.filterAndList(criteria, StructureLevelInstance.class,
+				"macro.company");
 		objectiveList = this.filterByResponsible(objectiveList);
 		result.setList(objectiveList);
 		result.setTotal((long) objectiveList.size());

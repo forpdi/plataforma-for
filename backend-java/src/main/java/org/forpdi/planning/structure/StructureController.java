@@ -4,7 +4,6 @@ import org.forpdi.core.user.authz.PublicAccess;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
-import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -732,9 +731,9 @@ public class StructureController extends AbstractController {
 			levelInstance = this.bs.retrieveLevelInstance(parentId);
 			levelInstance.setSons(levelInstances);
 
-			BigInteger structureId = this.bs.retrieveStructureIdByLevel(levelInstance.getLevel());
+			Long structureId = this.bs.retrieveStructureIdByLevel(levelInstance.getLevel());
 			Structure structure = new Structure();
-			structure.setId(structureId.longValue());
+			structure.setId(structureId);
 			StructureLevel nextLevel = this.bs.retrieveNextLevel(structure, levelInstance.getLevel().getSequence() + 1);
 			levelInstance.setLevelSon(nextLevel);
 
@@ -1118,9 +1117,9 @@ public class StructureController extends AbstractController {
 			if (periodicity != null && beginDate != null && endDate != null && name != null) {
 				Long parent = indicator.getId();
 				Plan plan = indicator.getPlan();
-				BigInteger structureId = this.bs.retrieveStructureIdByLevel(indicator.getLevel());
+				Long structureId = this.bs.retrieveStructureIdByLevel(indicator.getLevel());
 				Structure structure = new Structure();
-				structure.setId(structureId.longValue());
+				structure.setId(structureId);
 				StructureLevel level = this.bs.retrieveNextLevel(structure, indicator.getLevel().getSequence() + 1);
 				level.setAttributes(this.bs.retrieveLevelAttributes(level));
 				this.bs.goalsGenerateByPeriodicity(parent, plan, level, name, responsible, description, expected,

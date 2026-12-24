@@ -43,6 +43,7 @@ import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.system.CriteriaCompanyFilter;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Disjunction;
 import org.hibernate.criterion.Order;
@@ -57,6 +58,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 @RequestScoped
 public class FieldsBS extends HibernateBusiness {
 
+	@Inject
+	private CriteriaCompanyFilter filter;
 	@Inject
 	private NotificationBS nbs;
 	@Inject
@@ -527,9 +530,12 @@ public class FieldsBS extends HibernateBusiness {
 	public PaginatedList<ActionPlan> listActionPlans() {
 		PaginatedList<ActionPlan> list = new PaginatedList<ActionPlan>();
 		Criteria criteria = this.dao.newCriteria(ActionPlan.class).add(Restrictions.eq("deleted", false))
+				.createAlias("levelInstance", "levelInstance", JoinType.INNER_JOIN)
+				.createAlias("levelInstance.plan", "plan", JoinType.INNER_JOIN)
+				.createAlias("plan.parent", "macro", JoinType.INNER_JOIN)
 				.addOrder(Order.asc("id"));
 		
-		list.setList(this.dao.findByCriteria(criteria, ActionPlan.class));
+		list.setList(this.filter.filterAndList(criteria, ActionPlan.class, "macro.company"));
 		return list;
 	}
 
