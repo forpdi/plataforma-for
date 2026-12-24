@@ -88,7 +88,7 @@ public class PolicyController extends AbstractController {
 				this.fail("A data de início do prazo de vigência não deve ser superior à data de término");
 				return;				
 			}
-			new RiskMatrix(policy).requireLabelsOf(policy);
+			RiskMatrix.requireValid(policy);
 			policy.setCompany(this.domain.getCompany());
 			policy.setId(null);
 			this.transactions.run(() -> {
@@ -287,7 +287,7 @@ public class PolicyController extends AbstractController {
 			}
 
 			// Lê a matriz nova antes de gravar: se for inválida, nada muda.
-			new RiskMatrix(policy).requireLabelsOf(policy);
+			RiskMatrix.requireValid(policy);
 			this.transactions.runExclusively(existent, () -> {
 				List<RiskLevel> existentLevels = this.policyBS.listRiskLevelbyPolicy(existent).getList();
 				List<Risk> risks = new ArrayList<>();

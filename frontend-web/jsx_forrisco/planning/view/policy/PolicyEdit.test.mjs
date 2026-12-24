@@ -25,7 +25,7 @@ async function editar(mudar = () => {}) {
 	tela.instancia.forceUpdate();
 	tela.enviar();
 	const pedido = tela.store("Policy").enviados.filter(e => e.data && e.data.matrix !== undefined).pop();
-	return { enviado: pedido && pedido.data, campo };
+	return { enviado: pedido && pedido.data, campo, tela };
 }
 
 test("salvar a política sem mudar nada mantém a matriz", async () => {
@@ -41,4 +41,15 @@ test("o que foi renomeado precisa ser escolhido de novo na matriz", async () => 
 		assert.equal(campo(celula).value, "", nome);
 		assert.equal(enviado, undefined, "a política não é enviada");
 	}
+});
+
+test("espaços em volta dos nomes não chegam à matriz", async () => {
+	const { enviado } = await editar(buscar => {
+		buscar("risk_level_1").value = " Baixo ";
+		buscar("impact_1").value = "Menor\t";
+		buscar("probability_2").value = String.fromCharCode(160) + "Alta";
+	});
+	assert.equal(enviado.matrix, POLITICA.matrix);
+	assert.equal(enviado.impact, POLITICA.impact);
+	assert.deepEqual(enviado.risk_level[0], ["Baixo", "Moderado", "Alto"]);
 });

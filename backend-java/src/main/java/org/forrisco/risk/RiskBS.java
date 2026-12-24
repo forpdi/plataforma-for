@@ -593,11 +593,9 @@ public class RiskBS extends HibernateBusiness {
 		}
 
 		Criteria criteria = this.dao.newCriteria(RiskLevel.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("policy", policy)).add(Restrictions.eq("level", result));
-		criteria.setMaxResults(1);
-
-		return (RiskLevel) criteria.uniqueResult();
-
+				.add(Restrictions.eq("policy", policy));
+		return this.dao.findByCriteria(criteria, RiskLevel.class).stream().filter(level -> RiskMatrix.clean(level.getLevel()).equals(result))
+				.findFirst().orElse(null);
 	}
 
 	/**

@@ -344,7 +344,7 @@ export default React.createClass({
 				default: current_color = -1;
 			}
 			cor[j] = current_color;
-			level[j] = this.refs.policyEditForm["field-" + this.getRisco(j + 1)[0].name].value;
+			level[j] = this.labelOf(this.getRisco(j + 1));
 		}
 		for (var i = 0; i < 2; i++) {
 			risk_level[i] = new Array(cor.length);
@@ -363,12 +363,12 @@ export default React.createClass({
 
 		if (this.state.nline > 1 && this.state.ncolumn > 1) {
 			for (var i = 1; i <= this.state.nline; i++) {
-				probabilidade += "[" + this.refs.policyEditForm["field-" + this.getProbabilidade(null, i)[0].name].value.trim();
+				probabilidade += "[" + this.labelOf(this.getProbabilidade(null, i));
 				probabilidade += "]"
 			}
 
 			for (var i = 1; i <= this.state.ncolumn; i++) {
-				impacto += "[" + this.refs.policyEditForm["field-" + this.getImpacto(null, i)[0].name].value.trim();
+				impacto += "[" + this.labelOf(this.getImpacto(null, i));
 				impacto += "]"
 			}
 		}
@@ -407,6 +407,11 @@ export default React.createClass({
 		return data;
 	},
 
+	/** O nome digitado em um grau, uma probabilidade ou um impacto, sem espaços em volta: é ele que liga a matriz aos riscos. */
+	labelOf(fields) {
+		return this.refs.policyEditForm["field-" + fields[0].name].value.trim();
+	},
+
 	generateMatrix() {
 		if (this.state.ncolumn > 6 || this.state.nline > 6) {
 			Toastr.error("colunas ou linhas ultrapassou o limite")
@@ -440,7 +445,7 @@ export default React.createClass({
 		if (aux != null) {
 			for (var i = 0; i < aux.length; i++) {
 				matrix[i] = new Array(3)
-				matrix[i][0] = aux[i].split(/\[.*\]/)[1]
+				matrix[i][0] = aux[i].split(/\[.*\]/)[1].trim()
 				matrix[i][1] = aux[i].match(/\[.*\]/)[0].substring(1, aux[i].match(/\[.*\]/)[0].length - 1).split(/,/)[0]
 				matrix[i][2] = aux[i].match(/\[.*\]/)[0].substring(1, aux[i].match(/\[.*\]/)[0].length - 1).split(/,/)[1]
 			}
@@ -449,7 +454,7 @@ export default React.createClass({
 		for (var j = 0; j < this.state.color; j++) {
 			if (this.refs.policyEditForm["field-" + this.getRisco(j + 1)[1].name] != null) {
 				cor[j] = this.refs.policyEditForm["field-" + this.getRisco(j + 1)[1].name].value;
-				level[j] = this.refs.policyEditForm["field-" + this.getRisco(j + 1)[0].name].value;
+				level[j] = this.labelOf(this.getRisco(j + 1));
 
 			}
 		}
@@ -465,14 +470,16 @@ export default React.createClass({
 		}
 
 		for (var i = 1; i <= this.state.matrix_l; i++) {
-			if (this.refs.policyEditForm["field-" + this.getProbabilidade(null, i)[0].name].value.length > 0) {
-				probabilidade.push({ 'label': this.refs.policyEditForm["field-" + this.getProbabilidade(null, i)[0].name].value })
+			const label = this.labelOf(this.getProbabilidade(null, i));
+			if (label.length > 0) {
+				probabilidade.push({ label })
 			}
 		}
 
 		for (var i = 1; i <= this.state.matrix_c; i++) {
-			if (this.refs.policyEditForm["field-" + this.getImpacto(null, i)[0].name].value.length > 0) {
-				impacto.push({ 'label': this.refs.policyEditForm["field-" + this.getImpacto(null, i)[0].name].value })
+			const label = this.labelOf(this.getImpacto(null, i));
+			if (label.length > 0) {
+				impacto.push({ label })
 			}
 		}
 

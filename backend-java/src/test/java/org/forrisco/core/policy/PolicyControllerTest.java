@@ -20,6 +20,7 @@ import org.forrisco.core.unit.UnitBS;
 import org.forrisco.risk.Monitor;
 import org.forrisco.risk.MonitorHistory;
 import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskBS;
 import org.forrisco.risk.RiskHistory;
 import org.forrisco.risk.RiskLevel;
 import org.hibernate.criterion.Restrictions;
@@ -103,6 +104,31 @@ public class PolicyControllerTest {
 		Monitor monitor = cenario.dao().exists(massa.um(Monitor.class).getId(), Monitor.class);
 		assertEquals("Baixo", monitor.getProbability());
 		assertEquals("Médio", monitor.getImpact());
+	}
+
+	/** A tela antiga deixava gravar os nomes com espaços em volta só na matriz. */
+	@Test
+	public void espacosEmVoltaDosNomesNaoImpedemOCadastroDeRiscos() throws Exception {
+		String comEspacos = MATRIZ.replace("[1,0]Alto", "[1,0] Alto" + (char) 0xA0).replace("Médio", "Médio\t");
+		Resposta resposta = editar(comEspacos, " Alto", "Baixo", "Médio ");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		RiskBS bs = cenario.executarBS(RiskBS.class);
+		for (String[] caso : new String[][] { { "Alto", "Alto", "Alto" }, { "Baixo", "Alto", "Médio" } }) {
+			Risk novo = massa.novo(Risk.class);
+			novo.setProbability(caso[0]);
+			novo.setImpact(caso[1]);
+			assertEquals(caso[2], bs.getRiskLevelByRisk(novo, null).getLevel().trim());
+		}
+	}
+
+	/** Eles separam os nomes na matriz gravada. */
+	@Test
+	public void nomesNaoTemColcheteNemPontoEVirgula() {
+		for (Resposta resposta : new Resposta[] { editar(MATRIZ, "Alto", "Baixo", "Mé]dio"), editar(MATRIZ, "Alto", "Baixo", "Mé;dio"),
+				editarCom("[Baixo][Al]to]", MATRIZ, "Alto", "Baixo", "Médio"), editarCom("[Baixo][Al;to]", MATRIZ, "Alto", "Baixo", "Médio") }) {
+			assertEquals(400, resposta.status());
+			assertTrue(resposta.toString(), resposta.corpo().contains("não podem ter"));
+		}
 	}
 
 	private Resposta mudarOPlanoPara(Policy nova) {
