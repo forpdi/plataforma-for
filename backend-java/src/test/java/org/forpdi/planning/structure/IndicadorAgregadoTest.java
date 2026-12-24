@@ -1,6 +1,7 @@
 package org.forpdi.planning.structure;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -56,6 +57,10 @@ public class IndicadorAgregadoTest {
 	}
 
 	private Resposta salvar(StructureLevelInstance declarado, StructureLevelInstance componente, boolean retirado) {
+		return salvar(declarado, componente, retirado, true);
+	}
+
+	private Resposta salvar(StructureLevelInstance declarado, StructureLevelInstance componente, boolean retirado, boolean agregado) {
 		AggregateIndicator vinculo = new AggregateIndicator();
 		vinculo.setIndicator(referencia(declarado));
 		vinculo.setAggregate(componente == null ? null : referencia(componente));
@@ -63,7 +68,7 @@ public class IndicadorAgregadoTest {
 		vinculo.setDeleted(retirado);
 		StructureLevelInstance pedido = referencia(editado);
 		pedido.setName("Nome novo");
-		pedido.setAggregate(true);
+		pedido.setAggregate(agregado);
 		pedido.setCalculation(CalculationType.NORMAL_AVG);
 		pedido.setIndicatorList(new ArrayList<>(Collections.singletonList(vinculo)));
 		StructureLevel tipo = new StructureLevel();
@@ -105,5 +110,16 @@ public class IndicadorAgregadoTest {
 	public void oVinculoRetiradoNaoEhConferido() {
 		Resposta resposta = salvar(editado, editado, true);
 		assertTrue(resposta.toString(), resposta.sucesso());
+	}
+
+	@Test
+	public void desmarcarAAgregacaoLiberaOsComponentes() {
+		StructureLevelInstance componente = nivel(true);
+		assertTrue(salvar(editado, componente).sucesso());
+		assertTrue(salvar(editado, componente, false, false).sucesso());
+		assertTrue(vinculos().get(0).isDeleted());
+		assertTrue("Pode voltar a ser agregado", salvar(editado, componente).sucesso());
+		assertEquals(1, vinculos().size());
+		assertFalse(vinculos().get(0).isDeleted());
 	}
 }

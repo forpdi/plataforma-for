@@ -594,6 +594,8 @@ public class StructureController extends AbstractController {
 
 				if (canManage && existentLevelInstance.isAggregate()) {
 					this.bs.saveIndicators(existentLevelInstance, levelInstance.getIndicatorList());
+				} else if (canManage) {
+					this.bs.removeIndicators(existentLevelInstance);
 				}
 				existentLevelInstance = this.bs.retrieveLevelInstance(existentLevelInstance.getId());
 				this.bs.updateLevelValues(existentLevelInstance);

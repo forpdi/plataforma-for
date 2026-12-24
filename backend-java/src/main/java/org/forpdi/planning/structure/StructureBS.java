@@ -1343,6 +1343,16 @@ public class StructureBS extends HibernateBusiness {
 		}
 	}
 
+	/** Sem isso, um indicador que deixou de ser agregado impediria a exclusão dos que o compunham. */
+	public void removeIndicators(StructureLevelInstance owner) {
+		Criteria criteria = this.dao.newCriteria(AggregateIndicator.class).add(Restrictions.eq("indicator", owner))
+				.add(Restrictions.eq("deleted", false));
+		for (AggregateIndicator indicator : this.dao.findByCriteria(criteria, AggregateIndicator.class)) {
+			indicator.setDeleted(true);
+			this.persist(indicator);
+		}
+	}
+
 	/**
 	 * Salvar as instâncias dos leveis indicador que são agregados a um level
 	 * indicador agregado.
