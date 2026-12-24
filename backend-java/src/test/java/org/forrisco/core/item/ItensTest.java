@@ -6,6 +6,9 @@ import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.tenancy.Transactions;
@@ -13,6 +16,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
 import org.hibernate.LockOptions;
@@ -138,27 +142,43 @@ public class ItensTest {
 		assertEquals(1, ativos(Item.class));
 	}
 
-	/** Outra pessoa salva o mesmo item: enquanto a gravação dela não termina, esta espera. */
-	private void salvarDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
-			Class<?> controller, String metodo, Object pedido) throws Exception {
+	/** O que a outra pessoa faz com o mesmo registro, sem terminar de gravar. */
+	private interface Alteracao {
+		void executar(Session outra);
+	}
+
+	/** Executa a rota enquanto outra pessoa altera o mesmo registro. A rota precisa esperar por ela. */
+	private Resposta durante(SimpleLogicalDeletableEntity dono, Alteracao alteracao, Class<?> controller, String metodo,
+			Object pedido) throws Exception {
 		cenario.novaRequisicao();
 		Session outra = cenario.factory().openSession();
 		outra.beginTransaction();
-		outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
-		outra.persist(campoDaOutra);
+		alteracao.executar(outra);
 		outra.flush();
+		AtomicBoolean esperou = new AtomicBoolean();
 		Thread gravacao = new Thread(() -> {
-			try {
-				Thread.sleep(300);
-			} catch (InterruptedException ex) {
-				Thread.currentThread().interrupt();
+			long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+			while (!esperou.get() && System.nanoTime() < limite) {
+				esperou.set(((Number) outra.createNativeQuery(
+						"select count(*) from information_schema.sessions where blocker_id is not null").uniqueResult()).intValue() > 0);
+				LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
 			}
 			outra.getTransaction().commit();
 			outra.close();
 		});
 		gravacao.start();
-		assertTrue(cenario.executar(controller, metodo, pedido).sucesso());
+		Resposta resposta = cenario.executar(controller, metodo, pedido);
 		gravacao.join();
+		assertTrue("As duas alterações precisam ocorrer ao mesmo tempo", esperou.get());
+		return resposta;
+	}
+
+	private void salvarDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
+			Class<?> controller, String metodo, Object pedido) throws Exception {
+		assertTrue(durante(dono, outra -> {
+			outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
+			outra.persist(campoDaOutra);
+		}, controller, metodo, pedido).sucesso());
 		assertEquals("Só ficam os campos de quem salvou por último", 1, ativos(campoDaOutra.getClass()));
 	}
 
