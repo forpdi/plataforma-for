@@ -40,13 +40,22 @@ public class ScheduledRiskController extends AbstractController {
 			for (Risk risk : this.riskBS.listRiskState(CLOSE_TO_MATURITY)) {
 				long elapsed = System.currentTimeMillis() - this.riskBS.closeToMaturityDate(risk).getTime();
 				if (elapsed > 0 && elapsed < ONE_HOUR_MS) {
-					this.notifyMaturity(risk);
+					this.tryToNotifyMaturity(risk);
 				}
 			}
 			this.success();
 		} catch (Throwable ex) {
 			LOGGER.error("Erro ao verificar o vencimento dos riscos.", ex);
 			this.fail("Erro ao verificar o vencimento dos riscos.");
+		}
+	}
+
+	/** O problema em um risco não pode impedir o aviso dos demais. */
+	private void tryToNotifyMaturity(Risk risk) {
+		try {
+			this.notifyMaturity(risk);
+		} catch (EmailException | RuntimeException ex) {
+			LOGGER.errorf(ex, "Erro ao avisar sobre o vencimento do risco %s.", risk.getId());
 		}
 	}
 

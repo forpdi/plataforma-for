@@ -48,6 +48,8 @@ public class ScheduledRiskControllerTest {
 
 		Date inicio = new Date(System.currentTimeMillis() - 30 * MINUTO
 				- (long) ((30 - CloseToMaturityPeriod.MENSAL.getValue()) * DIA));
+		User exMembro = cenario.usuario("saiu@a.edu.br", AccessLevels.NONE);
+		riscoSemMonitoramento(new Massa(cenario, a, exMembro), inicio); // o primeiro da lista
 		riscoSemMonitoramento(new Massa(cenario, a, ana), inicio);
 		riscoSemMonitoramento(new Massa(cenario, b, bia), inicio);
 

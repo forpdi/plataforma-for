@@ -470,13 +470,38 @@ public class TenantAwareDAO extends HibernateDAO {
 		if (type == Company.class) {
 			allowed = id.equals(this.companyId);
 		} else if (type == User.class) {
-			allowed = this.isMember((Long) id);
+			allowed = this.isMember((Long) id) || this.isAlreadyReferenced((Long) id);
 		} else {
 			allowed = !TenantOwnership.isOwned(type) || this.exists(id, type.asSubclass(Serializable.class)) != null;
 		}
 		if (!allowed) {
 			throw this.violation(type, id);
 		}
+	}
+
+	/**
+	 * Quem saiu da instituição continua nos registros antigos dela, e uma cópia deles mantém
+	 * a pessoa. Só vale para usuários citados em registros já lidos ou incluídos na requisição.
+	 */
+	private boolean isAlreadyReferenced(Long userId) {
+		SessionImplementor session = (SessionImplementor) this.getSession();
+		for (Object entity : this.verified) {
+			ClassMetadata metadata = session.getFactory().getClassMetadata(Hibernate.getClass(entity));
+			Type[] types = metadata.getPropertyTypes();
+			for (int i = 0; i < types.length; i++) {
+				if (types[i].isEntityType() && types[i].getReturnedClass() == User.class && userId.equals(
+						this.identifierOf(session, this.originalValue(session, entity, metadata, i)))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** O valor lido do banco: o atual pode ter sido trocado pela requisição. */
+	private Object originalValue(SessionImplementor session, Object entity, ClassMetadata metadata, int index) {
+		EntityEntry entry = session.getPersistenceContext().getEntry(entity);
+		return entry == null || entry.getLoadedState() == null ? null : entry.getLoadedState()[index];
 	}
 
 	private boolean isMember(Long userId) {

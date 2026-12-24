@@ -135,6 +135,28 @@ public class UnitControllerTest {
 	}
 
 	@Test
+	public void duplicaUnidadeDeQuemJaSaiuDaInstituicao() {
+		User saiu = cenario.usuario("saiu@a.edu.br", AccessLevels.NONE);
+		Unit origem = unidade("origem");
+		origem.setUser(saiu);
+		cenario.dao().persist(origem);
+		Risk risco = risco(origem, "risco");
+		risco.setUser(saiu);
+		cenario.dao().persist(risco);
+
+		Resposta resposta = cenario.como(chefe).executar(UnitController.class, "duplicateUnit", Arrays.asList(origem),
+				plano);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		cenario.novaRequisicao();
+		assertEquals(2, cenario.dao().newCriteria(Risk.class).add(Restrictions.eq("user", saiu)).list().size());
+
+		Unit nova = massa.novo(Unit.class);
+		nova.setUser(cenario.usuario("de-fora@b.edu.br", AccessLevels.NONE));
+		assertFalse("Quem nunca participou não é aceito",
+				cenario.como(chefe).executar(UnitController.class, "save", nova).sucesso());
+	}
+
+	@Test
 	public void duplicarParaPlanoInexistenteNaoCriaNada() {
 		Unit origem = unidade("origem");
 		PlanRisk inexistente = new PlanRisk();
