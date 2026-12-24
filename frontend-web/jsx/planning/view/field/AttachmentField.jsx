@@ -87,7 +87,7 @@ export default React.createClass({
 			</div>
 		);
 		var url = FileStore.url+"/upload";
-		var formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|svg|svgz|"+
+		var formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|"+
 		"pdf|doc|docx|odt|rtf|txt|xml|xlsx|xls|ods|csv|ppt|pptx|ppsx|odp|"+
 		"mp3|wav|wma|ogg|aac|"+
 		"avi|mov|wmv|mp4|flv|mkv|"+
@@ -116,7 +116,7 @@ export default React.createClass({
 			Modal.hide();
 			me.setState({error: resp.message});
 		};
-		var formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd, svg, svgz\n"+
+		var formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd\n"+
 			"Documentos: pdf, doc, docx, odt, rtf, txt, xml, xlsx, xls, ods, csv, ppt, pptx, ppsx, odp\n"+
 			"Áudio: MP3, WAV, WMA, OGG, AAC\n"+
 			"Vídeos: avi, mov, wmv, mp4, flv, mkv\n"+

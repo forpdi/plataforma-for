@@ -71,7 +71,7 @@ export default React.createClass({
         var onFailure = function (resp){
             Modal.hide();
         }
-        var validSamples = "jpg, jpeg, gif, png, svg.";
+        var validSamples = "jpg, jpeg, gif, png.";
         var maxSize = 2;
         Modal.uploadFile(null, title, msg, url, fileType, typesBlocked, onSuccess.bind(this), onFailure, validSamples, maxSize);
     },

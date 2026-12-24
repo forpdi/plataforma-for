@@ -386,8 +386,8 @@ export default React.createClass({
 
 		const formatsBlocked = "(exe*)";
 		const maxSize = 2;
-		const formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd, svg, svgz, Documentos: pdf\n";
-		const formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|svg|svgz|pdf";
+		const formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd, Documentos: pdf\n";
+		const formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|pdf";
 
 		Modal.uploadFile(
 			{},

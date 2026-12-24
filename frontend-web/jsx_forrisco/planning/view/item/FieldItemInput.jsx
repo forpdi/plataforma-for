@@ -89,12 +89,12 @@ export default React.createClass({
 
 		var formatsBlocked = "(exe*)";
 		var maxSize = 2;
-		var formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd, svg, svgz, Documentos: pdf\n"
+		var formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd, Documentos: pdf\n"
 			//+", doc, docx, odt, rtf, txt, xml, xlsx, xls, ods, csv, ppt, pptx, ppsx, odp\n"
 			//+"Áudio: MP3, WAV, WMA, OGG, AAC\n"
 			//+"Vídeos: avi, mov, wmv, mp4, flv, mkv\n"
 			//+"Arquivos: zip, rar, 7z, tar, tar.gz, tar.bz2\n";
-		var formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|svg|svgz|pdf"
+		var formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|pdf"
 		//+"|doc|docx|odt|rtf|txt|xml|xlsx|xls|ods|csv|ppt|pptx|ppsx|odp|"+
 		//"mp3|wav|wma|ogg|aac|"+
 		//"avi|mov|wmv|mp4|flv|mkv|"+

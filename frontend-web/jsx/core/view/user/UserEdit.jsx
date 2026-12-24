@@ -492,7 +492,7 @@ export default React.createClass({
 				Modal.hide();
 				me.setState({ error: resp.message });
 			},
-			"jpg, jpeg, gif, png, svg."
+			"jpg, jpeg, gif, png."
 		);
 	},
 

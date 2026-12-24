@@ -280,7 +280,7 @@ export default React.createClass({
 				alert(resp.message);
 				me.setState({error: resp.message});
 			},
-			"jpg, jpeg, gif, png, svg."
+			"jpg, jpeg, gif, png."
 		);
 	},
 
