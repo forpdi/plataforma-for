@@ -231,6 +231,7 @@ public class BudgetTest {
 		StructureLevelInstance copia = cenario.dao().exists(nivel.getId(), StructureLevelInstance.class);
 		cenario.como(gerente);
 		assertTrue(cenario.executarBS(StructureBS.class).duplicateAttributeInstance(copia, copia));
+		cenario.executarBS(BudgetBS.class).settlePlan(massa.um(PlanMacro.class));
 		assertSaldo(-200, 2, elemento);
 		assertTrue(atualizar(orcamento, elemento, 600.0, null).sucesso());
 		assertTrue(atualizar(orcamento, elemento, 500.0, null).sucesso());
@@ -269,6 +270,19 @@ public class BudgetTest {
 	private Long ultimoOrcamento() {
 		cenario.novaRequisicao();
 		return (Long) cenario.dao().newCriteria(Budget.class).setProjection(Projections.max("id")).uniqueResult();
+	}
+
+	@Test
+	public void copiarOPdiDescontaOsOrcamentosDaCopia() {
+		massa.com("Attribute.type", BudgetField.class.getCanonicalName()).um(Attribute.class);
+		Long elemento = elemento("Bolsas", "1000");
+		criado(elemento, "300");
+		cenario.como(cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN));
+		PlanMacro copia = massa.novo(PlanMacro.class);
+		copia.setId(massa.um(PlanMacro.class).getId());
+		Resposta resposta = cenario.executar(PlanController.class, "duplicate", copia, true, true, false, false);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertSaldo(400, 2, elemento);
 	}
 
 	/** Copiar ou importar um PDI e depois excluí-lo não pode prender o saldo. */

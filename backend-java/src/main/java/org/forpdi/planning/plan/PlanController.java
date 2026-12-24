@@ -270,7 +270,7 @@ public class PlanController extends AbstractController {
 			this.transactions.run(() -> {
 				existent.setDeleted(true);
 				this.bs.persist(existent);
-				this.budgetBS.releasePlan(existent);
+				this.budgetBS.settlePlan(existent);
 			});
 			this.success();
 		} catch (Throwable e) {
@@ -676,6 +676,7 @@ public class PlanController extends AbstractController {
 							&& !this.bs.duplicatePlanLevel(existent, copy[0], sbs, keepPlanContent)) {
 						throw new BusinessRuleException("Não foi possível duplicar os níveis do plano.");
 					}
+					this.budgetBS.settlePlan(copy[0]);
 					if (Boolean.TRUE.equals(keepDocSection)
 							&& !this.dbs.duplicateDocument(existent, copy[0], keepDocContent)) {
 						throw new BusinessRuleException("Não foi possível duplicar as seções do documento.");

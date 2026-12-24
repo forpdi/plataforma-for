@@ -53,7 +53,6 @@ import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.actionplan.ActionPlan;
 import org.forpdi.planning.fields.attachment.Attachment;
 import org.forpdi.planning.fields.budget.Budget;
-import org.forpdi.planning.fields.budget.BudgetBS;
 import org.forpdi.planning.fields.budget.BudgetDTO;
 import org.forpdi.planning.fields.schedule.Schedule;
 import org.forpdi.planning.fields.table.TableFields;
@@ -1224,7 +1223,6 @@ public class StructureBS extends HibernateBusiness {
 						budgetCopy.setCommitted(budget.getCommitted());
 						budgetCopy.setRealized(budget.getRealized());
 						this.persist(budgetCopy);
-						this.dao.execute(session -> BudgetBS.settle(session, budgetCopy.getBudgetElement()));
 					}
 				} else if (attribute.getType().equals(ActionPlanField.class.getCanonicalName())) {
 					PaginatedList<ActionPlan> list = this.fieldsBS.listActionPlansByInstance(instance);

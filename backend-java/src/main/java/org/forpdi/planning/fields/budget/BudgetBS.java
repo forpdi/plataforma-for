@@ -237,8 +237,8 @@ public class BudgetBS extends HibernateBusiness {
 		session.persist(element);
 	}
 
-	/** Devolve o saldo usado por um PDI que acabou de ser excluído. */
-	public void releasePlan(PlanMacro macro) {
+	/** Refaz os saldos usados por um PDI que acabou de ser copiado ou excluído. */
+	public void settlePlan(PlanMacro macro) {
 		this.dao.execute(session -> {
 			Criteria criteria = session.createCriteria(Budget.class).add(Restrictions.eq("deleted", false))
 					.createAlias("levelInstance", "level").createAlias("level.plan", "plan")
