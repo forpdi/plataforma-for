@@ -587,6 +587,7 @@ public class DocumentBS extends HibernateBusiness {
 				DocumentSection copy = new DocumentSection();
 				copy.setDocument(docCopy);
 				copy.setLeaf(section.isLeaf());
+				copy.setPreTextSection(section.isPreTextSection());
 				copy.setName(section.getName());
 				if (section.getParent() == null)
 					copy.setParent(null);
