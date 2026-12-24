@@ -85,7 +85,7 @@ public class RiskController extends AbstractController {
 			});
 			
 			if(this.domain != null) {
-				this.riskBS.sendUserLinkedToRiskNoktification(risk, unit, this.domain.getBaseUrl());
+				this.riskBS.sendUserLinkedToRiskNoktification(risk, user, unit, this.domain.getBaseUrl());
 			}
 			this.success(risk);
 		} catch (Throwable e) {

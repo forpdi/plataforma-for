@@ -16,6 +16,7 @@ import org.forpdi.core.company.CompanyDomain;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationType;
+import org.forpdi.core.user.User;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.CriteriaCompanyFilter;
@@ -1193,15 +1194,15 @@ public class RiskBS extends HibernateBusiness {
 		return new Date(time);
 	}
 
-	public void sendUserLinkedToRiskNoktification(Risk risk, Unit unit, String baseUrl) throws EmailException {
+	public void sendUserLinkedToRiskNoktification(Risk risk, User user, Unit unit, String baseUrl) throws EmailException {
 		String url = baseUrl + "/#/forrisco/plan-risk/" + unit.getPlanRisk().getId() + "/unit/" + unit.getId()
 				+ "/risk/" + risk.getId() + "/info";
 
 		String text = String.format("Você foi vinculado como responsável pelo risco %s no ForRisco", risk.getName());
 
 		this.notificationBS.sendNotification(NotificationType.FORRISCO_USER_LINKED_TO_RISK, text, null,
-				risk.getUser().getId(), url);
+				user.getId(), url);
 		this.notificationBS.sendNotificationEmail(NotificationType.FORRISCO_USER_LINKED_TO_RISK, text, "",
-				risk.getUser(), url);
+				user, url);
 	}
 }

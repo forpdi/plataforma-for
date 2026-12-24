@@ -3,6 +3,12 @@ package org.forrisco.risk;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.jobs.NotificationEmail;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -70,5 +76,30 @@ public class RiskBSTest {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertEquals(resposta.toString(), total, resposta.json().get("total").getAsInt());
 		assertEquals(resposta.toString(), total, resposta.json().getAsJsonArray("data").size());
+	}
+
+	/** A tela manda só o id da pessoa. */
+	@Test
+	public void responsavelPeloRiscoRecebeOEmail() throws Exception {
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		Company a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		User ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		Massa massa = new Massa(cenario, a, gerente);
+		massa.um(RiskLevel.class);
+		Risk risco = massa.novo(Risk.class);
+		User somenteOId = new User();
+		somenteOId.setId(ana.getId());
+		risco.setUser(somenteOId);
+		risco.setActivities(new PaginatedList<>(new ArrayList<>(), 0L));
+		risco.setProcesses(new PaginatedList<>(new ArrayList<>(), 0L));
+		risco.setStrategies(new PaginatedList<>(new ArrayList<>(), 0L));
+		cenario.como(gerente);
+		Resposta resposta = cenario.executar(RiskController.class.getMethod("save", Risk.class), risco);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(fila).add(email.capture());
+		assertEquals("ana@a.edu.br", email.getValue().getEmail());
 	}
 }
