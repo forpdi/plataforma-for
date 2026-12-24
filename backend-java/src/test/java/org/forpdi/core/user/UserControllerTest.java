@@ -601,6 +601,26 @@ public class UserControllerTest {
 				"{\"user\":{\"id\":" + chefe.getId() + ",\"name\":\"Ana\",\"email\":\"chefe@a.edu.br\"}}"));
 	}
 
+	/** A recusa revela que o e-mail existe, mesmo em outra instituição. */
+	@Test
+	public void perfilNaoServeParaDescobrirQuemTemCadastro() {
+		cenario.como(colaborador);
+		String proprio = "{\"user\":{\"name\":\"Ana\",\"email\":\"ana@a.edu.br\"}}";
+		String alheio = "{\"user\":{\"name\":\"Ana\",\"email\":\"bia@b.edu.br\"}}";
+		for (int i = 0; i < 20; i++) {
+			assertTrue("Salvar o perfil não conta", cenario.enviarJson(CONTROLLER, "updateProfile", proprio).sucesso());
+		}
+		for (int i = 0; i < 10; i++) {
+			assertTrue(cenario.enviarJson(CONTROLLER, "updateProfile", alheio).corpo().contains("E-MAIL"));
+		}
+		for (String pedido : new String[] { alheio, proprio }) {
+			Resposta resposta = cenario.enviarJson(CONTROLLER, "updateProfile", pedido);
+			assertTrue(resposta.toString(), resposta.corpo().contains("Muitas tentativas"));
+		}
+		cenario.como(chefe);
+		assertTrue(cenario.enviarJson(CONTROLLER, "updateProfile", proprio.replace("ana@", "chefe@")).sucesso());
+	}
+
 	@Test
 	public void fotoSoAceitaArquivoEnviadoAoSistema() {
 		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", "/tmp").parametroDeContexto("ARQUIVO_DOWNLOAD_FORPDI", "/upload");

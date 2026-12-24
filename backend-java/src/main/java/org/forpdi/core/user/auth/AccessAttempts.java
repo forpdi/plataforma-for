@@ -24,6 +24,7 @@ public class AccessAttempts {
 	private static final int MAX_FAILURES_PER_IP = 100;
 	/** Alto o bastante para que terceiros não bloqueiem a conta com facilidade. */
 	private static final int MAX_FAILURES_PER_ACCOUNT = 50;
+	private static final int MAX_DUPLICATES_PER_ACCOUNT = 10;
 	private static final int MAX_RECOVERIES_PER_IP = 20;
 	private static final int MAX_RECOVERIES_PER_ACCOUNT = 3;
 
@@ -60,6 +61,20 @@ public class AccessAttempts {
 		this.limiter.reset("login:" + ip + ":" + account);
 		this.limiter.release("login-ip:" + ip);
 		this.limiter.release("login-conta:" + account);
+	}
+
+	/**
+	 * A recusa de um e-mail, CPF ou celular repetido revela que ele está cadastrado.
+	 *
+	 * @return false se a pessoa já recebeu recusas demais
+	 */
+	public boolean startProfileChange(User user) {
+		return this.limiter.tryAcquire("perfil:" + user.getId(), MAX_DUPLICATES_PER_ACCOUNT, LOGIN_WINDOW);
+	}
+
+	/** Os dados não eram de outra pessoa: a tentativa reservada não conta. */
+	public void profileChangeAccepted(User user) {
+		this.limiter.release("perfil:" + user.getId());
 	}
 
 	/** @return false se algum limite de pedidos de recuperação de senha foi atingido */

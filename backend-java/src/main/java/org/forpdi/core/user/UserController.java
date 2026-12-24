@@ -250,7 +250,14 @@ public class UserController extends AbstractController {
 			User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
 			boolean changePassword = passwordCurrent != null && passwordNew != null && passwordNewTo != null;
 			boolean changeEmail = !existent.getEmail().equalsIgnoreCase(user.getEmail());
+			if (!this.attempts.startProfileChange(existent)) {
+				this.fail("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+				return;
+			}
 			String error = this.duplicatedField(user, existent);
+			if (error == null) {
+				this.attempts.profileChangeAccepted(existent);
+			}
 			if (error == null && changeEmail && GeneralUtils.isEmpty(passwordCurrent)) {
 				error = "Informe a senha atual para trocar o e-mail.";
 			}
