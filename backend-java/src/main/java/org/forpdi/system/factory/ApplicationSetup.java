@@ -122,6 +122,7 @@ public class ApplicationSetup {
 		new LegacyPercentages(dao).upgrade();
 		BudgetBS.settleAll(dao);
 		new BorrowedIndicators(dao).report();
+		new CrossedLinks(dao).report();
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();

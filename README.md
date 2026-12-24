@@ -195,7 +195,7 @@ docker compose build
 # comando termina com erro: veja o motivo em "docker compose logs forpdi-backend" e rode de novo.
 docker compose up -d --wait forpdi-backend
 
-docker compose logs forpdi-backend | grep -iE "anexo|arquivo|agregado|estrutura"
+docker compose logs forpdi-backend | grep -iE "anexo|arquivo|agregado|estrutura|vínculo"
 ```
 
 Confira o log **antes de liberar o acesso**. A última linha precisa ser "Nenhum anexo antigo continua na pasta pública". Se não for, as imagens que restaram lá abririam sem login: corrija a causa, rode `docker compose restart forpdi-backend` e confira de novo.
@@ -232,6 +232,7 @@ Na primeira inicialização:
 - Processos, estruturas e anexos sem instituição são associados à que os utiliza. **Um anexo que ninguém utiliza deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 - Na versão antiga, quem enviava um anexo no ForRisco com o nome de um já existente recebia o existente, mesmo que fosse de outra instituição, e o próprio arquivo não era gravado. Cada instituição continua abrindo o que já abria, e o log diz quais são esses anexos: **confira o conteúdo em cada uma** e envie o arquivo certo se for preciso.
 - Os anexos de um plano importado de outra instituição só abrem na original. O log diz quais são.
+- O log também aponta os vínculos entre registros de instituições diferentes, que só a API permitia criar e que agora impedem abrir algumas telas.
 
 Confira também:
 
