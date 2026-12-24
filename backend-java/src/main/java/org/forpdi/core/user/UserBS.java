@@ -244,11 +244,22 @@ public class UserBS extends HibernateBusiness {
 	/** Reaproveita o cadastro de um usuário excluído, sem manter o acesso anterior. */
 	private void resetAccount(User user) {
 		this.revokeAllTokens(user);
+		this.clearPersonalData(user);
 		user.setDeleted(false);
 		user.setActive(false);
 		user.setPassword(null);
 		user.setPasswordCompany(User.OWN_PASSWORD);
 		user.setAccessLevel(AccessLevels.NONE.getLevel());
+	}
+
+	/** Outra instituição pode reaproveitar a conta excluída e não deve herdar estes dados. */
+	private void clearPersonalData(User user) {
+		user.setCpf(null);
+		user.setCellphone(null);
+		user.setPhone(null);
+		user.setBirthdate(null);
+		user.setDepartment(null);
+		user.setPicture(null);
 	}
 
 	/** Vincula o usuário à instituição atual, se ainda não participar dela. */
@@ -276,8 +287,7 @@ public class UserBS extends HibernateBusiness {
 		if (this.countCompanies(user) == 0 && user.getAccessLevel() < AccessLevels.SYSTEM_ADMIN.getLevel()) {
 			user.setDeleted(true);
 			user.setInviteToken(null);
-			user.setCellphone(null);
-			user.setCpf(null);
+			this.clearPersonalData(user);
 			this.dao.persist(user);
 			this.revokeAllTokens(user);
 		}

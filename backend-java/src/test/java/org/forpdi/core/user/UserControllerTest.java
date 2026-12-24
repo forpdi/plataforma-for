@@ -366,6 +366,29 @@ public class UserControllerTest {
 		assertTrue(cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()).corpo().contains(deFora.getCpf()));
 	}
 
+	@Test
+	public void contaExcluidaNaoLevaOsDadosPessoaisParaOutraInstituicao() {
+		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
+		User chefeDeB = cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN);
+		deFora.setPhone("(35) 3000-0000");
+		deFora.setDepartment("Reitoria");
+		deFora.setBirthdate(BrazilianDate.parse("01/01/1980"));
+		cenario.salvar(deFora);
+		cenario.em(dominioB).como(chefeDeB);
+		assertTrue(cenario.executar(CONTROLLER, "removeUser", deFora.getId()).sucesso());
+		User excluida = ler(deFora);
+		assertTrue(excluida.isDeleted());
+		assertNull(excluida.getPhone());
+		assertNull(excluida.getBirthdate());
+
+		excluida.setPhone("(35) 3000-0000"); // excluída por uma versão anterior
+		cenario.salvar(excluida);
+		cenario.em(dominioA).como(chefe);
+		Resposta convite = cenario.executar(CONTROLLER, "save", "Bia", deFora.getEmail(), 15);
+		assertTrue(convite.toString(), convite.sucesso());
+		assertFalse(convite.corpo(), convite.corpo().contains("3000-0000"));
+	}
+
 	private void assertDadosOmitidos(Resposta resposta) {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertTrue(resposta.corpo().contains(deFora.getEmail()));
