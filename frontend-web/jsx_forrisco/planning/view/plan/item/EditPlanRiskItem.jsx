@@ -217,7 +217,7 @@ export default React.createClass({
 			return;
 		}
 
-		const formData = new FormData(event.target.form);
+		const formData = new FormData(event.target.form || event.target);
 
 		if (formData.get('description') === '') {
 			this.context.toastr.addAlertError(Messages.get("label.error.form"));
