@@ -350,17 +350,25 @@ public class FieldsController extends AbstractController {
 				this.fail("Tabela não existente.");
 				return;
 			}
-			tableFields.getTableStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
-			for (TableStructure structure : tableFields.getTableStructures()) {
-				TableStructure structure2 = new TableStructure();
-				structure2.setDeleted(false);
-				structure2.setInTotal(structure.isInTotal());
-				structure2.setLabel(structure.getLabel());
-				structure2.setType(structure.getType());
-				structure2.setTableFields(tableFields);
-				this.bs.persist(structure2);
-				structure.setId(structure2.getId());
+			// A tela não diz se a tabela é de um documento ou de um nível: o dono vem do banco.
+			TableFields existent = this.bs.retrieveTableFields(tableFields.getId());
+			if (existent == null) {
+				this.fail("Tabela não existente.");
+				return;
 			}
+			tableFields.getTableStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
+			this.transactions.run(() -> {
+				for (TableStructure structure : tableFields.getTableStructures()) {
+					TableStructure structure2 = new TableStructure();
+					structure2.setDeleted(false);
+					structure2.setInTotal(structure.isInTotal());
+					structure2.setLabel(structure.getLabel());
+					structure2.setType(structure.getType());
+					structure2.setTableFields(existent);
+					this.bs.persist(structure2);
+					structure.setId(structure2.getId());
+				}
+			});
 			this.success(tableFields);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -619,15 +627,22 @@ public class FieldsController extends AbstractController {
 				this.fail("Cronograma não existente.");
 				return;
 			}
-			schedule.getScheduleStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
-			for (ScheduleStructure structure : schedule.getScheduleStructures()) {
-				ScheduleStructure structure2 = new ScheduleStructure();
-				structure2.setDeleted(false);
-				structure2.setLabel(structure.getLabel());
-				structure2.setSchedule(schedule);
-				structure2.setType(structure.getType());
-				this.bs.persist(structure2);
+			Schedule existent = this.bs.retrieveSchedule(schedule.getId());
+			if (existent == null) {
+				this.fail("Cronograma não existente.");
+				return;
 			}
+			schedule.getScheduleStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
+			this.transactions.run(() -> {
+				for (ScheduleStructure structure : schedule.getScheduleStructures()) {
+					ScheduleStructure structure2 = new ScheduleStructure();
+					structure2.setDeleted(false);
+					structure2.setLabel(structure.getLabel());
+					structure2.setSchedule(existent);
+					structure2.setType(structure.getType());
+					this.bs.persist(structure2);
+				}
+			});
 			this.success(schedule);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);

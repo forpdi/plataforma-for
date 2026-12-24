@@ -10,6 +10,7 @@ import java.util.function.Function;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.types.TextField;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.document.DocumentController;
@@ -20,6 +21,7 @@ import org.forpdi.planning.fields.table.TableFields;
 import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -33,12 +35,13 @@ public class TiposDeCampoTest {
 	public Cenario cenario = new Cenario();
 
 	private Massa massa;
+	private User gerente;
 
 	@Before
 	public void preparar() {
 		Company a = cenario.instituicao("A");
 		cenario.em(cenario.dominio(a, "a.edu.br"));
-		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
 		massa = new Massa(cenario, a, gerente);
 		cenario.como(gerente);
 	}
@@ -93,5 +96,48 @@ public class TiposDeCampoTest {
 			cronograma.setScheduleStructures(Arrays.asList(valida, outra));
 			return cenario.executar(FieldsController.class, "saveScheduleStructures", cronograma).status();
 		});
+	}
+
+	/** As colunas de um campo do documento, como a tela envia: sem dizer que a tabela é de um documento. */
+	@Test
+	public void colunasDeUmCampoDoDocumentoComOutraInstituicaoNoSistema() {
+		Massa deB = outraInstituicao();
+		DocumentAttribute campo = massa.um(DocumentAttribute.class);
+		assertEquals("Os ids dos campos de documento e de nível coincidem", campo.getId(), deB.um(Attribute.class).getId());
+		TableFields tabela = massa.novo(TableFields.class);
+		tabela.setAttributeId(campo.getId());
+		tabela.setIsDocument(true);
+		cenario.salvar(tabela);
+		Schedule cronograma = massa.novo(Schedule.class);
+		cronograma.setAttributeId(campo.getId());
+		cronograma.setIsDocument(true);
+		cenario.salvar(cronograma);
+		cenario.como(gerente);
+
+		String colunas = "[{\"label\":\"Coluna\",\"type\":\"" + TEXTO + "\"}]";
+		Resposta resposta = cenario.enviarJson(FieldsController.class, "saveTableColumns", "{\"tableFields\":{\"id\":" + tabela.getId()
+				+ ",\"tableStructures\":" + colunas + ",\"attributeId\":" + campo.getId() + "}}");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(1, gravados(TableStructure.class));
+		cenario.como(gerente);
+		resposta = cenario.enviarJson(FieldsController.class, "saveScheduleStructures", "{\"schedule\":{\"id\":" + cronograma.getId()
+				+ ",\"scheduleStructures\":" + colunas + ",\"attributeId\":" + campo.getId() + "}}");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals(1, gravados(ScheduleStructure.class));
+	}
+
+	@Test
+	public void colunasSoSaoGravadasNaPropriaInstituicao() {
+		Massa deB = outraInstituicao();
+		TableFields tabela = deB.um(TableFields.class);
+		tabela.setTableStructures(Arrays.asList(coluna(TEXTO)));
+		cenario.como(gerente);
+		assertEquals(400, cenario.executar(FieldsController.class, "saveTableColumns", tabela).status());
+		assertEquals(0, gravados(TableStructure.class));
+	}
+
+	private Massa outraInstituicao() {
+		Company b = cenario.instituicao("B");
+		return new Massa(cenario, b, cenario.membro("gerente@b.edu.br", b, AccessLevels.MANAGER));
 	}
 }
