@@ -467,7 +467,9 @@ public class UserControllerTest {
 
 		definirSenha(colaborador, "senha-atual");
 		cenario.como(colaborador);
-		assertRecusada(trocarEmail("vitima@a.edu.br", "senha-atual"));
+		Resposta parecido = trocarEmail("vitima@a.edu.br", "senha-atual");
+		assertRecusada(parecido);
+		assertTrue(parecido.toString(), parecido.corpo().contains("E-MAIL já está cadastrado"));
 		assertRecusada(trocarEmail("vítima@a.edu.br", "senha-atual"));
 		assertTrue("Pode corrigir os acentos do próprio e-mail", trocarEmail("aná@a.edu.br", "senha-atual").sucesso());
 	}
