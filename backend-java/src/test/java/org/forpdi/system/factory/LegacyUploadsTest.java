@@ -561,6 +561,17 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void aVersaoQueEhAUnicaDeOutroNomeFicaComEle() throws Exception {
+		Files.setLastModifiedTime(arquivo("relatório.pdf", StandardCharsets.UTF_8, "de X"), FileTime.fromMillis(1000));
+		arquivo("relatõrio.pdf", StandardCharsets.US_ASCII, "de Y");
+		Archive x = anexoDoForRisco("relatório.pdf", a);
+		Archive y = anexoDoForRisco("relatõrio.pdf", a);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		assertEquals("de X", conteudo(ler(x)));
+		assertEquals("de Y", conteudo(ler(y)));
+	}
+
+	@Test
 	public void fotoEAnexoQueSeConfundemImpedemALiberacao() throws Exception {
 		Path oAnexo = arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
 		arquivo("médico.png", StandardCharsets.US_ASCII, "foto");

@@ -164,8 +164,17 @@ class LegacyUploads {
 		List<LegacyFile> missing = new ArrayList<>();
 		Map<String, LegacyFile> spares = new LinkedHashMap<>();
 		Map<String, Set<Long>> owners = new HashMap<>();
+		Set<String> single = new HashSet<>();
 		for (LegacyFile record : cited) {
 			List<String> names = this.namesOnDisk(record.name);
+			if (names.size() == 1) {
+				single.addAll(names);
+			}
+		}
+		for (LegacyFile record : cited) {
+			List<String> names = this.namesOnDisk(record.name);
+			// A versão que é a única de outro nome deve ser dele, mesmo sendo a mais nova.
+			names.sort(Comparator.comparing(single::contains));
 			if (names.isEmpty()) {
 				missing.add(record);
 				continue;
