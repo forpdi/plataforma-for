@@ -26,6 +26,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.mockito.Mockito;
 
 public class LegacyUploadsTest {
 
@@ -60,8 +61,12 @@ public class LegacyUploadsTest {
 	}
 
 	private void mover() {
+		this.mover(new FileStorage(publica.getPath()));
+	}
+
+	private void mover(FileStorage publicados) {
 		cenario.novaRequisicao();
-		new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), new FileStorage(privada.getPath())).move();
+		new LegacyUploads(cenario.dao(), publicados, new FileStorage(privada.getPath())).move();
 		cenario.novaRequisicao();
 	}
 
@@ -148,6 +153,19 @@ public class LegacyUploadsTest {
 		assertArrayEquals(new String[0], publica.list());
 		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(doPlano)));
 		assertEquals("levelinstance-5_0.pdf", conteudo(cenario.dao().exists(doForRisco.getId(), Archive.class)));
+	}
+
+	@Test
+	public void semPermissaoNaPastaPublicaNadaMudaAteAProximaInicializacao() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		FileStorage bloqueada = Mockito.spy(new FileStorage(publica.getPath()));
+		Mockito.doReturn(false).when(bloqueada).canDelete();
+		mover(bloqueada);
+		assertEquals("/upload/levelinstance-5_0.pdf", ler(anexo).getFileLink());
+		assertEquals(0, privada.list().length);
+		mover();
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(anexo)));
 	}
 
 	@Test

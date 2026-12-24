@@ -172,6 +172,11 @@ public class FileStorage {
 		return storedName;
 	}
 
+	/** Apagar um arquivo exige permissão na pasta, e não nele. */
+	public boolean canDelete() {
+		return Files.isWritable(this.baseDir.toPath()) || !this.baseDir.exists();
+	}
+
 	public boolean delete(String storedName) throws IOException {
 		return Files.deleteIfExists(this.resolve(storedName).toPath());
 	}

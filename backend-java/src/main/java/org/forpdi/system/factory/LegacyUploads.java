@@ -55,6 +55,15 @@ class LegacyUploads {
 
 	void move() {
 		Map<String, LegacyFile> files = this.legacyFiles();
+		if (files.isEmpty()) {
+			return;
+		}
+		if (!this.published.canDelete()) {
+			// Depois de copiado, o arquivo não entraria mais na busca e ficaria público para sempre.
+			LOG.error("Os anexos antigos continuam na pasta pública, porque o sistema não tem permissão para"
+					+ " alterá-la. Corrija a permissão e reinicie.");
+			return;
+		}
 		int missing = 0;
 		for (Map.Entry<String, LegacyFile> entry : files.entrySet()) {
 			try {
