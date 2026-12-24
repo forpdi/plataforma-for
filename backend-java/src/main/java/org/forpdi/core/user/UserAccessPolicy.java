@@ -10,6 +10,7 @@ import org.forpdi.core.user.auth.UserSession;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
 import org.forpdi.core.user.authz.PermissionFactory;
+import org.forpdi.core.user.authz.UserPermission;
 
 /**
  * Decide o que o usuário autenticado pode fazer com a conta de outro usuário.
@@ -72,13 +73,25 @@ public class UserAccessPolicy {
 		return link != null && link.getAccessLevel() <= this.session.getAccessLevel();
 	}
 
-	/** Dados pessoais, senha e exclusão, que têm efeito em todas as instituições. */
+	/**
+	 * Dados pessoais e senha, que têm efeito em todas as instituições. Quem define a senha de
+	 * uma conta pode entrar com ela, por isso não alcança quem tem permissões que ele não tem.
+	 */
 	public boolean canEditAccount(User target) {
 		if (target == null || target.isDeleted()) {
 			return false;
 		}
-		return this.isSelf(target) || this.isSystemAdmin()
-				|| (this.canManage(target) && this.bs.countCompanies(target) == 1);
+		return this.isSelf(target) || this.isSystemAdmin() || (this.canManage(target)
+				&& this.bs.countCompanies(target) == 1 && this.hasAllPermissionsOf(target));
+	}
+
+	private boolean hasAllPermissionsOf(User target) {
+		for (UserPermission permission : this.bs.retrievePermissions(target)) {
+			if (!this.canGrantPermission(permission.getPermission())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Pertence à instituição atual, sem considerar o nível. */

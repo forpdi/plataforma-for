@@ -53,7 +53,7 @@ public class UserController extends AbstractController {
 
 	private static final int MAX_IMPORTED_USERS = 500;
 	private static final String ACCOUNT_DENIED =
-			"Este usuário também pertence a outra instituição. Só ele pode alterar os próprios dados.";
+			"Só o próprio usuário pode alterar esta conta: ela pertence a outra instituição ou tem mais permissões que a sua.";
 
 	@Inject
 	@Current

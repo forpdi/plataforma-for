@@ -164,6 +164,23 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void senhaDeQuemTemMaisPermissoesNaoEhAlterada() {
+		cenario.conceder(colaborador, a, ManageUsersPermission.class);
+		User outro = cenario.membro("leo@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.como(colaborador);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(outro, 15, "senha-nova-1")).sucesso());
+
+		String senha = ler(outro).getPassword();
+		cenario.conceder(outro, a, ExportDataPermission.class);
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(outro, 15, "senha-nova-2")));
+		assertRecusada(cenario.executar(CONTROLLER, "updateUserField", outro.getId(), "name", "X"));
+		assertEquals(senha, ler(outro).getPassword());
+
+		cenario.como(chefe);
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(outro, 15, "senha-nova-2")).sucesso());
+	}
+
+	@Test
 	public void cadastrarEmailExistenteNaoTrocaASenha() {
 		User gravada = ler(deFora);
 		String hash = PasswordHasher.hash("senha-da-bia");
