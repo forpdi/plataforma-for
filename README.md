@@ -145,11 +145,45 @@ Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. C
 
 Esta versão troca a plataforma inteira e corrige falhas de segurança que atingem todas as anteriores.
 
-1. Faça backup do banco e das pastas de arquivos.
+### Instalação feita com Docker
+
+O banco antigo ficava em um volume sem nome, que o novo `docker-compose.yml` **não** reaproveita. Se você só atualizar o código, o sistema sobe vazio. Copie os dados antes, com a versão antiga no ar. As cópias têm dados pessoais, então ficam fora da pasta do código:
+
+```shell
+docker compose exec -T forpdi-database sh -c \
+  'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction plataformafor' > ../banco.sql
+tail -1 ../banco.sql   # precisa mostrar "-- Dump completed"
+
+# Se alguma destas pastas não existir, não há arquivos dela para copiar.
+docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -cf - . > ../imagens.tar
+docker compose exec -T forpdi-backend tar -C /var/forpdi/files -cf - . > ../arquivos.tar
+
+docker compose stop
+```
+
+Atualize o código, crie o `.env` como em [Instalação com Docker](#instalação-com-docker) e restaure:
+
+```shell
+docker compose up -d --wait forpdi-database
+docker compose exec -T forpdi-database sh -c \
+  'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco.sql
+
+docker compose up -d --build
+docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
+docker compose exec -T forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
+```
+
+Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
+
+### Instalação sem Docker
+
+1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
 2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima e feche as portas 8009, 8080, 9990 e 3306 para a rede.
 5. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
+
+### O que muda
 
 Na primeira inicialização:
 
