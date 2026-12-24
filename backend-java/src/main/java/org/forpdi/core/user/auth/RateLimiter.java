@@ -37,13 +37,17 @@ public class RateLimiter {
 	/** Devolve uma tentativa reservada que não deve contar. */
 	public synchronized void release(String key) {
 		Window window = this.windows.get(key);
-		if (window != null && window.count > 0) {
-			window.count--;
+		if (window != null && --window.count <= 0) {
+			this.windows.remove(key);
 		}
 	}
 
 	public synchronized void reset(String key) {
 		this.windows.remove(key);
+	}
+
+	synchronized int size() {
+		return this.windows.size();
 	}
 
 	/** Descarta as janelas vencidas e, se ainda não houver espaço, as mais antigas. */

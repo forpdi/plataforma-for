@@ -36,11 +36,11 @@ public class AccessAttempts {
 		User user = this.bs.existsByEmail(email);
 		String ip = this.request.getRemoteAddr();
 		String account = accountKey(user, email);
-		if (!this.limiter.tryAcquire("login:" + ip + ":" + account, MAX_FAILURES_PER_ACCOUNT_AND_IP, LOGIN_WINDOW)) {
+		if (!this.limiter.tryAcquire("login-ip:" + ip, MAX_FAILURES_PER_IP, LOGIN_WINDOW)) {
 			return false;
 		}
-		if (!this.limiter.tryAcquire("login-ip:" + ip, MAX_FAILURES_PER_IP, LOGIN_WINDOW)) {
-			this.limiter.release("login:" + ip + ":" + account);
+		if (!this.limiter.tryAcquire("login:" + ip + ":" + account, MAX_FAILURES_PER_ACCOUNT_AND_IP, LOGIN_WINDOW)) {
+			this.limiter.release("login-ip:" + ip);
 			return false;
 		}
 		// Tentativas de terceiros não podem bloquear quem já usa a conta neste endereço.

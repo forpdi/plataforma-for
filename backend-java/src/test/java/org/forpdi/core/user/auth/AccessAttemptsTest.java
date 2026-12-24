@@ -24,11 +24,12 @@ public class AccessAttemptsTest {
 	@Rule
 	public Cenario cenario = new Cenario();
 
+	private final RateLimiter limites = new RateLimiter();
 	private User ana;
 
 	@Before
 	public void preparar() {
-		cenario.fixar(RateLimiter.class, new RateLimiter());
+		cenario.fixar(RateLimiter.class, limites);
 		ana = cenario.usuario("ana@a.edu.br", AccessLevels.NONE);
 	}
 
@@ -67,10 +68,23 @@ public class AccessAttemptsTest {
 	}
 
 	@Test
+	public void ipBloqueadoNaoOcupaMemoriaComNovosEmails() {
+		for (int i = 0; i < 100; i++) {
+			assertTrue(tentar("pessoa" + i + "@a.edu.br"));
+		}
+		int ocupado = limites.size();
+		for (int i = 100; i < 300; i++) {
+			assertFalse(tentar("pessoa" + i + "@a.edu.br"));
+		}
+		assertEquals(ocupado, limites.size());
+	}
+
+	@Test
 	public void acertarASenhaDevolveATentativa() {
 		for (int i = 0; i < 200; i++) {
 			assertTrue("Tentativa " + i, tentar("ana@a.edu.br"));
 			cenario.executarBS(AccessAttempts.class).loginSucceeded(ana);
 		}
+		assertEquals(0, limites.size());
 	}
 }
