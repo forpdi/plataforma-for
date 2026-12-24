@@ -8,6 +8,7 @@ import ReactDOM from "react-dom";
 import { Router, Route, IndexRedirect, IndexRoute, hashHistory } from 'react-router';
 
 import Messages from 'forpdi/jsx/core/util/Messages.jsx';
+import { explainErrors } from 'forpdi/jsx/core/util/ajax.js';
 
 import Application from 'forpdi/jsx/Application.jsx';
 import ForPDIApplication from 'forpdi/jsx/ForPDI.jsx';
@@ -78,6 +79,8 @@ import Forrisco_UnitGeneralInfo from "forpdi/jsx_forrisco/planning/view/unit/ite
 import Forrisco_RiskRegister from "forpdi/jsx_forrisco/planning/view/risk/RiskRegister.jsx";
 import Forrisco_RiskDetail from "forpdi/jsx_forrisco/planning/view/risk/RiskDetail.jsx";
 //import Forrisco_RiskList from "forpdi/jsx_forrisco/planning/view/risk/RiskList.jsx";
+
+explainErrors(jQuery);
 
 Moment.locale("pt_BR");
 Numeral.language('pt-br', require("numeral/languages/pt-br.js"));
