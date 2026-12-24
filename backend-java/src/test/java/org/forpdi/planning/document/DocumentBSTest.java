@@ -16,6 +16,9 @@ import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.SelectPlan;
+import org.forpdi.planning.attribute.types.TableField;
+import org.forpdi.planning.fields.table.TableStructure;
+import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.attribute.types.TextArea;
 import org.forpdi.planning.plan.PlanController;
 import org.forpdi.planning.attribute.types.StrategicObjective;
@@ -33,6 +36,7 @@ import org.forpdi.testes.Massa;
 import org.hibernate.criterion.Order;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.Mockito;
 
 public class DocumentBSTest {
 
@@ -116,6 +120,39 @@ public class DocumentBSTest {
 			assertEquals(copia.getId(), copiado.getParent().getId());
 			assertEquals(copiado.getId().doubleValue(), campo.getValueAsNumber(), 0);
 		}
+	}
+
+	/** Uma coluna excluída pode ter deixado valores, e um campo pode não ter chegado a ganhar a tabela. */
+	@Test
+	public void copiaDaTabelaIgnoraOQueNaoAparece() {
+		Company a = cenario.instituicao("A");
+		User administrador = cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, administrador).com("DocumentAttribute.type", TableField.class.getCanonicalName())
+				.com("TableFields.isDocument", true).com("TableValues.value", "de coluna excluída").com("TableStructure.deleted", true);
+		massa.com("TableFields.attributeId", massa.um(DocumentAttribute.class).getId());
+		massa.um(TableValues.class);
+		TableStructure coluna = massa.novo(TableStructure.class);
+		coluna.setDeleted(false);
+		TableValues valor = massa.novo(TableValues.class);
+		valor.setTableStructure(cenario.salvar(coluna));
+		valor.setValue("aparece");
+		cenario.salvar(valor);
+		cenario.salvar(massa.novo(DocumentAttribute.class)); // sem tabela
+		PlanMacro copia = cenario.salvar(massa.novo(PlanMacro.class));
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(administrador);
+		assertTrue(cenario.executarBS(DocumentBS.class).duplicateDocument(massa.um(PlanMacro.class), copia, true, Collections.emptyMap()));
+		cenario.novaRequisicao();
+		List<TableValues> valores = cenario.dao().findByCriteria(cenario.dao().newCriteria(TableValues.class).addOrder(Order.asc("id")), TableValues.class);
+		assertEquals(3, valores.size());
+		assertEquals("aparece", valores.get(2).getValue());
+
+		DocumentBS comFalha = Mockito.spy(cenario.executarBS(DocumentBS.class));
+		Mockito.doReturn(false).when(comFalha).duplicateDocumentSectionAttribute(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+		PlanMacro outraCopia = cenario.salvar(massa.novo(PlanMacro.class));
+		assertFalse("A cópia incompleta é recusada",
+				comFalha.duplicateDocument(massa.um(PlanMacro.class), outraCopia, true, Collections.emptyMap()));
+		assertTrue(cenario.executarBS(DocumentBS.class).duplicateDocument(massa.um(PlanMacro.class),
+				cenario.salvar(massa.novo(PlanMacro.class)), true, Collections.emptyMap()));
 	}
 
 	/** A cópia de um PDI sem os planos de metas deixa em branco o campo que os escolhe. */

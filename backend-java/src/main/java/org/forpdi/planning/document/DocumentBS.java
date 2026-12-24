@@ -562,7 +562,9 @@ public class DocumentBS extends HibernateBusiness {
 				copy.setId(null);
 				this.persist(copy);
 				map.put(section.getId(), copy);
-				this.duplicateDocumentSectionAttribute(section, copy, keepContent, planCopies);
+				if (!this.duplicateDocumentSectionAttribute(section, copy, keepContent, planCopies)) {
+					return false; // a cópia inteira é desfeita
+				}
 
 			}
 			return true;
@@ -652,6 +654,9 @@ public class DocumentBS extends HibernateBusiness {
 	 */
 	public void duplicateTableField(DocumentAttribute attr, DocumentAttribute attrCopy, Boolean keepContent) {
 		TableFields fields = this.fieldsBS.tableFieldsByAttribute(attr.getId(), true, false);
+		if (fields == null) {
+			return; // criado pela metade em uma versão anterior: a cópia fica igual
+		}
 		TableFields fieldsCopy = new TableFields();
 		fieldsCopy.setAttributeId(attrCopy.getId());
 		fieldsCopy.setDeleted(false);
@@ -692,6 +697,9 @@ public class DocumentBS extends HibernateBusiness {
 				this.persist(instanceCopy);
 				List<TableValues> values = this.fieldsBS.listTableValuesByInstance(instance,false);
 				for (TableValues value : values) {
+					if (!structureMap.containsKey(value.getTableStructure().getId())) {
+						continue; // de uma coluna excluída
+					}
 					TableValues valueCopy = new TableValues();
 					valueCopy.setDeleted(false);
 					valueCopy.setTableInstance(instanceCopy);
@@ -718,6 +726,9 @@ public class DocumentBS extends HibernateBusiness {
 	 */
 	public void duplicateScheduleField(DocumentAttribute attr, DocumentAttribute attrCopy, Boolean keepContent) {
 		Schedule schedule = this.fieldsBS.scheduleByAttribute(attr.getId(), true);
+		if (schedule == null) {
+			return;
+		}
 		Schedule scheduleCopy = new Schedule();
 		scheduleCopy.setAttributeId(attrCopy.getId());
 		scheduleCopy.setDeleted(false);
@@ -750,6 +761,9 @@ public class DocumentBS extends HibernateBusiness {
 				this.persist(instanceCopy);
 				List<ScheduleValues> values = this.fieldsBS.lsitScheduleValues(instance);
 				for (ScheduleValues value : values) {
+					if (!structureMap.containsKey(value.getScheduleStructure().getId())) {
+						continue;
+					}
 					ScheduleValues valueCopy = new ScheduleValues();
 					valueCopy.setDeleted(false);
 					valueCopy.setScheduleInstance(instanceCopy);
