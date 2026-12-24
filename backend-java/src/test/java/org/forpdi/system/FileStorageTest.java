@@ -99,4 +99,16 @@ public class FileStorageTest {
 			assertFalse(nome, FileStorage.isImage(nome));
 		}
 	}
+
+	@Test
+	public void gravarNoDiscoAvisaSeUmaCopiaNaoExiste() throws IOException {
+		String nome = gravar("foto.png", PNG, 1024);
+		storage.sync(java.util.Arrays.asList(nome));
+		try {
+			storage.sync(java.util.Arrays.asList(nome, "sumiu.antigo"));
+			fail("Deveria avisar que a cópia não existe");
+		} catch (IOException esperado) {
+			// o original não pode ser apagado
+		}
+	}
 }
