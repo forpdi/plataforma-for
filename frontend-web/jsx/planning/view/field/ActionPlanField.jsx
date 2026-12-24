@@ -55,6 +55,7 @@ export default React.createClass({
 	newActionPlan() {
 		this.setState({
     		adding: true,
+			checked: false,
 			editingActionID: 0,
 			editingActionIdx: null,
     		hide: false,
@@ -226,7 +227,8 @@ export default React.createClass({
 	editActionPlan(id,idx) {
 		this.setState({
 			editingActionID: id,
-			editingActionIdx: idx
+			editingActionIdx: idx,
+			checked: this.state.actionPlans[idx].checked
 		})
 	},
 
