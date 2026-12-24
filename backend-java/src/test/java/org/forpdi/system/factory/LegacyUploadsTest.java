@@ -558,6 +558,16 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void atalhoParaForaDaPastaNaoEhSeguido() throws Exception {
+		Path alheio = Files.write(pasta.getRoot().toPath().resolve("alheio.txt"), new byte[] { 1 });
+		Files.createSymbolicLink(publica.toPath().resolve("contrato.pdf"), alheio);
+		Archive anexo = anexoDoForRisco("contrato.pdf", a);
+		mover();
+		assertNull(ler(anexo).getStoredName());
+		assertEquals(0, privada.list().length);
+	}
+
+	@Test
 	public void nomeEmCodificacaoDesconhecidaImpedeALiberacao() throws Exception {
 		Path arquivo = arquivo("relatório.png", Charset.forName("IBM850"), "imagem");
 		Archive archive = anexoDoForRisco("relatório.png", a);
