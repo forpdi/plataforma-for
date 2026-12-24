@@ -695,12 +695,12 @@ public class StructureBS extends HibernateBusiness {
 				attribute.setTableFields(tableFields);
 			} else {
 				AttributeInstance attributeInstance = attrHelper.retrieveAttributeInstance(levelInstance, attribute);
-				attribute.setAttributeInstance(attributeInstance); // o campo é o mesmo em todos os níveis do tipo
+				attribute.setAttributeInstance(null); // o campo é o mesmo em todos os níveis do tipo
 				if (attributeInstance != null) {
 					AttributeTypeWrapper attributeTypeWrapper = AttributeTypeFactory.getInstance()
 							.get(attribute.getType()).getWrapper();
-					attributeInstance.setValue(attributeTypeWrapper.fromDatabase(attributeInstance.getValue(),
-							attributeInstance.getValueAsNumber(), attributeInstance.getValueAsDate()));
+					attribute.setAttributeInstance(attributeInstance.display(attributeTypeWrapper.fromDatabase(attributeInstance.getValue(),
+							attributeInstance.getValueAsNumber(), attributeInstance.getValueAsDate())));
 				}
 			}
 		}

@@ -320,9 +320,10 @@ export default React.createClass({
 
 						if (attribute.reachedField == true) {
 							IdAttributeReached = id;
-							var reachedReplace = attribute.attributeInstances[idx] && attribute.attributeInstances[idx].value != undefined ?
-							 attribute.attributeInstances[idx].value.toString(): "";
-							 reachedReplace = reachedReplace.replace(".",",");
+							// O texto gravado pode ter separador de milhar. O número, não.
+							const reached = attribute.attributeInstances[idx] || {};
+							const reachedNumber = reached.valueAsNumber === undefined ? reached.value : reached.valueAsNumber;
+							const reachedReplace = reachedNumber === undefined || reachedNumber === null ? "" : reachedNumber.toString().replace(".", ",");
 
 							return (
 								<td className="fdpi-table-cell" key={"attribute-"+id}>

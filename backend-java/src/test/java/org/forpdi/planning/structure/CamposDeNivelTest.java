@@ -1,0 +1,62 @@
+package org.forpdi.planning.structure;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Collections;
+import java.util.stream.Collectors;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.NumberField;
+import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.enums.FormatValue;
+import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.fields.actionplan.ActionPlan;
+import org.forpdi.planning.plan.Plan;
+import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+
+public class CamposDeNivelTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Company a;
+	private Massa massa;
+
+	@Before
+	public void preparar() {
+		a = cenario.instituicao("A");
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		massa = new Massa(cenario, a, gerente);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
+	}
+
+	/** O texto era trocado no próprio registro e ia para o banco como "1.000", que a tabela de metas lia como 1. */
+	@Test
+	public void mostrarUmNumeroNaoMudaOTextoGravado() {
+		massa.com("Attribute.type", NumberField.class.getCanonicalName()).com("AttributeInstance.value", "1000")
+				.com("AttributeInstance.valueAsNumber", 1000.0);
+		Long gravado = massa.um(AttributeInstance.class).getId();
+		cenario.novaRequisicao();
+		StructureBS bs = cenario.executarBS(StructureBS.class);
+		StructureLevelInstance nivel = bs.retrieveLevelInstance(massa.um(StructureLevelInstance.class).getId());
+		AttributeInstance mostrado = bs.setAttributesInstances(nivel, bs.retrieveLevelAttributes(nivel.getLevel())).get(0).getAttributeInstance();
+		assertEquals("1.000", mostrado.getValue());
+		assertEquals(gravado, mostrado.getId());
+		assertEquals(1000, mostrado.getValueAsNumber(), 0);
+		nivel.setName("Outro nome");
+		bs.persist(nivel);
+		cenario.novaRequisicao();
+		assertEquals("1000", cenario.dao().exists(gravado, AttributeInstance.class).getValue());
+	}
+}

@@ -22,6 +22,7 @@ Object.setPrototypeOf(window.HTMLFormElement.prototype, new Proxy(window.HTMLEle
 const React = requerer("react");
 const ReactDOM = requerer("react-dom");
 const { Simulate } = requerer("react-dom/test-utils");
+requerer("jquery").fn.daterangepicker = () => {}; // o calendário não é aberto nos testes
 
 /** Uma store que guarda o que a tela enviou e entrega as respostas do teste. */
 function criarStore() {
@@ -125,6 +126,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
 		stores: () => [...stores.values()],
 		limiteDoEnvio: () => Modal.limite,
+		clicarEm: seletor => Simulate.click(elemento.querySelector(seletor)),
 		store: nome => [...stores].find(([caminho]) => caminho.endsWith("/" + nome + ".jsx"))[1],
 		editar: titulo => clicar(titulo, ".mdi-pencil"),
 		excluir: titulo => clicar(titulo, ".mdi-delete"),

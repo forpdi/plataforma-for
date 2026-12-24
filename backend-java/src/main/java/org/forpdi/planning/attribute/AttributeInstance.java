@@ -88,6 +88,21 @@ public class AttributeInstance extends SimpleLogicalDeletableEntity {
 		this.valueAsNumber = valueAsNumber;
 	}
 
+	/** Uma cópia para exibição. Trocar o texto do próprio registro o gravaria formatado, como "1.000", na transação seguinte. */
+	public AttributeInstance display(String value) {
+		AttributeInstance copy = new AttributeInstance();
+		copy.setId(this.getId());
+		copy.setDeleted(this.isDeleted());
+		copy.value = value;
+		copy.valueAsNumber = this.valueAsNumber;
+		copy.valueAsDate = this.valueAsDate;
+		copy.creation = this.creation;
+		copy.attribute = this.attribute;
+		copy.levelInstance = this.levelInstance;
+		copy.formattedValue = this.formattedValue;
+		return copy;
+	}
+
 	public Date getValueAsDate() {
 		return valueAsDate;
 	}
