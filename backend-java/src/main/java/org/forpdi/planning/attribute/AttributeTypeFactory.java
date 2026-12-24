@@ -1,5 +1,6 @@
 package org.forpdi.planning.attribute;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.abstractions.ComponentFactory;
 import org.forpdi.planning.attribute.types.*;
 
@@ -11,6 +12,13 @@ public final class AttributeTypeFactory extends ComponentFactory<AttributeType> 
 		return instance;
 	}
 	
+	/** Um campo de tipo desconhecido impediria abrir a página inteira em que ele está. */
+	public static void requireKnown(String type) {
+		if (type == null || instance.get(type) == null) {
+			throw new BusinessRuleException("Tipo de campo desconhecido.");
+		}
+	}
+
 	private AttributeTypeFactory() {
 		this.register(new TextArea());
 		this.register(new TextField());

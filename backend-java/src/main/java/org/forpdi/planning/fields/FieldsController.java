@@ -18,6 +18,7 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
 import org.forpdi.dashboard.admin.GeneralBudgets;
 import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeTypeFactory;
 import org.forpdi.planning.fields.actionplan.ActionPlan;
 import org.forpdi.planning.fields.attachment.Attachment;
 import org.forpdi.planning.fields.budget.Budget;
@@ -349,6 +350,7 @@ public class FieldsController extends AbstractController {
 				this.fail("Tabela não existente.");
 				return;
 			}
+			tableFields.getTableStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
 			for (TableStructure structure : tableFields.getTableStructures()) {
 				TableStructure structure2 = new TableStructure();
 				structure2.setDeleted(false);
@@ -617,6 +619,7 @@ public class FieldsController extends AbstractController {
 				this.fail("Cronograma não existente.");
 				return;
 			}
+			schedule.getScheduleStructures().forEach(structure -> AttributeTypeFactory.requireKnown(structure.getType()));
 			for (ScheduleStructure structure : schedule.getScheduleStructures()) {
 				ScheduleStructure structure2 = new ScheduleStructure();
 				structure2.setDeleted(false);

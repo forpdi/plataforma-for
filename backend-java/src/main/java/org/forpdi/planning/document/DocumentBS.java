@@ -153,6 +153,7 @@ public class DocumentBS extends HibernateBusiness {
 	 * @return DocumentAttribute O atributo criado.
 	 */
 	public DocumentAttribute createAttribute(DocumentSection section, String name, String type, Boolean periodicity) {
+		AttributeTypeFactory.requireKnown(type);
 		Criteria criteria = this.dao.newCriteria(DocumentAttribute.class);
 		criteria.add(Restrictions.eq("section", section)).add(Restrictions.eq("deleted", false))
 				.setProjection(Projections.max("sequence"));
