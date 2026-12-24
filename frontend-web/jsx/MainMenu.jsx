@@ -255,7 +255,8 @@ export default React.createClass({
 					Toastr.error("Importação falhou: "+response.message);
 				}
 			},
-			"xml."
+			"xml.",
+			10 // MB, o limite do servidor
 		);
 	},
 

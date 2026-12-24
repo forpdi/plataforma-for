@@ -27,6 +27,7 @@ const { Simulate } = requerer("react-dom/test-utils");
 function criarStore() {
 	const ouvintes = [];
 	const store = {
+		get() {},
 		enviados: [],
 		on: (evento, funcao, dono) => ouvintes.push({ evento, funcao, dono }),
 		off: (evento, funcao, dono) => ouvintes.splice(0, ouvintes.length, ...ouvintes.filter(o => o.dono !== dono)),
@@ -39,11 +40,12 @@ function criarStore() {
 
 const Modal = {
 	enviado: null,
+	limite: null,
 	hide() {},
 	alert(fechar) { fechar(); },
 	GraphHistory: () => null,
 	confirmCustom(confirmar) { confirmar(); },
-	uploadFile(...argumentos) { argumentos[6]({ data: Modal.enviado }); }
+	uploadFile(...argumentos) { Modal.limite = argumentos[9]; argumentos[6]({ data: Modal.enviado }); }
 };
 const EditorDeTexto = React.createClass({
 	getInitialState() { return { value: this.props.defaultValue }; },
@@ -122,6 +124,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 		instancia, avisos, sucessos, elemento,
 		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
 		stores: () => [...stores.values()],
+		limiteDoEnvio: () => Modal.limite,
 		store: nome => [...stores].find(([caminho]) => caminho.endsWith("/" + nome + ".jsx"))[1],
 		editar: titulo => clicar(titulo, ".mdi-pencil"),
 		excluir: titulo => clicar(titulo, ".mdi-delete"),
