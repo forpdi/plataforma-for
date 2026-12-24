@@ -13,12 +13,12 @@ import javax.servlet.http.HttpServletRequest;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
-import org.forpdi.core.jobs.EmailSenderTask;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationType;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.system.CriteriaCompanyFilter;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.unit.Unit;
@@ -30,12 +30,10 @@ import org.hibernate.Criteria;
 import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
-import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
-import br.com.caelum.vraptor.tasks.scheduler.Scheduled;
 
 /**
  * @author Matheus Nascimento
@@ -49,6 +47,8 @@ public class RiskBS extends HibernateBusiness {
 	protected HttpServletRequest request;
 	@Inject
 	protected NotificationBS notificationBS;
+	@Inject
+	private CriteriaCompanyFilter filter;
 
 	private static final int PAGESIZE = 10;
 
@@ -1173,38 +1173,66 @@ public class RiskBS extends HibernateBusiness {
 		return monitor;
 	}
 
-	public PaginatedList<Risk> listRiskState(int state) {
-
-		PaginatedList<Risk> results = new PaginatedList<Risk>();
-
-		Criteria criteria = this.dao.newCriteria(Risk.class).add(Restrictions.eq("deleted", false));
-
-		List<Risk> risks = this.dao.findByCriteria(criteria, Risk.class);
+	/** Lista os riscos da instituição atual que estão no estado informado. */
+	public List<Risk> listRiskState(int state) {
+		Criteria criteria = this.dao.newCriteria(Risk.class).add(Restrictions.eq("deleted", false))
+				.createAlias("unit", "unit").createAlias("unit.planRisk", "planRisk")
+				.createAlias("planRisk.policy", "policy");
 		List<Risk> list = new ArrayList<>();
-
-		for (Risk risk : risks) {
-			Monitor monitor = lastMonitorbyRisk(risk);
-			Date date = risk.getBegin();
-
-			if (monitor != null) {
-				date = monitor.getBegin();
-			}
-
-			if (new RiskBS().riskState(risk.getPeriodicity(), date) == state) {
+		for (Risk risk : this.filter.filterAndList(criteria, Risk.class, "policy.company")) {
+			if (riskState(risk.getPeriodicity(), this.lastMonitoringDate(risk)) == state) {
 				list.add(risk);
 			}
 		}
+		return list;
+	}
 
-		try {
-			this.dao.persist(null);
-		} catch (Exception e) {
-			Logger LOG = Logger.getLogger(EmailSenderTask.class);
-			LOG.infof("Exception");
+	private Date lastMonitoringDate(Risk risk) {
+		Monitor monitor = this.lastMonitorbyRisk(risk);
+		return monitor == null ? risk.getBegin() : monitor.getBegin();
+	}
+
+	/** Momento em que o risco passa a estar próximo de vencer. */
+	public Date closeToMaturityDate(Risk risk) {
+		long time = this.lastMonitoringDate(risk).getTime();
+		long hour = 1000 * 60 * 60;
+		long day = hour * 24;
+
+		switch (risk.getPeriodicity().toLowerCase()) {
+		case "diária":
+			time += hour * (24 - CloseToMaturityPeriod.DIARIO.getValue());
+			break;
+
+		case "semanal":
+			time += day * (7 - CloseToMaturityPeriod.SEMANAL.getValue());
+			break;
+
+		case "quinzenal":
+			time += day * (15 - CloseToMaturityPeriod.QUINZENAL.getValue());
+			break;
+
+		case "mensal":
+			time += day * (30 - CloseToMaturityPeriod.MENSAL.getValue());
+			break;
+
+		case "bimestral":
+			time += day * (60 - CloseToMaturityPeriod.BIMESTRAL.getValue());
+			break;
+
+		case "trimestral":
+			time += day * (90 - CloseToMaturityPeriod.TRIMESTRAL.getValue());
+			break;
+
+		case "semestral":
+			time += day * (180 - CloseToMaturityPeriod.SEMESTRAL.getValue());
+			break;
+
+		case "anual":
+			time += day * (360 - CloseToMaturityPeriod.ANUAL.getValue());
+			break;
 		}
 
-		results.setList(list);
-		results.setTotal((long) list.size());
-		return results;
+		return new Date(time);
 	}
 
 	public void sendUserLinkedToRiskNoktification(Risk risk, Unit unit, String baseUrl) throws EmailException {

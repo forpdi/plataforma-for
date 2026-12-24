@@ -196,50 +196,6 @@ public class NotificationBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Enviar notificação do sistema para o email do usuário.
-	 * 
-	 * @param type
-	 *            Tipo da notificação.
-	 * @param text
-	 *            Texto da notificação.
-	 * @param aux
-	 *            Nome do Plano de metas onde ocorreu a notificação.
-	 * @param user
-	 *            Id do usuário para receber a notificação.
-	 * @throws EmailException
-	 */
-	public void sendNotificationEmail(NotificationType type, String text, String aux, User user, String url,
-			CompanyDomain companyDomain) throws EmailException {
-		if (url == null) {
-			url = companyDomain.getBaseUrl();
-		}
-		url = url.replaceAll("//#", "/#");
-		EmailBuilder builder;
-		Notification notification = new Notification();
-		notification.setUser(user);
-		notification.setCompany(companyDomain.getCompany());
-		notification.setCreation(new Date());
-		notification.setOnlyEmail(false);
-		notification.setPicture(type.getImageUrl());
-		notification.setVizualized(false);
-		notification.setType(type.getValue());
-		notification.setUrl(url);
-		this.setDescriptionForNotification(notification, type, text, aux);
-		if (type == NotificationType.WELCOME) {
-			builder = new EmailBuilder(NotificationType.WELCOME);
-		} else if (type == NotificationType.INVITE_USER) {
-			builder = new EmailBuilder(NotificationType.INVITE_USER, user.getName(), text);
-		} else if (type == NotificationType.RECOVER_PASSWORD) {
-			builder = new EmailBuilder(NotificationType.RECOVER_PASSWORD, user.getName(), text);
-		} else {
-			builder = new EmailBuilder(type, notification.getDescription(), url);
-		}
-		this.persist(notification);
-		this.emailTask.add(
-				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody()));
-	}
-
-	/**
 	 * Listar as permissões do usuário em uma instituição.
 	 * 
 	 * @param user

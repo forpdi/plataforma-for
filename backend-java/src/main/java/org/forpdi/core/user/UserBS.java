@@ -744,18 +744,18 @@ public class UserBS extends HibernateBusiness {
 		return user;
 	}
 
-	public  PaginatedList<User> listByPermissionLevel(AccessLevels accessLevel) {
-		PaginatedList<User> results = new PaginatedList<User>();
-		
-		Criteria criteria = this.dao.newCriteria(User.class);
-		criteria.add(Restrictions.eq("accessLevel", accessLevel.getLevel()));
-		criteria.add(Restrictions.eq("deleted",false));
-		
-		List<User> list = this.dao.findByCriteria(criteria, User.class);
-		
-		results.setList(list);
-		results.setTotal((long) list.size());
-		return results;
+	/** Lista os administradores da instituição atual que não estão bloqueados. */
+	public List<User> listCompanyAdmins() {
+		Criteria criteria = this.dao.newCriteria(CompanyUser.class)
+				.add(Restrictions.eq("company", this.domain.getCompany())).add(Restrictions.eq("blocked", false))
+				.add(Restrictions.eq("accessLevel", AccessLevels.COMPANY_ADMIN.getLevel()));
+		List<User> admins = new ArrayList<User>();
+		for (CompanyUser link : this.dao.findByCriteria(criteria, CompanyUser.class)) {
+			if (!link.getUser().isDeleted()) {
+				admins.add(link.getUser());
+			}
+		}
+		return admins;
 	}
 
 }
