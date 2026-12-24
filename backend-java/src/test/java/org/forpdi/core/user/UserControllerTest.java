@@ -11,6 +11,7 @@ import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.user.auth.PasswordHasher;
+import org.forpdi.core.user.auth.RateLimiter;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.permission.ExportDataPermission;
 import org.forpdi.core.user.authz.permission.ManageUsersPermission;
@@ -38,6 +39,7 @@ public class UserControllerTest {
 
 	@Before
 	public void preparar() {
+		cenario.fixar(RateLimiter.class, new RateLimiter());
 		cenario.fixar(NotificationBS.class, Mockito.mock(NotificationBS.class));
 		a = cenario.instituicao("A");
 		b = cenario.instituicao("B");
@@ -241,9 +243,7 @@ public class UserControllerTest {
 
 	@Test
 	public void trocarAPropriaSenhaExigeASenhaAtual() {
-		User gravada = ler(colaborador);
-		gravada.setPassword(PasswordHasher.hash("senha-atual"));
-		cenario.dao().persist(gravada);
+		definirSenha(colaborador, "senha-atual");
 		cenario.como(colaborador);
 
 		String dados = "{\"user\":{\"id\":" + raiz.getId() + ",\"name\":\"Ana\",\"email\":\"ana@a.edu.br\"},"
@@ -256,6 +256,37 @@ public class UserControllerTest {
 		assertNotNull(cenario.executarBS(UserBS.class).authenticate("ana@a.edu.br", "senha-nova"));
 		assertEquals("A sessão atual continua aberta", 200,
 				cenario.executar(CONTROLLER, "retrieveUserProfile", colaborador.getId()).status());
+	}
+
+	private void definirSenha(User user, String senha) {
+		User gravada = ler(user);
+		gravada.setPassword(PasswordHasher.hash(senha));
+		cenario.dao().persist(gravada);
+	}
+
+	private Resposta trocarEmail(String email, String senhaAtual) {
+		return cenario.enviarJson(CONTROLLER, "updateProfile", "{\"user\":{\"name\":\"Ana\",\"email\":\"" + email + "\"}"
+				+ (senhaAtual == null ? "" : ",\"passwordCurrent\":\"" + senhaAtual + "\"") + "}");
+	}
+
+	@Test
+	public void trocarOEmailExigeASenhaAtual() {
+		definirSenha(colaborador, "senha-atual");
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(colaborador)).getRawToken();
+		cenario.como(colaborador);
+		assertTrue("Os outros dados não exigem a senha", trocarEmail("ANA@a.edu.br", null).sucesso());
+		assertRecusada(trocarEmail("outra@a.edu.br", null));
+		assertRecusada(trocarEmail("outra@a.edu.br", "errada"));
+		assertEquals(200, cenario.executar(CONTROLLER, "canReset", pedido).status());
+
+		assertTrue(trocarEmail("outra@a.edu.br", "senha-atual").sucesso());
+		assertEquals("outra@a.edu.br", ler(colaborador).getEmail());
+		assertEquals("O link enviado ao e-mail anterior não vale mais", 400,
+				cenario.executar(CONTROLLER, "canReset", pedido).status());
+		for (int i = 0; i < 5; i++) {
+			trocarEmail("mais-uma@a.edu.br", "errada");
+		}
+		assertRecusada(trocarEmail("mais-uma@a.edu.br", "senha-atual"));
 	}
 
 	@Test
@@ -279,10 +310,11 @@ public class UserControllerTest {
 	public void perfilAceitaOsDadosPessoaisEnviadosEOsDevolveAoDono() {
 		Company instituicao = cenario.instituicao("Perfil");
 		User dono = cenario.membro("dono@perfil.edu.br", instituicao, AccessLevels.COLABORATOR);
+		definirSenha(dono, "senha-atual");
 		cenario.em(cenario.dominio(instituicao, "perfil.edu.br")).como(dono);
 		Resposta resposta = cenario.enviarJson(UserController.class, "updateProfile",
 				"{\"user\": {\"name\": \"Dono\", \"email\": \"novo@perfil.edu.br\", \"cpf\": \"529.982.247-25\","
-						+ " \"cellphone\": \"(35) 99999-0000\", \"phone\": \"(35) 3333-0000\"}}");
+						+ " \"cellphone\": \"(35) 99999-0000\", \"phone\": \"(35) 3333-0000\"}, \"passwordCurrent\": \"senha-atual\"}");
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertEquals("529.982.247-25", resposta.dados().getAsJsonObject().get("cpf").getAsString());
 		User salvo = cenario.dao().exists(dono.getId(), User.class);

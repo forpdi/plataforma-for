@@ -228,24 +228,25 @@ public class UserController extends AbstractController {
 		try {
 			User existent = this.bs.exists(this.userSession.getUser().getId(), User.class);
 			boolean changePassword = passwordCurrent != null && passwordNew != null && passwordNewTo != null;
+			boolean changeEmail = !existent.getEmail().equalsIgnoreCase(user.getEmail());
 			String error = this.duplicatedField(user, existent);
+			if (error == null && changeEmail && GeneralUtils.isEmpty(passwordCurrent)) {
+				error = "Informe a senha atual para trocar o e-mail.";
+			}
+			if (error == null && (changePassword || changeEmail)) {
+				error = this.confirmPassword(existent, passwordCurrent);
+			}
 			if (error == null && changePassword) {
-				if (this.bs.authenticate(existent.getEmail(), passwordCurrent) == null) {
-					error = "Sua senha atual está incorreta";
-				} else if (!passwordNew.equals(passwordNewTo)) {
-					error = "Você deve inserir a mesma senha duas vezes para confirmá-la.";
-				} else {
-					error = PasswordPolicy.validate(passwordNew);
-				}
+				error = passwordNew.equals(passwordNewTo) ? PasswordPolicy.validate(passwordNew)
+						: "Você deve inserir a mesma senha duas vezes para confirmá-la.";
 			}
 			if (error != null) {
 				this.fail(error);
 				return;
 			}
 			this.copyPersonalData(user, existent);
-			existent.setEmail(user.getEmail());
 			existent.setCpf(emptyToNull(user.getCpf()));
-			this.bs.persist(existent);
+			this.bs.changeEmail(user.getEmail(), existent);
 			if (changePassword) {
 				// Encerra as outras sessões e mantém a atual com um token novo.
 				this.bs.changePassword(passwordNew, existent);
@@ -256,6 +257,18 @@ public class UserController extends AbstractController {
 			LOGGER.error("Erro ao atualizar o perfil.", e);
 			this.fail("Não foi possível atualizar o perfil.");
 		}
+	}
+
+	/** Confere a senha de quem já entrou, com o mesmo limite de tentativas do login. */
+	private String confirmPassword(User user, String password) {
+		if (!this.attempts.startLogin(user.getEmail())) {
+			return "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.";
+		}
+		if (this.bs.authenticate(user.getEmail(), password) == null) {
+			return "Sua senha atual está incorreta";
+		}
+		this.attempts.loginSucceeded(user);
+		return null;
 	}
 
 	private void copyPersonalData(User source, User target) {
@@ -329,8 +342,8 @@ public class UserController extends AbstractController {
 			if (editAccount) {
 				this.copyPersonalData(user, existent);
 				if (this.policy.isSystemAdmin() || this.policy.isSelf(existent)) {
-					existent.setEmail(user.getEmail());
 					existent.setCpf(emptyToNull(user.getCpf()));
+					this.bs.changeEmail(user.getEmail(), existent);
 				}
 				if (this.policy.isSystemAdmin()) {
 					boolean systemAdmin = user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel();

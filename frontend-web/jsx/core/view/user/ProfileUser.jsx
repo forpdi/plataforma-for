@@ -76,6 +76,7 @@ export default React.createClass({
 			if (model.data) {
 				this.setState({
 					model: model.data,
+					fields: this.getFields(model.data)
 				});
 				this.context.toastr.addAlertSuccess(Messages.get("notification.dataEditedSuccessfully"));
 				this.setState({
@@ -309,6 +310,8 @@ export default React.createClass({
 					placeholder: Messages.get("label.changePassword"),
 					onClick: this.changePassword
 				})
+		} else {
+			deleteFieldsPassword = this.withoutCurrentPassword(deleteFieldsPassword);
 		}
 
 		this.setState({
@@ -335,22 +338,40 @@ export default React.createClass({
 		});
 	},
 
-	changePassword () {
-		var fieldsForm;
-		var fieldsPassword;
-
-		fieldsPassword = this.state.fields;
-
-		fieldsPassword.pop();
-
-		fieldsPassword.push({
+	currentPasswordField() {
+		return {
 			name: "currentPassword",
 			type: "password",
 			placeholder: "",
 			label: Messages.getEditable("label.currentPassword","fpdi-nav-label"),
 			value: "",
 			required: true
-		})
+		};
+	},
+
+	withoutCurrentPassword(fields) {
+		return fields.filter((field) => field.name != "currentPassword");
+	},
+
+	/** Inclui o campo da senha atual, exigida para trocar o e-mail. */
+	askCurrentPassword() {
+		var fields = this.withoutCurrentPassword(this.state.fields);
+		fields.splice(fields.length - 1, 0, this.currentPasswordField());
+		this.setState({
+			fields: fields
+		});
+		this.context.toastr.addAlertError(Messages.get("label.currentPasswordToChangeEmail"));
+	},
+
+	changePassword () {
+		var fieldsForm;
+		var fieldsPassword;
+
+		fieldsPassword = this.withoutCurrentPassword(this.state.fields);
+
+		fieldsPassword.pop();
+
+		fieldsPassword.push(this.currentPasswordField())
 		fieldsPassword.push({
 			name: "newPassword",
 			type: "password",
@@ -384,6 +405,8 @@ export default React.createClass({
 			//Toastr.remove();
 			//Toastr.error("Erro ao salvar os dados do formulário.Corrija-os e tente salvar novamente");
 			this.context.toastr.addAlertError(Messages.get("label.errorSavingdata"));
+		} else if (data.email.toLowerCase() != this.state.model.email.toLowerCase() && data.currentPassword == undefined) {
+			this.askCurrentPassword();
 		} else {
 			var msg = Messages.get("label.msgUpdate");
 			Modal.confirmCustom(() => {

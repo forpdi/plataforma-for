@@ -166,6 +166,21 @@ public class UserBS extends HibernateBusiness {
 		return (Long) criteria.uniqueResult() > 0;
 	}
 
+	/** Troca o e-mail e invalida os links de convite e de recuperação enviados para o anterior. */
+	public void changeEmail(String email, User user) {
+		boolean changed = !email.equalsIgnoreCase(user.getEmail());
+		user.setEmail(email);
+		if (changed) {
+			user.setInviteToken(null);
+		}
+		this.dao.persist(user);
+		if (changed) {
+			this.dao.execute(session -> session
+					.createQuery("update " + UserRecoverRequest.TABLE + " set used = true where user = :user")
+					.setParameter("user", user).executeUpdate());
+		}
+	}
+
 	/** Encerra todas as sessões do usuário e invalida os pedidos de recuperação de senha. */
 	public void revokeAllTokens(User user) {
 		this.dao.execute(session -> {
