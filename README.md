@@ -242,6 +242,7 @@ Confira também:
 - O saldo dos elementos orçamentários é refeito na inicialização com os orçamentos em uso. As versões anteriores não contavam os das cópias de planos nem devolviam os dos PDIs excluídos, e por isso ele pode mudar e até ficar negativo.
 - Se o MySQL não for o do `docker-compose.yml`, o `binlog_format` precisa ser `ROW`, que é o padrão, ou `MIXED`.
 - Só em estruturas próprias com campos do tipo porcentagem: as versões anteriores gravavam `5%` de duas formas, que nem sempre se distinguem. As que puderam ser reconhecidas são convertidas na inicialização, e o log informa quantas foram. Confira os valores.
+- Gravar uma seção do documento do PDI com um campo vazio podia passar o texto de cada campo seguinte para o anterior. O sistema não tem como desfazer a troca: confira os textos das seções.
 - Datas de metas, indicadores e documentos salvas no fim do mês podiam ser gravadas com outro dia. Confira as que caem nos primeiros dias de um mês.
 
 ## Licença
