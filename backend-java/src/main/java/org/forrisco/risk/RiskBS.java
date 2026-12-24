@@ -1044,7 +1044,7 @@ public class RiskBS extends HibernateBusiness {
 		case "diária":
 			if (diffDays > 1) {
 				state = 2;
-			} else if (diffDays * 24 > CloseToMaturityPeriod.DIARIO.getValue()) {
+			} else if (diffDays * 24 > 24 - CloseToMaturityPeriod.DIARIO.getValue()) {
 				state = 1;
 			}
 			break;
@@ -1100,7 +1100,7 @@ public class RiskBS extends HibernateBusiness {
 		case "anual":
 			if (diffDays > 360) {
 				state = 2;
-			} else if (diffDays > CloseToMaturityPeriod.ANUAL.getValue()) {
+			} else if (diffDays > 360 - CloseToMaturityPeriod.ANUAL.getValue()) {
 				state = 1;
 			}
 			break;
