@@ -157,6 +157,19 @@ public class UnitControllerTest {
 	}
 
 	@Test
+	public void processoFicaNoMesmoPlanoSeOutraUnidadeDeleOUsa() {
+		PlanRisk outroPlano = cenario.salvar(massa.novo(PlanRisk.class));
+		Unit emOutroPlano = massa.novo(Unit.class);
+		emOutroPlano.setPlanRisk(outroPlano);
+		cenario.salvar(emOutroPlano);
+		Unit criadora = unidade("criadora");
+		Unit vizinha = unidade("vizinha");
+		Process processo = processo(criadora, criadora, emOutroPlano, vizinha);
+		assertTrue(cenario.como(chefe).executar(UnitController.class, "deleteUnit", criadora.getId()).sucesso());
+		assertEquals(vizinha.getId(), ler(processo).getUnitCreator().getId());
+	}
+
+	@Test
 	@SuppressWarnings("unchecked")
 	public void duplicarUnidadeCopiaCadaIncidenteParaOSeuRisco() {
 		Unit origem = unidade("origem");

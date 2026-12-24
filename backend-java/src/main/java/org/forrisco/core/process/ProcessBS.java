@@ -216,7 +216,8 @@ public class ProcessBS extends HibernateBusiness {
 			}
 			Unit heir = this.getProcessUnitsByProcess(process).stream().map(ProcessUnit::getUnit)
 					.filter(other -> !other.isDeleted() && !other.getId().equals(unit.getId()))
-					.min(Comparator.comparing(Unit::getId)).orElse(null);
+					.min(Comparator.comparing((Unit other) -> !other.getPlanRisk().getId().equals(unit.getPlanRisk().getId())) // o mesmo plano primeiro
+							.thenComparing(Unit::getId)).orElse(null);
 			if (heir == null) {
 				this.deleteProcess(process);
 			} else {
