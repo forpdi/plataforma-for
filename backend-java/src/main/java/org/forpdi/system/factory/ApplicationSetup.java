@@ -10,6 +10,7 @@ import javax.inject.Inject;
 import javax.servlet.ServletContext;
 
 import org.forpdi.core.tenancy.TenantLoadListener;
+import org.forpdi.system.SafeLinkListener;
 import org.forpdi.planning.fields.budget.BudgetElement;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Restrictions;
@@ -37,6 +38,7 @@ public class ApplicationSetup {
 	public ApplicationSetup(SessionFactoryProducer factoryProducer) {
 		factoryProducer.initialize("hibernate.cfg.xml");
 		TenantLoadListener.register(factoryProducer.getInstance());
+		SafeLinkListener.register(factoryProducer.getInstance());
 		
 		// Usado apenas para conferir os hashes de senha antigos.
 		CryptManager.updateSalt("@2b_A", "7-!x$");

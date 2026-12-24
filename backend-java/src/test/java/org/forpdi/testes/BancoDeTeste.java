@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.core.tenancy.TenantViolationException;
+import org.forpdi.system.SafeLinkListener;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
@@ -62,6 +63,7 @@ public class BancoDeTeste extends ExternalResource {
 						}
 					}
 				});
+		SafeLinkListener.register(this.factory);
 		this.novaRequisicao();
 	}
 
