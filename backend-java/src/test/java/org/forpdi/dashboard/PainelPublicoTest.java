@@ -117,4 +117,28 @@ public class PainelPublicoTest {
 		cenario.dao().persist(doPlano);
 		assertAparece(false);
 	}
+
+	@Test
+	public void painelDesabilitadoSoRespondeAQuemEstaAutenticado() {
+		cenario.anonimo();
+		assertTrue(cenario.executar(PlanController.class, "listMacros", 0).sucesso());
+		Company gravada = cenario.dao().exists(macro.getCompany().getId(), Company.class);
+		gravada.setShowDashboard(false);
+		cenario.dao().persist(gravada);
+		cenario.anonimo();
+		assertPainel(400);
+		cenario.como(pessoa);
+		assertPainel(200);
+	}
+
+	private void assertPainel(int status) {
+		assertVisivel(status == 200);
+		assertEquals(status, cenario.executar(PlanController.class, "listMacros", 0).status());
+		assertEquals(status, cenario.executar(DashboardController.class, "communityPlanDetails", null, null).status());
+		assertEquals(status, cenario.executar(DashboardController.class, "communityInfoTable", null, null, null, 1, 10).status());
+		assertEquals(status,
+				cenario.executar(DashboardController.class, "listLevelSonsForGraph", null, null, null, 1, 10).status());
+		assertEquals(status,
+				cenario.executar(StructureController.class, "listLevelSonsForFilter", null, meta.getParent()).status());
+	}
 }

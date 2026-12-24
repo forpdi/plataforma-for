@@ -8,6 +8,8 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 
 import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.event.Current;
 import org.forpdi.planning.document.bootstrap.ForpladHelper;
 import org.forpdi.planning.jobs.OnLevelInstanceUpdateTask;
 import org.forpdi.planning.structure.Structure;
@@ -35,6 +37,7 @@ public class PlanBS extends HibernateBusiness {
 	private static final int PAGESIZE = 50;
 	
 	@Inject private OnLevelInstanceUpdateTask levelInstanceUpdateTask;
+	@Inject @Current private CompanyDomain domain;
 
 	/**
 	 * Cria plano macro.
@@ -225,9 +228,14 @@ public class PlanBS extends HibernateBusiness {
 		return (PlanMacro) criteria.uniqueResult();
 	}
 	
+	/** Sem login, só dá para consultar os planos se a instituição habilitou o painel da comunidade. */
+	public boolean isPanelEnabled() {
+		return this.domain != null && this.domain.getCompany().isShowDashboard();
+	}
+
 	/** Planos arquivados ou excluídos não aparecem no painel aberto ao público. */
 	public boolean isPublic(PlanMacro macro) {
-		return macro != null && !macro.isArchived() && !macro.isDeleted();
+		return this.isPanelEnabled() && macro != null && !macro.isArchived() && !macro.isDeleted();
 	}
 
 	/** Um plano de metas segue a situação do seu plano macro. */

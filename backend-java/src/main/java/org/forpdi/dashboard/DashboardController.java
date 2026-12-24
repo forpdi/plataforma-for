@@ -619,7 +619,8 @@ public class DashboardController extends AbstractController {
 
 	/** Quem não está autenticado só vê planos em vigor. */
 	private boolean isVisible(Long macro, Long plan) {
-		return this.userSession.isLogged() || (macro == null || this.planBS.isPublic(this.planBS.retrievePlanMacroById(macro)))
+		return this.userSession.isLogged() || this.planBS.isPanelEnabled()
+				&& (macro == null || this.planBS.isPublic(this.planBS.retrievePlanMacroById(macro)))
 				&& (plan == null || this.planBS.isPublic(this.planBS.retrieveById(plan)));
 	}
 }

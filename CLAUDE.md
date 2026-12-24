@@ -106,6 +106,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 ### Autorização
 
 - **Toda rota declara quem pode acessá-la:** `@Permissioned` (sem argumentos, exige apenas login), `@PublicAccess` ou `@InternalTask` (tarefas agendadas, com chave gerada na inicialização). Sem anotação, o acesso é negado.
+- As rotas abertas do painel da comunidade só respondem sem login se `Company.showDashboard` estiver ligado: confira com `PlanBS.isPanelEnabled()` ou `isPublic(...)`.
 - O acesso é liberado se o nível do usuário for suficiente **ou** se ele tiver qualquer uma das permissões listadas. A recusa responde 401, não 403.
 - Nível e permissões são lidos a cada requisição e valem só para a instituição atual.
 - O que o usuário pode fazer com um nível, meta ou anexo do ForPDI é decidido por `LevelAccessPolicy`. Quem é responsável por uma meta só informa o resultado dela.

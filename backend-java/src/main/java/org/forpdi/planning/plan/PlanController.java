@@ -173,7 +173,9 @@ public class PlanController extends AbstractController {
 		if (page == null)
 			page = 0;
 		try {
-			if (this.domain != null) {
+			if (!this.userSession.isLogged() && !this.bs.isPanelEnabled()) {
+				this.fail("O painel da comunidade não está habilitado.");
+			} else if (this.domain != null) {
 				PaginatedList<PlanMacro> plans = this.bs.listMacros(this.domain.getCompany(), false, page);
 				for(PlanMacro p : plans.getList()){
 					if(this.bs.listPlansForPlanMacro(p).size() > 0)

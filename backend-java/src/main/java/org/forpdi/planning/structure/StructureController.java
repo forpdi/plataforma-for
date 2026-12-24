@@ -1198,6 +1198,10 @@ public class StructureController extends AbstractController {
 	public void listLevelSonsForFilter(Long planId, Long parent) {
 		Plan plan = null;
 		try {
+			if (!this.userSession.isLogged() && !this.planBS.isPanelEnabled()) {
+				this.fail("O painel da comunidade não está habilitado.");
+				return;
+			}
 			if (planId != null)
 				plan = this.planBS.retrieveById(planId);
 			PaginatedList<StructureLevelInstance> list = this.bs.retrieveLevelSonsForFilter(plan, parent);
