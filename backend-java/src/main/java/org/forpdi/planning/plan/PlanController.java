@@ -296,6 +296,10 @@ public class PlanController extends AbstractController {
 		try {
 			plan.setId(null);
 			Structure structure = this.bs.exists(plan.getStructure().getId(), Structure.class);
+			if (GeneralUtils.isInvalid(structure)) {
+				this.fail("Estrutura inexistente. Escolha a estrutura do plano de metas.");
+				return;
+			}
 			structure.setLevels(this.sbs.listStructureLevels(structure));
 			plan.setStructure(structure);
 			this.bs.persist(plan);

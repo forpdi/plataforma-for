@@ -82,8 +82,7 @@ export default React.createClass({
 			label: Messages.get("label.structurePlan"),
 			value: this.state.model ? this.state.model.get("structure").id : null,
 			valueLabel: this.state.model ? this.state.model.get("structure").name : null,
-			options: this.state.structures,
-			onChange: this.onChangeStructure
+			options: this.state.structures
 		});
 
 		fields.push({
@@ -240,12 +239,6 @@ export default React.createClass({
 		}
 	},
 
-	onChangeStructure(){
-		this.setState({
-			structureId: this.refs['planRegisterForm'].refs["structure"].refs["structure"].value,
-		});
-	},
-
 	refreshCancel () {
 		Modal.hide();
 	},
@@ -270,7 +263,7 @@ export default React.createClass({
 			id: me.props.params.id
 		};
 		data.structure = {
-			id: (this.state.structureId ? this.state.structureId : 1)
+			id: this.refs.planRegisterForm.refs.structure.refs.structure.value
 		};
 
 		if (this.state.modelId) {
