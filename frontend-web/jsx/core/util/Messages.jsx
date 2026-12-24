@@ -36,23 +36,24 @@ const EditMessagePopover = React.createClass({
 		if (text.isEmpty()) {
 			return;
 		}
+		const { messageKey, messageComponent } = this.state;
 		$.ajax({
 			url: BACKEND_URL+"company/messages",
 			method: "POST",
 			contentType: 'application/json',
 			dataType: 'json',
 			data: JSON.stringify({
-				key: this.state.messageKey,
+				key: messageKey,
 				value: text.s,
 			}),
-			success(data) {
-
+			success() {
+				Messages._messages[messageKey] = text.s;
+				messageComponent.updateText(text.s);
 			},
-			failure(opts) {
-				console.error("Failure when loading system messages asynchrounously:\n", opts);
+			error() {
+				messageComponent.context.toastr.addAlertError("Não foi possível alterar o texto.");
 			},
 		});
-		this.state.messageComponent.updateText(text.s);
 		this.setState(this.getInitialState());
 	},
 	dismiss(event) {
@@ -91,7 +92,7 @@ const EditMessagePopover = React.createClass({
 			<p>Editar este texto:</p>
 			<form onSubmit={this.submit}>
 				<div className="form-group">
-					<input className="form-control" defaultValue={this.state.text} ref="text" />
+					<input key={this.state.messageKey} className="form-control" defaultValue={this.state.text} ref="text" />
 				</div>
 				<div className="form-group row">
 					<div className="col col-sm-6">
@@ -140,11 +141,10 @@ const EditableMessage = React.createClass({
 	onContextMenu(event) {
 		// permissao de editar do forpdi como default
 		const permission = this.props.permission || permissionTypes.EDIT_MESSAGES_PERMISSION;
-		console.log(permission)
 		if (this.context.roles.ADMIN ||
 				_.contains(this.context.permissions, permission)) {
 			event.preventDefault();
-			EditCt.show(this.props.messageKey, this.props.text,
+			EditCt.show(this.props.messageKey, this.state.text,
 				event.clientX, event.clientY, this);
 		}
 	},
