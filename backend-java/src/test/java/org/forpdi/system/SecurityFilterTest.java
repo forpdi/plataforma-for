@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 public class SecurityFilterTest {
@@ -112,6 +113,22 @@ public class SecurityFilterTest {
 		new SecurityFilter().doFilter(requisicao("POST", "Origin", "https://outro.br"), response, aplicacao);
 		Mockito.verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
 		Mockito.verifyNoInteractions(aplicacao);
+	}
+
+	@Test
+	public void metodoNaoPodeSerTrocadoPorParametro() throws Exception {
+		for (String metodo : new String[] { "HEAD", "POST", "OPTIONS" }) {
+			HttpServletRequest request = requisicao(metodo, "Sec-Fetch-Site", "same-origin");
+			Mockito.when(request.getParameter("_method")).thenReturn("DELETE");
+			HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+			FilterChain aplicacao = Mockito.mock(FilterChain.class);
+			new SecurityFilter().doFilter(request, response, aplicacao);
+			Mockito.verify(response).sendError(HttpServletResponse.SC_BAD_REQUEST);
+			Mockito.verifyNoInteractions(aplicacao);
+			InOrder ordem = Mockito.inOrder(request);
+			ordem.verify(request).setCharacterEncoding("UTF-8");
+			ordem.verify(request).getParameter("_method");
+		}
 	}
 
 	@Test

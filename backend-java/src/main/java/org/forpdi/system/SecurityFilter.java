@@ -58,6 +58,15 @@ public class SecurityFilter implements Filter {
 		response.setHeader("Referrer-Policy", "same-origin");
 		response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
 		response.setHeader("Cache-Control", "no-store");
+		if (request.getCharacterEncoding() == null) {
+			// Precisa ser definida antes da primeira leitura de parâmetros, feita logo abaixo.
+			request.setCharacterEncoding("UTF-8");
+		}
+		if (request.getParameter("_method") != null) {
+			// O VRaptor trocaria o método da requisição depois das conferências deste filtro.
+			response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
 		if (!isAllowed(request)) {
 			LOG.warnf("Requisição de outro site recusada: %s %s", request.getMethod(), request.getRequestURI());
 			response.sendError(HttpServletResponse.SC_FORBIDDEN);
