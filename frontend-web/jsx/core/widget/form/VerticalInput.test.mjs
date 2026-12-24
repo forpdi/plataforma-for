@@ -32,3 +32,18 @@ test("sem valor gravado, nada é acrescentado", async () => {
 		assert.equal((await lista({ ...PESSOAS, value, keepValue: true })).options.length, 2);
 	}
 });
+
+test("as opções podem chegar depois da tela", async () => {
+	for (const [value, options, esperado] of [[2, PESSOAS.options, "2"], ["Bia", ["Ana", "Bia"], "Bia"]]) {
+		const campo = { ...(value === 2 ? PESSOAS : { renderDisplay: nome => nome }), name: "campo", type: "select", value, keepValue: true, options: [] };
+		const tela = await abrir("jsx/core/widget/form/VerticalInput.jsx", { fieldDef: campo });
+		campo.options = options;
+		tela.instancia.forceUpdate();
+		const select = tela.elemento.querySelector("select");
+		assert.equal(select.value, esperado);
+		assert.equal(select.options.length, 2);
+		select.selectedIndex = 0;
+		tela.instancia.forceUpdate();
+		assert.equal(select.selectedIndex, 0, "a escolha da pessoa não é desfeita");
+	}
+});

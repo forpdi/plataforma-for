@@ -94,6 +94,18 @@ export default React.createClass({
 		//	this.refs[this.state.fieldId].value = this.refs[this.state.fieldId].value.substr(0, this.props.fieldDef.maxLength-1);
 		//}
 	},
+	/** As opções podem chegar depois da tela. Ao trocar a opção provisória pela verdadeira, o valor gravado continua escolhido. */
+	componentWillUpdate() {
+		const { type, keepValue, value } = this.props.fieldDef;
+		const select = this.getInputNode();
+		this.kept = type == 'select' && keepValue && select && value !== undefined && select.value === String(value) ? String(value) : null;
+	},
+	componentDidUpdate() {
+		const select = this.getInputNode();
+		if (this.kept !== null && select && [...select.options].some(option => option.value === this.kept)) {
+			select.value = this.kept;
+		}
+	},
 	componentDidMount() {
 		if (this.props.fieldDef.type == 'date') {
 			$(this.getInputNode()).daterangepicker({
