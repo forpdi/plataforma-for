@@ -70,8 +70,14 @@ public class LegacyUploadsTest {
 	}
 
 	private Attachment anexo(Company dona, User autor, String link) {
-		return cenario.salvar(new Massa(cenario, dona, autor).com("Attachment.name", "ata.pdf")
-				.com("Attachment.fileLink", link).novo(Attachment.class));
+		return this.anexo(dona, autor, link, "ata.pdf", false);
+	}
+
+	private Attachment anexo(Company dona, User autor, String link, String nome, boolean excluido) {
+		Attachment anexo = new Massa(cenario, dona, autor).com("Attachment.fileLink", link).novo(Attachment.class);
+		anexo.setName(nome);
+		anexo.setDeleted(excluido);
+		return cenario.salvar(anexo);
 	}
 
 	private Archive anexoDoForRisco(String nome, Company dona) {
@@ -114,6 +120,23 @@ public class LegacyUploadsTest {
 		assertEquals("levelinstance-5_0.pdf", conteudo(archive));
 		assertEquals(200, baixar("a.edu.br", ana, archive));
 		assertEquals(404, baixar("b.edu.br", bia, archive));
+	}
+
+	@Test
+	public void cadaAnexoMantemOProprioNome() throws Exception {
+		arquivo("levelinstance-5_1.pdf");
+		String link = "/upload/levelinstance-5_1.pdf";
+		Attachment excluido = anexo(a, ana, link, "rascunho.pdf", true);
+		Attachment contrato = anexo(a, ana, link, "contrato.pdf", false);
+		Attachment ata = anexo(a, ana, link, "ata.pdf", false);
+		mover();
+
+		assertEquals("contrato.pdf", arquivoDe(contrato).getName());
+		assertEquals("ata.pdf", arquivoDe(ata).getName());
+		assertFalse(arquivoDe(contrato).isDeleted());
+		assertTrue("O excluído continua sem abrir", arquivoDe(excluido).isDeleted());
+		assertEquals(200, baixar("a.edu.br", ana, arquivoDe(contrato)));
+		assertEquals(404, baixar("a.edu.br", ana, arquivoDe(excluido)));
 	}
 
 	@Test

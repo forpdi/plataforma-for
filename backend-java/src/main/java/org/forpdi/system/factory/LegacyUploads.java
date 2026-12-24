@@ -18,6 +18,7 @@ import org.forpdi.planning.fields.attachment.Attachment;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
+import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
@@ -107,7 +108,8 @@ class LegacyUploads {
 	private Map<String, List<Attachment>> attachments() {
 		Map<String, List<Attachment>> attachments = new LinkedHashMap<>();
 		for (Attachment attachment : this.dao.findByCriteria(
-				this.dao.newCriteria(Attachment.class).add(Restrictions.like("fileLink", "%/upload/%")), Attachment.class)) {
+				this.dao.newCriteria(Attachment.class).add(Restrictions.like("fileLink", "%/upload/%")).addOrder(Order.asc("id")),
+				Attachment.class)) {
 			Matcher link = LINK.matcher(attachment.getFileLink());
 			if (link.find()) {
 				attachments.computeIfAbsent(link.group(1), name -> new ArrayList<>()).add(attachment);
@@ -116,27 +118,32 @@ class LegacyUploads {
 		return attachments;
 	}
 
+	/**
+	 * A versão antiga reaproveitava o nome no disco depois de uma exclusão. Por isso, anexos com
+	 * nomes diferentes, inclusive excluídos, podem citar o mesmo arquivo: cada nome recebe uma cópia.
+	 */
 	private void link(List<Attachment> attachments, File file) throws IOException {
 		Set<Company> owners = new HashSet<>();
-		boolean deleted = true;
+		Map<String, List<Attachment>> byName = new LinkedHashMap<>();
 		for (Attachment attachment : attachments) {
 			owners.add(attachment.getLevelInstance().getPlan().getParent().getCompany());
-			deleted &= attachment.isDeleted();
+			byName.computeIfAbsent(attachment.getName(), name -> new ArrayList<>()).add(attachment);
 		}
-		Archive archive = new Archive();
-		archive.setName(attachments.get(0).getName());
-		archive.setStoredName(this.restricted.copyOf(file));
-		archive.setOwnerSearched(true);
-		archive.setDeleted(deleted);
-		if (owners.size() == 1) {
-			archive.setCompany(owners.iterator().next());
-		} else {
+		if (owners.size() > 1) {
 			LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", file.getName(), owners.size());
 		}
-		this.dao.persist(archive);
-		for (Attachment attachment : attachments) {
-			attachment.setFileLink(ArchiveBS.linkOf(archive));
-			this.dao.persist(attachment);
+		for (List<Attachment> sameName : byName.values()) {
+			Archive archive = new Archive();
+			archive.setName(sameName.get(0).getName());
+			archive.setStoredName(this.restricted.copyOf(file));
+			archive.setOwnerSearched(true);
+			archive.setDeleted(sameName.stream().allMatch(Attachment::isDeleted));
+			archive.setCompany(owners.size() == 1 ? owners.iterator().next() : null);
+			this.dao.persist(archive);
+			for (Attachment attachment : sameName) {
+				attachment.setFileLink(ArchiveBS.linkOf(archive));
+				this.dao.persist(attachment);
+			}
 		}
 	}
 
