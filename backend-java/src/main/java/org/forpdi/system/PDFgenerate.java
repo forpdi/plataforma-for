@@ -87,6 +87,7 @@ import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.plan.PlanRiskBS;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.policy.PolicyBS;
+import org.forrisco.core.policy.RiskMatrix;
 import org.forrisco.core.process.Process;
 import org.forrisco.core.process.ProcessBS;
 import org.forrisco.core.unit.Unit;
@@ -2406,7 +2407,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						PaginatedList<RiskLevel> risklevel = this.policyBS.listRiskLevelbyPolicy(policy);
 						if(risklevel != null){
 							for(int k=0; k< risklevel.getTotal();k++){
-								if(risklevel.getList().get(k).getLevel().equals(matrix[i][0])){
+								if(RiskMatrix.clean(risklevel.getList().get(k).getLevel()).equals(matrix[i][0])){
 									current_color=risklevel.getList().get(k).getColor();
 									break;
 								}
@@ -2449,7 +2450,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						int current_color=-1;
 						if(risklevel != null){
 							for(int k=0; k< risklevel.getTotal();k++){
-								if(risklevel.getList().get(k).getLevel().equals(matrix[i][0])){
+								if(RiskMatrix.clean(risklevel.getList().get(k).getLevel()).equals(matrix[i][0])){
 									current_color=risklevel.getList().get(k).getColor();
 									break;
 								}

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.function.Consumer;
 
@@ -30,6 +31,7 @@ import org.forpdi.testes.Massa;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.process.ProcessUnit;
 import org.forrisco.core.unit.Unit;
+import org.forrisco.risk.RiskLevel;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -105,6 +107,25 @@ public class PDFgenerateTest {
 		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(politica.getId(), "Política",
 				"Chefe", "0", ""));
 		assertTrue(texto, texto.contains("01/02/2026 à 31/12/2027"));
+	}
+
+	/** As versões anteriores gravavam na matriz os espaços digitados nos nomes. */
+	@Test
+	public void matrizDaPoliticaMostraACorDoGrauComEspacosNoNome() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("RiskLevel.level", "Leve ").com("RiskLevel.color", 4).com("Policy.matrix",
+				"[0,0]Baixa;[0,1] Leve;[0,2]Grave;[1,0]Alta;[1,1]Grave;[1,2]Grave;[2,1]Pequeno;[2,2]Grande");
+		massa.um(RiskLevel.class);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		File pdf = cenario.executarBS(PDFgenerate.class).exportPolicyReport(massa.um(Policy.class).getId(), "Política", "Chefe", "0", "");
+		PdfReader leitor = new PdfReader(pdf.getPath());
+		StringBuilder desenho = new StringBuilder();
+		for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+			desenho.append(new String(leitor.getPageContent(pagina), StandardCharsets.ISO_8859_1));
+		}
+		assertTrue("O verde do grau", desenho.toString().contains("0 0.8 0 rg"));
 	}
 
 	private StructureLevelInstance nivel(Massa massa, StructureLevelInstance pai, Consumer<StructureLevel> tipo) {

@@ -184,7 +184,7 @@ export default React.createClass({
 						var color = ""
 						if (this.state.risklevelModel != null) {
 							for (var k = 0; k < this.state.risklevelModel.data.length; k++) {
-								if (this.state.risklevelModel.data[k]['level'] == matrix[i][0]) {
+								if (this.state.risklevelModel.data[k]['level'].trim() == matrix[i][0]) {
 									current_color = this.state.risklevelModel.data[k]['color']
 								}
 							}
@@ -241,7 +241,7 @@ export default React.createClass({
 
 		for (var i = 0; i < aux.length; i++) {
 			matrix[i] = new Array(3);
-			matrix[i][0] = aux[i].split(/\[.*\]/)[1]; //prob / impacto
+			matrix[i][0] = aux[i].split(/\[.*\]/)[1].trim(); //prob / impacto
 			matrix[i][1] = aux[i].match(/\[.*\]/)[0].substring(1, aux[i].match(/\[.*\]/)[0].length - 1).split(/,/)[0]; //linha
 			matrix[i][2] = aux[i].match(/\[.*\]/)[0].substring(1, aux[i].match(/\[.*\]/)[0].length - 1).split(/,/)[1]; //coluna
 		}

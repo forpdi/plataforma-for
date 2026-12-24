@@ -947,7 +947,7 @@ public class RiskBS extends HibernateBusiness {
 		String[][] matrix = new String[total][3];
 
 		for (int i = 0; i < aux.length; i++) {
-			matrix[i][0] = aux[i].split("\\[.*\\]")[1];
+			matrix[i][0] = RiskMatrix.clean(aux[i].split("\\[.*\\]")[1]);
 			Pattern pattern = Pattern.compile("\\[.*\\]");
 			Matcher matcher = pattern.matcher(aux[i]);
 			if (matcher.find()) {
