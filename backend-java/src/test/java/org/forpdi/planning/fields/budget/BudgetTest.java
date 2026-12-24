@@ -2,7 +2,11 @@ package org.forpdi.planning.fields.budget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
+import java.util.function.Consumer;
+
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -13,6 +17,7 @@ import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.hibernate.Session;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -81,6 +86,60 @@ public class BudgetTest {
 		assertEquals("Excluir de novo não devolve o valor outra vez", 400,
 				cenario.executar(FieldsController.class, "deleteBudget", orcamento).status());
 		assertSaldo(500, 0, segundo);
+	}
+
+	/** Grava por fora da requisição em andamento, como faria outra requisição simultânea. */
+	private void emOutraRequisicao(Consumer<Session> alteracao) {
+		try (Session session = cenario.factory().openSession()) {
+			session.beginTransaction();
+			alteracao.accept(session);
+			session.getTransaction().commit();
+		}
+	}
+
+	private static void assertRecusada(Runnable operacao) {
+		try {
+			operacao.run();
+		} catch (BusinessRuleException ex) {
+			return;
+		}
+		fail("Usou dados que outra requisição já tinha alterado");
+	}
+
+	@Test
+	public void alteracaoSimultaneaNaoDevolveOValorDuasVezes() {
+		Long elemento = elemento("elemento", "1000");
+		Long orcamento = criado(elemento, "300");
+		BudgetBS bs = cenario.executarBS(BudgetBS.class);
+		Budget lido = bs.exists(orcamento, Budget.class);
+		emOutraRequisicao(session -> {
+			session.get(Budget.class, orcamento).setDeleted(true);
+			session.get(BudgetElement.class, elemento).setBalanceAvailable(1000.0);
+			session.get(BudgetElement.class, elemento).setLinkedObjects(0L);
+		});
+		assertRecusada(() -> bs.remove(lido));
+		assertSaldo(1000, 0, elemento);
+	}
+
+	@Test
+	public void edicaoDoElementoConsideraOrcamentosRecentes() {
+		Long elemento = elemento("elemento", "1000");
+		Long orcamento = criado(elemento, "300");
+		BudgetBS bs = cenario.executarBS(BudgetBS.class);
+		BudgetElement lido = bs.exists(elemento, BudgetElement.class);
+		emOutraRequisicao(session -> {
+			session.get(Budget.class, orcamento).setCommitted(700.0);
+			session.get(BudgetElement.class, elemento).setBalanceAvailable(300.0);
+		});
+		assertRecusada(() -> bs.update(lido, "elemento", 600));
+		assertSaldo(300, 1, elemento);
+		assertTrue(cenario.executar(BudgetController.class, "update", elemento, "elemento", 800.0).sucesso());
+		assertSaldo(100, 1, elemento);
+
+		assertEquals(400, cenario.executar(BudgetController.class, "deleteBdget", elemento).status());
+		assertTrue(cenario.executar(FieldsController.class, "deleteBudget", orcamento).sucesso());
+		assertTrue(cenario.executar(BudgetController.class, "deleteBdget", elemento).sucesso());
+		assertEquals("Elemento excluído não recebe orçamento", 400, criar(elemento, "1", null).status());
 	}
 
 	@Test

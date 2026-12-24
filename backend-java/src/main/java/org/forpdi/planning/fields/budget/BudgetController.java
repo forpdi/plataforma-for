@@ -129,7 +129,6 @@ public class BudgetController extends AbstractController {
 				return;
 			}
 
-			BudgetBS.requireAmount(budgetLoa);
 			BudgetElement budgetElementNewName = this.bs.budgetElementExistsBySubActionAndCompany(subAction,
 					budgetElement.getCompany());
 			if (budgetElementNewName != null && !budgetElementNewName.getId().equals(budgetElement.getId())) {
@@ -137,29 +136,7 @@ public class BudgetController extends AbstractController {
 				return;
 			}
 
-			double diferenca = budgetElement.getBudgetLoa() - budgetElement.getBalanceAvailable();
-			Double committedTotal = 0d;
-
-			if (budgetLoa < diferenca) {
-				this.fail("Orçamento loa não permitido.");
-				return;
-			} else {
-				PaginatedList<Budget> list = this.bs.listBudgetsByBudgetElement(budgetElement);
-
-				for (Budget budget : list.getList()) {
-					committedTotal += budget.getCommitted();
-				}
-
-			}
-
-			Double budgetLoaTotal = budgetLoa - committedTotal;
-
-			budgetElement.setSubAction(subAction);
-			budgetElement.setBudgetLoa(budgetLoa);
-			budgetElement.setBalanceAvailable(budgetLoaTotal);
-
-			this.bs.update(budgetElement);
-
+			this.bs.update(budgetElement, subAction, budgetLoa);
 			this.success(budgetElement);
 
 		} catch (BusinessRuleException e) {
@@ -190,13 +167,10 @@ public class BudgetController extends AbstractController {
 				return;
 			}
 
-			if (budgetElement.getLinkedObjects() > 0) {
-				this.fail("Não foi possivél deletar, elemento orçamentario possui orçamento relacionado.");
-				return;
-			}
-
-			this.bs.deleteBudget(budgetElement);
+			this.bs.deleteElement(budgetElement);
 			this.success(budgetElement);
+		} catch (BusinessRuleException e) {
+			this.fail(e);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao deletar o orçamento", e);
 			this.fail(e);

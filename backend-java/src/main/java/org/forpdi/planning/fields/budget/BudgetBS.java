@@ -12,6 +12,7 @@ import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Criteria;
 import org.hibernate.LockOptions;
 import org.hibernate.Session;
+import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
@@ -91,45 +92,40 @@ public class BudgetBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Update no elemento orçamentário.
-	 * 
-	 * @param budgetElement
-	 *            Elemento orçamentário para realizar o update.
-	 * @return void.
+	 * Altera o nome e o valor de um elemento orçamentário e refaz o saldo a partir dos
+	 * orçamentos vinculados, com o elemento bloqueado.
 	 */
-	public void update(BudgetElement budgetElement) {
-		budgetElement.setDeleted(false);
-		this.persist(budgetElement);
+	public void update(BudgetElement element, String subAction, double budgetLoa) {
+		requireAmount(budgetLoa);
+		this.dao.execute(session -> {
+			lock(session, element);
+			Double committed = (Double) session.createCriteria(Budget.class).add(Restrictions.eq("deleted", false))
+					.add(Restrictions.eq("budgetElement", element)).setProjection(Projections.sum("committed"))
+					.uniqueResult();
+			double balance = budgetLoa - (committed == null ? 0 : committed);
+			if (balance < 0) {
+				throw new BusinessRuleException("Orçamento loa não permitido.");
+			}
+			element.setSubAction(subAction);
+			element.setBudgetLoa(budgetLoa);
+			element.setBalanceAvailable(balance);
+			session.persist(element);
+		});
 	}
 
-	/**
-	 * Deletar elemento orçamentário.
-	 * 
-	 * @param budget
-	 *            Orçamento para deletar.
-	 * @return void.
-	 */
-	public void deleteBudget(BudgetElement budgetElement) {
-		budgetElement.setDeleted(true);
-		this.persist(budgetElement);
+	/** Exclui um elemento orçamentário que não tenha orçamentos vinculados. */
+	public void deleteElement(BudgetElement element) {
+		this.dao.execute(session -> {
+			lock(session, element);
+			if (element.getLinkedObjects() > 0) {
+				throw new BusinessRuleException(
+						"Não foi possivél deletar, elemento orçamentario possui orçamento relacionado.");
+			}
+			element.setDeleted(true);
+			session.persist(element);
+		});
 	}
 
-	/**
-	 * Buscar lista de Bugtes.
-	 * 
-	 * @param BudgetElement
-	 *            Elemento orçamentario.
-	 * @return PaginatedList<Budget> Lista de orçamentos.
-	 */
-	public PaginatedList<Budget> listBudgetsByBudgetElement(BudgetElement budgetElement) {
-		PaginatedList<Budget> list = new PaginatedList<Budget>();
-		Criteria criteria = this.dao.newCriteria(Budget.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("budgetElement", budgetElement));
-		list.setList(this.dao.findByCriteria(criteria, Budget.class));
-
-		return list;
-	}
-	
 	/**
 	 * Buscar lista de Bugtes.
 	 * 
@@ -206,6 +202,13 @@ public class BudgetBS extends HibernateBusiness {
 	}
 
 	private static void release(Session session, Budget budget) {
+		// Relê também o orçamento: outra requisição pode ter devolvido ou alterado o valor dele.
+		String name = budget.getName();
+		session.refresh(budget, LockOptions.UPGRADE);
+		if (budget.isDeleted()) {
+			throw new BusinessRuleException("Orçamento inválido.");
+		}
+		budget.setName(name);
 		BudgetElement element = budget.getBudgetElement();
 		lock(session, element);
 		double committed = budget.getCommitted() == null ? 0 : budget.getCommitted();
@@ -217,6 +220,9 @@ public class BudgetBS extends HibernateBusiness {
 	/** Relê o saldo com bloqueio, para que duas alterações simultâneas não gastem o mesmo valor. */
 	private static void lock(Session session, BudgetElement element) {
 		session.refresh(element, LockOptions.UPGRADE);
+		if (element.isDeleted()) {
+			throw new BusinessRuleException("Sub ação inválida!");
+		}
 	}
 
 	/** @throws IllegalArgumentException se o valor for negativo ou não for um número */
