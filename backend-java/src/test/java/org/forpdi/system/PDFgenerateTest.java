@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+import java.util.Date;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +14,9 @@ import java.nio.file.Files;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import org.forpdi.core.company.CompanyDomain;
+import org.forrisco.risk.Monitor;
+import org.forrisco.risk.Risk;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -291,5 +296,43 @@ public class PDFgenerateTest {
 		valor.setLevelInstance(nivel);
 		valor.setValue(texto);
 		cenario.salvar(valor);
+	}
+
+	/** Cada seção do relatório do painel lista só os riscos que o nome dela diz, como o gráfico da tela. */
+	@Test
+	public void relatorioDoPainelSeparaOsRiscosPorPrazoETipo() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("RiskLevel.level", "Grave").com("Risk.periodicity", "Mensal")
+				.com("Risk.begin", new Date(0));
+		RiskLevel grau = massa.um(RiskLevel.class);
+		Object[][] riscos = { { "Monitorado", "Ameaça", 0 }, { "Quase", "Ameaça", 29 }, { "Vencido", "Oportunidade", 40 },
+				{ "Esquecido", "Oportunidade", null } };
+		for (Object[] dados : riscos) {
+			Risk risco = massa.novo(Risk.class);
+			risco.setName((String) dados[0]);
+			risco.setType((String) dados[1]);
+			risco.setRiskLevel(grau);
+			cenario.salvar(risco);
+			if (dados[2] != null) {
+				Monitor monitoramento = massa.novo(Monitor.class);
+				monitoramento.setRisk(risco);
+				monitoramento.setBegin(new Date(System.currentTimeMillis() - (Integer) dados[2] * 24L * 60 * 60 * 1000));
+				cenario.salvar(monitoramento);
+			}
+		}
+		CompanyDomain dominio = cenario.dominio(a, "a.edu.br");
+		String[][] secoes = { { "Riscos em dia", "Monitorado" }, { "Riscos próximos a vencer", "Quase" },
+				{ "Riscos atrasados", "Vencido", "Esquecido" }, { "Riscos não iniciados", "Esquecido" },
+				{ "Riscos - Grave Ameaças", "Monitorado", "Quase" }, { "Riscos - Grave Oportunidades", "Vencido", "Esquecido" } };
+		for (String[] secao : secoes) {
+			cenario.em(dominio).como(chefe);
+			String texto = texto(cenario.executarBS(PDFgenerate.class).exportBoardReport("Painel", "Chefe",
+					massa.um(PlanRisk.class).getId(), secao[0]));
+			for (Object[] dados : riscos) {
+				assertEquals(secao[0] + ": " + dados[0], Arrays.asList(secao).contains(dados[0]), texto.contains((String) dados[0]));
+			}
+		}
 	}
 }

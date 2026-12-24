@@ -2929,6 +2929,23 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	}
 
 	
+	private void addRisks(com.itextpdf.text.Document document, PaginatedList<Risk> risks, Predicate<Risk> included)
+			throws DocumentException {
+		for (Risk risk : risks.getList()) {
+			if (included.test(risk)) {
+				this.addSpaced(document, risk.getName(), titulo);
+			}
+		}
+	}
+
+	private void addSpaced(com.itextpdf.text.Document document, String text, Font font) throws DocumentException {
+		Paragraph paragraph = new Paragraph(text, font);
+		paragraph.setLeading(interLineSpacing);
+		paragraph.setSpacingAfter(paragraphSpacing);
+		paragraph.setSpacingBefore(paragraphSpacing);
+		document.add(paragraph);
+	}
+
 	/*riscos*/
 	private void exportBoardReport(File contentFile, Long planId, String selecao, TOCEvent event) throws DocumentException, IOException {
 		
@@ -3028,114 +3045,31 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						break;
 						
 					case "Riscos próximos a vencer":
-						for(Risk risk : risks.getList()) {
-							Monitor monitor = this.riskBS.lastMonitorbyRisk(risk);
-							Date date = risk.getBegin();
+						this.addRisks(document, risks, risk -> this.riskBS.riskState(risk) == 1);
+						break;
 
- 							if(monitor != null) {
- 								date = monitor.getBegin();
- 							}
+					case "Riscos em dia":
+						this.addRisks(document, risks, risk -> this.riskBS.riskState(risk) == 0);
+						break;
 
-							if(monitor != null) {
-								int state=this.riskBS.riskState(risk.getPeriodicity(), date);
-								if(state == 1) {
-									Paragraph attTitle = new Paragraph(risk.getName(), titulo);
-									attTitle.setLeading(interLineSpacing);
-									attTitle.setSpacingAfter(paragraphSpacing);
-									attTitle.setSpacingBefore(paragraphSpacing);
-									document.add(attTitle);
-								}
-							}
-						}
+					case "Riscos atrasados":
+						this.addRisks(document, risks, risk -> this.riskBS.riskState(risk) == 2);
 						break;
-						
-					case "Riscos em dia" : 
-						for(Risk risk : risks.getList()) {
-							Monitor monitor = this.riskBS.lastMonitorbyRisk(risk);
-							Date date = risk.getBegin();
-							
- 							if(monitor != null) {
- 								date = monitor.getBegin();
- 							}
- 							
-							if(monitor != null) {
-								int state=this.riskBS.riskState(risk.getPeriodicity(), date);
-								if(state == 2) {
-									Paragraph attTitle = new Paragraph(risk.getName(), titulo);
-									attTitle.setLeading(interLineSpacing);
-									attTitle.setSpacingAfter(paragraphSpacing);
-									attTitle.setSpacingBefore(paragraphSpacing);
-									document.add(attTitle);
-								}
-							}
-						}
+
+					case "Riscos não iniciados": // os que nunca foram monitorados
+						this.addRisks(document, risks, risk -> this.riskBS.lastMonitorbyRisk(risk) == null);
 						break;
-						
-					case "Riscos atrasados" : 
-						for(Risk risk : risks.getList()) {
-							Monitor monitor = this.riskBS.lastMonitorbyRisk(risk);
-							Date date = risk.getBegin();
-							
- 							if(monitor != null) {
- 								date = monitor.getBegin();
- 							}
-							
- 							int state=this.riskBS.riskState(risk.getPeriodicity(),date);
-							if(state == 2) {
-								Paragraph attTitle = new Paragraph(risk.getName(), titulo);
-								attTitle.setLeading(interLineSpacing);
-								attTitle.setSpacingAfter(paragraphSpacing);
-								attTitle.setSpacingBefore(paragraphSpacing);
-								document.add(attTitle);
-							}
-						}
-						break;
-						
-					/*case "Riscos não iniciados":
-						for(Risk risk : risks.getList()) {
-							Monitor monitor = this.unitBS.lastMonitorbyRisk(risk);
-							Date date= risk.getBegin();
-							
- 							if(monitor != null) {
- 								date= monitor.getBegin();
- 							}
- 							
-							int state=this.riskBS.riskState(risk.getPeriodicity(),monitor.getBegin());
-							if(state == 0) {
-								Paragraph attTitle = new Paragraph(risk.getName(), titulo);
-								attTitle.setLeading(interLineSpacing);
-								attTitle.setSpacingAfter(paragraphSpacing);
-								attTitle.setSpacingBefore(paragraphSpacing);
-								document.add(attTitle);
-							}
-						}
-						break;*/
-					
+
 					default:
-						
-						for(RiskLevel rl :risk_level.getList()){
-							if(sections[i].equals("Riscos - "+rl.getLevel()+" Ameaças")) {
-								for(Risk risk : risks.getList()) {
-									if(risk.getRiskLevel()==rl) {
-										Paragraph attTitle = new Paragraph(risk.getName()
-												+" | "+risk.getReason()
-												+" | "+risk.getResult(), texto);
-										
-										
-										attTitle.setLeading(interLineSpacing);
-										attTitle.setSpacingAfter(paragraphSpacing);
-										attTitle.setSpacingBefore(paragraphSpacing);
-										document.add(attTitle);
-									}
-								}								
-							}else if(sections[i].equals("Risco - "+rl.getLevel()+" Oportunidades")) {
-								for(Risk risk : risks.getList()) {
-									if(risk.getRiskLevel()==rl) {
-										Paragraph attTitle = new Paragraph(risk.getName(), texto);
-										attTitle.setLeading(interLineSpacing);
-										attTitle.setSpacingAfter(paragraphSpacing);
-										attTitle.setSpacingBefore(paragraphSpacing);
-										document.add(attTitle);
+						for (RiskLevel level : risk_level.getList()) {
+							for (String[] type : new String[][] { { "Ameaça", " Ameaças" }, { "Oportunidade", " Oportunidades" } }) {
+								if (!sections[i].equals("Riscos - " + level.getLevel() + type[1])) {
+									continue;
+								}
+								for (Risk risk : risks.getList()) {
+									if (type[0].equals(risk.getType()) && risk.getRiskLevel() != null
+											&& level.getId().equals(risk.getRiskLevel().getId())) {
+										this.addSpaced(document, risk.getName() + " | " + risk.getReason() + " | " + risk.getResult(), texto);
 									}
 								}
 							}

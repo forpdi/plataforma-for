@@ -1137,13 +1137,19 @@ public class RiskBS extends HibernateBusiness {
 				.createAlias("planRisk.policy", "policy");
 		List<Risk> list = new ArrayList<>();
 		for (Risk risk : this.filter.filterAndList(criteria, Risk.class, "policy.company")) {
-			if (riskState(risk.getPeriodicity(), this.lastMonitoringDate(risk)) == state) {
+			if (this.riskState(risk) == state) {
 				list.add(risk);
 			}
 		}
 		return list;
 	}
 
+	/** @return 0 se o monitoramento está em dia, 1 se está próximo de vencer e 2 se está atrasado */
+	public int riskState(Risk risk) {
+		return riskState(risk.getPeriodicity(), this.lastMonitoringDate(risk));
+	}
+
+	/** Sem nenhum monitoramento, o prazo conta do início do risco. */
 	private Date lastMonitoringDate(Risk risk) {
 		Monitor monitor = this.lastMonitorbyRisk(risk);
 		return monitor == null ? risk.getBegin() : monitor.getBegin();
