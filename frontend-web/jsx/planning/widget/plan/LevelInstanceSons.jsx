@@ -243,8 +243,6 @@ export default React.createClass({
 
 	confirmCompleteGoal(id, idx, closeOpenGoal) {
 
-		var url = window.location.hash;
-
 		var msg = "";
 		var errorMsg =Messages.get("label.goalCantCloseWithBlankFields");
 		var error = false;
@@ -278,8 +276,7 @@ export default React.createClass({
 					action: StructureStore.ACTION_CLOSE_GOAL,
 					data: {
 						id: id,
-						openCloseGoal:closeOpenGoal,
-						url: url
+						openCloseGoal: closeOpenGoal
 					}
 				});
 

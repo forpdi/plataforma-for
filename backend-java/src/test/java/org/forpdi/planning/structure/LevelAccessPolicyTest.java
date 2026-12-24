@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Method;
+import java.util.List;
 
 import org.forpdi.core.company.Company;
-import org.forpdi.core.notification.NotificationBS;
+import org.forpdi.core.jobs.EmailSenderTask;
+import org.forpdi.core.notification.Notification;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
@@ -48,7 +50,7 @@ public class LevelAccessPolicyTest {
 
 	@Before
 	public void preparar() {
-		cenario.fixar(NotificationBS.class, Mockito.mock(NotificationBS.class));
+		cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
 		a = cenario.instituicao("A");
 		cenario.em(cenario.dominio(a, "a.edu.br"));
 		responsavel = cenario.membro("responsavel@a.edu.br", a, AccessLevels.COLABORATOR);
@@ -93,7 +95,7 @@ public class LevelAccessPolicyTest {
 	private Resposta editarMeta() {
 		String json = "{\"levelInstance\":{\"id\":" + meta.getId() + ",\"name\":\"Outro nome\",\"level\":{\"attributes\":["
 				+ campo(campoResponsavel, colega.getId().toString()) + "," + campo(descricao, "alterada") + ","
-				+ campo(alcancado, "7") + "]}},\"url\":\"#/plan\"}";
+				+ campo(alcancado, "7") + "]}},\"url\":\"https://outro.br/\"}";
 		return cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
 	}
 
@@ -105,8 +107,7 @@ public class LevelAccessPolicyTest {
 		ActionPlan acao = new ActionPlan();
 		acao.setDescription("Ação");
 		acao.setResponsible("Alguém");
-		return cenario.executar(FieldsController.class, "saveAction", acao, meta.getId(), "2026-01-01", "2026-02-01",
-				"#/plan");
+		return cenario.executar(FieldsController.class, "saveAction", acao, meta.getId(), "2026-01-01", "2026-02-01");
 	}
 
 	@Test
@@ -133,7 +134,7 @@ public class LevelAccessPolicyTest {
 		assertEquals(403, criarAcao().status());
 		assertEquals(403, cenario.executar(StructureController.class, "updateLevelGoal", meta.getId(), "9").status());
 		assertEquals(403,
-				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true, "#/plan").status());
+				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true).status());
 		assertEquals("1", valor(alcancado));
 	}
 
@@ -149,8 +150,8 @@ public class LevelAccessPolicyTest {
 
 		assertTrue(criarAcao().sucesso());
 		assertEquals("Só quem gerencia reabre a meta", 403,
-				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), false, "#/plan").status());
-		assertTrue(cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true, "#/plan").sucesso());
+				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), false).status());
+		assertTrue(cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true).sucesso());
 	}
 
 	@Test
@@ -159,6 +160,20 @@ public class LevelAccessPolicyTest {
 		assertTrue(editarMeta().sucesso());
 		assertEquals("alterada", valor(descricao));
 		assertEquals(colega.getId().toString(), valor(campoResponsavel));
+	}
+
+	@Test
+	public void avisosSoLevamAPaginasDoSistema() {
+		cenario.como(gerente);
+		assertTrue(editarMeta().sucesso());
+		cenario.novaRequisicao();
+		List<?> avisos = cenario.dao().newCriteria(Notification.class).list();
+		assertFalse(avisos.isEmpty());
+		StructureLevelInstance gravada = cenario.dao().exists(meta.getId(), StructureLevelInstance.class);
+		for (Object aviso : avisos) {
+			assertTrue(((Notification) aviso).getUrl(), ((Notification) aviso).getUrl().endsWith("a.edu.br/#/plan/"
+					+ gravada.getPlan().getParent().getId() + "/details/subplan/level/" + meta.getId()));
+		}
 	}
 
 	@Test

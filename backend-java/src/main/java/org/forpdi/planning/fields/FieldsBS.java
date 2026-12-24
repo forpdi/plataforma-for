@@ -626,7 +626,7 @@ public class FieldsBS extends HibernateBusiness {
 	 * @return void.
 	 * @throws EmailException
 	 */
-	public void saveActionPlan(ActionPlan actionPlan, String url) throws EmailException {
+	public void saveActionPlan(ActionPlan actionPlan) throws EmailException {
 		/*
 		 * ActionPlan exist =
 		 * this.actionPlanExistsByDescription(actionPlan.getDescription()); if
@@ -638,6 +638,7 @@ public class FieldsBS extends HibernateBusiness {
 		if (actionPlan.isChecked()) {
 			User responsible = this.ubs.retrieveResponsible(actionPlan.getLevelInstance());
 			if (responsible != null) {
+				String url = this.nbs.urlOf(actionPlan.getLevelInstance());
 				CompanyUser companyUser = this.ubs.retrieveCompanyUser(responsible, this.domain.getCompany());
 				if (companyUser.getNotificationSetting() == NotificationSetting.DEFAULT.getSetting() || companyUser
 						.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL.getSetting()) {

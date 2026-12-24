@@ -27,6 +27,7 @@ import org.forpdi.planning.permissions.ManagePlanMacroPermission;
 import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.permissions.UpdateGoalPermission;
 import org.forpdi.core.utils.Html;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
 import org.hibernate.Criteria;
@@ -61,6 +62,15 @@ public class NotificationBS extends HibernateBusiness {
 	private ArchiveBS archiveBS;
 	@Inject
 	private UserBS userBS;
+
+	/**
+	 * Endereço da página de um nível do plano, para usar nos avisos. Nunca vem da requisição:
+	 * o e-mail sai em nome da instituição e não pode levar a outro site.
+	 */
+	public String urlOf(StructureLevelInstance levelInstance) {
+		return this.domain.getBaseUrl() + "/#/plan/" + levelInstance.getPlan().getParent().getId()
+				+ "/details/subplan/level/" + levelInstance.getId();
+	}
 
 	/**
 	 * Salvar todas as notificações do sistema.
@@ -419,18 +429,18 @@ public class NotificationBS extends HibernateBusiness {
 				this.body = this.mountWelcomeEmail();
 				break;
 			case INVITE_USER:
-				this.body = this.mountInviteUserEmail(extras[0], extras[1]);
+				this.body = this.mountInviteUserEmail(extras[0], Html.escape(extras[1]));
 				break;
 			case RECOVER_PASSWORD:
-				this.body = this.mountRecoverEmail(extras[0], extras[1]);
+				this.body = this.mountRecoverEmail(extras[0], Html.escape(extras[1]));
 				break;
 			case FORRISCO_PROCESS_CREATED:
 			case FORRISCO_RISK_CLOSE_TO_MATURITY:
 			case FORRISCO_USER_LINKED_TO_RISK:
-				this.body = this.mountForriscoNotificationEmail(extras[0], extras[1]);
+				this.body = this.mountForriscoNotificationEmail(extras[0], Html.escape(extras[1]));
 				break;
 			default:
-				this.body = this.mountNotificationEmail(extras[0], extras[1]);
+				this.body = this.mountNotificationEmail(extras[0], Html.escape(extras[1]));
 				break;
 			}
 		}

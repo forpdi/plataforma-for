@@ -195,8 +195,7 @@ var StructureStore = Fluxbone.Store.extend({
 			dataType: 'json',
 			contentType: 'application/json',
 			data: JSON.stringify({
-				levelInstance: data.levelInstance,
-				url: data.url
+				levelInstance: data.levelInstance
 			}),
 			success(model) {
 				me.trigger("levelAttributeSaved", model);
@@ -233,8 +232,7 @@ var StructureStore = Fluxbone.Store.extend({
 			contentType: 'application/json',
 			data: JSON.stringify({
 				id: data.id,
-				openCloseGoal:data.openCloseGoal,
-				url: String(data.url)
+				openCloseGoal: data.openCloseGoal
 			}),
 			success(model) {
 				me.trigger("levelGoalClosed", model);

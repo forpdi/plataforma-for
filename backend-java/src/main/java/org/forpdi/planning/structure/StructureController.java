@@ -501,17 +501,11 @@ public class StructureController extends AbstractController {
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
-	public void saveLevelAttributesInstance(StructureLevelInstance levelInstance, String url) {
+	public void saveLevelAttributesInstance(StructureLevelInstance levelInstance) {
 		try {
 			boolean changeResponsible = false;
 			boolean changeDate = false;
 			String userId = "";
-			String urlAux = "";
-
-			String mainUrl[] = url.split("\\?"); // remoção de parâmetro na url
-			if (mainUrl.length > 0) {
-				url = mainUrl[0];
-			}
 
 			StructureLevelInstance existentLevelInstance = this.bs.retrieveLevelInstance(levelInstance.getId());
 			if (existentLevelInstance == null) {
@@ -601,7 +595,7 @@ public class StructureController extends AbstractController {
 						existentLevelInstance.getLevel().getSequence() + 1);
 				existentLevelInstance.setLevelSon(nextLevel);
 				if (changeResponsible) {
-					urlAux = domain.getBaseUrl() + "/" + url;
+					String url = this.notificationBS.urlOf(existentLevelInstance);
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());
 					if (companyUser == null) {
@@ -610,20 +604,20 @@ public class StructureController extends AbstractController {
 							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.ATTRIBUTED_RESPONSIBLE,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								Long.parseLong(userId), urlAux);
+								Long.parseLong(userId), url);
 						this.notificationBS.sendNotificationEmail(NotificationType.ATTRIBUTED_RESPONSIBLE,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								responsible, urlAux);
+								responsible, url);
 					} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
 							.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.ATTRIBUTED_RESPONSIBLE,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								responsible.getId(), urlAux);
+								responsible.getId(), url);
 					}
 				}
 
 				if (changeDate) {
-					urlAux = domain.getBaseUrl() + "/" + url;
+					String url = this.notificationBS.urlOf(existentLevelInstance);
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());
 					if (companyUser == null) {
@@ -632,15 +626,15 @@ public class StructureController extends AbstractController {
 							.getNotificationSetting() == NotificationSetting.RECEIVE_ALL_BY_EMAIL.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.DATE_ATTRIBUTE_UPDATED,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								Long.parseLong(userId), urlAux);
+								Long.parseLong(userId), url);
 						this.notificationBS.sendNotificationEmail(NotificationType.DATE_ATTRIBUTE_UPDATED,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								responsible, urlAux);
+								responsible, url);
 					} else if (companyUser.getNotificationSetting() == NotificationSetting.DO_NOT_RECEIVE_EMAIL
 							.getSetting()) {
 						this.notificationBS.sendNotification(NotificationType.DATE_ATTRIBUTE_UPDATED,
 								existentLevelInstance.getName(), existentLevelInstance.getLevel().getName(),
-								responsible.getId(), urlAux);
+								responsible.getId(), url);
 					}
 				}
 
@@ -770,7 +764,7 @@ public class StructureController extends AbstractController {
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
-	public void closeLevelGoal(Long id, Boolean openCloseGoal, String url) {
+	public void closeLevelGoal(Long id, Boolean openCloseGoal) {
 		try {
 			String userId = "";
 			StructureLevelInstance levelInstance = this.bs.retrieveLevelInstance(id);
@@ -799,8 +793,7 @@ public class StructureController extends AbstractController {
 					}
 				}
 				if (!userId.equals("")) {
-					String aux = url.substring(0, url.lastIndexOf('/') + 1) + id;
-					url = domain.getBaseUrl() + "/" + aux;
+					String url = this.notificationBS.urlOf(levelInstance);
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(
 							this.userBS.existsByUser(Long.parseLong(userId)), this.domain.getCompany());
 					if (companyUser == null) {
@@ -829,8 +822,7 @@ public class StructureController extends AbstractController {
 					}
 				}
 				if (!userId.equals("")) {
-					String aux = url.substring(0, url.lastIndexOf('/') + 1) + id;
-					url = domain.getBaseUrl() + "/" + aux;
+					String url = this.notificationBS.urlOf(levelInstance);
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(
 							this.userBS.existsByUser(Long.parseLong(userId)), this.domain.getCompany());
 					if (companyUser == null) {

@@ -443,8 +443,7 @@ export default React.createClass({
 				},
 				instanceId: this.state.model.data.id,
 				begin: actionPlan.begin,
-				end: actionPlan.end,
-				url: window.location.href
+				end: actionPlan.end
 			},
 			opts: {
 				wait: true
@@ -588,12 +587,10 @@ export default React.createClass({
 			indicatorList: aggregateArray
 		};
 
-		var url = window.location.hash;
 		StructureStore.dispatch({
 			action: StructureStore.ACTION_SAVE_LEVELATTRIBUTES,
 			data: {
-				levelInstance: levelInstance,
-				url: url
+				levelInstance: levelInstance
 			}
 		});
 	},

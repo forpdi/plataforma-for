@@ -66,6 +66,13 @@ public class NotificationBSTest {
 		assertTrue(corpoDoEmail().contains("Oi<br/>Plano &lt;img src=x&gt;"));
 	}
 
+	@Test
+	public void enderecoDoAvisoNaoSaiDoLink() throws Exception {
+		cenario.executarBS(NotificationBS.class).sendNotificationEmail(NotificationType.GOAL_CLOSED, "Meta", "", leo,
+				"https://a.edu.br/#/'><b>outro</b>");
+		assertFalse(corpoDoEmail().contains("<b>outro</b>"));
+	}
+
 	private Notification ultima() {
 		cenario.novaRequisicao();
 		return (Notification) cenario.dao().newCriteria(Notification.class).setMaxResults(1)

@@ -46,8 +46,7 @@ var ActionPlanStore = Fluxbone.Store.extend({
 				actionPlan: data.actionPlan,
 				levelInstanceId: data.instanceId,
 				begin: data.begin,
-				end: data.end,
-				url: data.url
+				end: data.end
 			}),
 			success(model) {
 				me.trigger("actionPlanSavedSuccess", model);
@@ -98,8 +97,7 @@ var ActionPlanStore = Fluxbone.Store.extend({
 			dataType: 'json',
 			data: ({
 				id: data.id,
-				checked: data.checked,
-				url:data.url
+				checked: data.checked
 			}),
 			success(model) {
 				me.trigger("actionPlanCompleted", model);

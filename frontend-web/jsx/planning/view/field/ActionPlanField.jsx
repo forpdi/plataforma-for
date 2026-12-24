@@ -398,7 +398,6 @@ export default React.createClass({
 	},
 
 	sendCheckBox(id, actionPlan, evt) {
-		var url = window.location.href;
 		evt.preventDefault();
 		var msg = (actionPlan.checked ?
 		 Messages.get("label.reopenPlanAction")+actionPlan.description+"?" :
@@ -411,8 +410,7 @@ export default React.createClass({
 				action: ActionPlanStore.ACTION_CHECKBOX_UPDATE,
 				data: {
 					id: id,
-					checked: actionPlan.checked,
-					url:url
+					checked: actionPlan.checked
 				}
 			});
 			Modal.hide();

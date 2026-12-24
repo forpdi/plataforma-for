@@ -406,7 +406,7 @@ public class FieldsController extends AbstractController {
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
-	public void saveAction(ActionPlan actionPlan, Long levelInstanceId, String begin, String end, String url) {
+	public void saveAction(ActionPlan actionPlan, Long levelInstanceId, String begin, String end) {
 		SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd");
 		try {
 			actionPlan.setBegin(formato.parse(begin));
@@ -429,7 +429,7 @@ public class FieldsController extends AbstractController {
 		actionPlan.setLevelInstance(levelInstance);
 
 		try {
-			this.bs.saveActionPlan(actionPlan, url);
+			this.bs.saveActionPlan(actionPlan);
 			this.success(actionPlan);
 		} catch (Throwable e) {
 			LOGGER.error("Erro ao salvar o plano de ação no banco", e);
@@ -507,7 +507,7 @@ public class FieldsController extends AbstractController {
 			exist.setDescription(description);
 			exist.setEnd(format.parse(end));
 			exist.setResponsible(responsible);
-			this.bs.saveActionPlan(exist, null);
+			this.bs.saveActionPlan(exist);
 			this.success(exist);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -529,7 +529,7 @@ public class FieldsController extends AbstractController {
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
-	public void checkboxUpdate(@NotNull Long id, @NotNull Boolean checked, String url) {
+	public void checkboxUpdate(@NotNull Long id, @NotNull Boolean checked) {
 		try {
 			ActionPlan exist = this.bs.actionPlanExistsById(id);
 			if (exist == null) {
@@ -543,7 +543,7 @@ public class FieldsController extends AbstractController {
 
 			exist.setChecked(checked);
 
-			this.bs.saveActionPlan(exist, url);
+			this.bs.saveActionPlan(exist);
 			this.success(exist);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
