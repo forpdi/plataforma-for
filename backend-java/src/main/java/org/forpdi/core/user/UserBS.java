@@ -548,7 +548,7 @@ public class UserBS extends HibernateBusiness {
 			return null;
 		if (req.getExpiration().getTime() < System.currentTimeMillis())
 			return null;
-		if (req.isUsed())
+		if (req.isUsed() || req.getUser().isDeleted())
 			return null;
 		return req;
 	}
