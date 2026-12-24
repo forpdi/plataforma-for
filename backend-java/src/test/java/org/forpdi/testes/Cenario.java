@@ -9,7 +9,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -43,7 +43,6 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permission;
 import org.forpdi.core.user.authz.PermissionInterceptor;
 import org.forpdi.core.user.authz.UserPermission;
-import org.forpdi.system.factory.CalculationEnumConverter;
 import org.forpdi.system.factory.GsonBrazilianDateConverter;
 import org.mockito.Mockito;
 
@@ -558,11 +557,11 @@ public class Cenario extends BancoDeTeste {
 				Mockito.mock(br.com.caelum.vraptor.environment.Environment.class), new DefaultReflectionProvider());
 	}
 
+	/** Só o conversor de datas: com ele, o CDI não entrega os demais, porque é uma alternativa de maior prioridade. */
 	private static GsonBuilderWrapper gsonWrapper() {
-		List<JsonSerializer<?>> serializers = Arrays.<JsonSerializer<?>>asList(new GsonBrazilianDateConverter(),
-				new CalculationEnumConverter());
-		List<JsonDeserializer<?>> deserializers = Arrays.<JsonDeserializer<?>>asList(
-				new GsonBrazilianDateConverter(), new CalculationEnumConverter());
+		List<JsonSerializer<?>> serializers = Collections.<JsonSerializer<?>>singletonList(new GsonBrazilianDateConverter());
+		List<JsonDeserializer<?>> deserializers = Collections.<JsonDeserializer<?>>singletonList(
+				new GsonBrazilianDateConverter());
 		DefaultReflectionProvider reflection = new DefaultReflectionProvider();
 		return new GsonBuilderWrapper(instancias(serializers), instancias(deserializers), new Serializee(reflection),
 				reflection);

@@ -122,4 +122,20 @@ public class IndicadorAgregadoTest {
 		assertEquals(1, vinculos().size());
 		assertFalse(vinculos().get(0).isDeleted());
 	}
+
+	/** A tela envia o número do tipo de cálculo e compara o que recebe com ele. */
+	@Test
+	public void tipoDeCalculoViajaComoNumero() {
+		StructureLevelInstance componente = nivel(true);
+		for (CalculationType tipo : CalculationType.values()) {
+			String json = "{\"levelInstance\":{\"id\":" + editado.getId() + ",\"name\":\"Nome\",\"aggregate\":true,\"calculation\":\""
+					+ tipo.getValue() + "\",\"indicatorList\":[{\"aggregate\":{\"id\":" + componente.getId()
+					+ "},\"percentage\":50}],\"level\":{\"attributes\":[]}}}";
+			Resposta resposta = cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
+			assertTrue(resposta.toString(), resposta.sucesso());
+			assertEquals(tipo.getValue().intValue(), resposta.dados().getAsJsonObject().get("calculation").getAsInt());
+			cenario.novaRequisicao();
+			assertEquals(tipo, cenario.dao().exists(editado.getId(), StructureLevelInstance.class).getCalculation());
+		}
+	}
 }
