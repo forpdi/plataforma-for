@@ -21,7 +21,7 @@ import SelectField from "forpdi/jsx/planning/view/field/SelectField.jsx";
 import SelectStructure from "forpdi/jsx/planning/view/field/SelectStructureField.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
-import currentOption, { currentResponsible } from "forpdi/jsx/core/widget/form/currentOption.jsx";
+import currentOption, { currentPlan, currentResponsible } from "forpdi/jsx/core/widget/form/currentOption.jsx";
 
 import Select from 'react-select';
 
@@ -455,7 +455,7 @@ export default React.createClass({
 						onChange={this.props.fieldDef.onChange || _.noop}
 						defaultValue={this.props.fieldDef.value}
 					>
-						{currentOption(this.props.fieldDef.value, this.props.fieldDef.selectPlans.map(plan => plan.id), Messages.get("label.valueNotInList"))}
+						{currentPlan(this.props.fieldDef)}
 						{this.props.fieldDef.selectPlans.map((opt, idx) => {
 							return (<option key={'field-opt-' + this.state.fieldId + "-" + idx} value={opt.id}
 								data-placement="right" title={opt.name}>

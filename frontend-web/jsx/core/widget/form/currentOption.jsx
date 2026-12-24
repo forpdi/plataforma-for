@@ -18,3 +18,9 @@ export function currentResponsible(fieldDef) {
 		? (fieldDef.disabled ? null : <option key="none" value="">{Messages.get("label.select")}</option>)
 		: currentOption(fieldDef.value, (fieldDef.users || []).map(user => user.id), Messages.get("label.userNotInList"));
 }
+
+/** Plano de metas escolhido, ou a opção de escolher um: sem ela, salvar gravaria o primeiro da lista. */
+export function currentPlan(fieldDef) {
+	return isBlank(fieldDef.value) ? <option key="none" value="">{Messages.get("label.select")}</option>
+		: currentOption(fieldDef.value, fieldDef.selectPlans.map(plan => plan.id), Messages.get("label.valueNotInList"));
+}

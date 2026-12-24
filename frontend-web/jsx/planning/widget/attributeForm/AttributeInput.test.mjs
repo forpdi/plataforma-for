@@ -32,6 +32,12 @@ for (const [arquivo, listas] of Object.entries(TELAS)) {
 	}
 }
 
+test("sem um plano de metas escolhido, a tela pede para escolher", async () => {
+	for (const vazio of [null, undefined]) {
+		assert.equal(await escolhido("jsx/planning/widget/attributeForm/AttributeInput.jsx", LISTAS["plano de metas"], vazio), "");
+	}
+});
+
 test("a tela do responsável mantém quem saiu da instituição, e não escolhe ninguém no lugar", async () => {
 	const arquivo = "jsx/planning/view/field/ResponsibleField.jsx";
 	for (const valor of ["99", "8", ""]) {
