@@ -14,7 +14,7 @@ export default function currentOption(value, available, label = value, disabled 
 
 /** Responsável que saiu da instituição, ou que ainda não foi escolhido. */
 export function currentResponsible(fieldDef) {
-	return fieldDef.value === null || fieldDef.value === ""
+	return isBlank(fieldDef.value)
 		? (fieldDef.disabled ? null : <option key="none" value="">{Messages.get("label.select")}</option>)
 		: currentOption(fieldDef.value, (fieldDef.users || []).map(user => user.id), Messages.get("label.userNotInList"));
 }

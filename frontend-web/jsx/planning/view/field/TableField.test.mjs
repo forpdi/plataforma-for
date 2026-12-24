@@ -135,3 +135,14 @@ test("uma linha nova avisa da opção em branco e soma o total", async () => {
 	salvar();
 	assert.deepEqual(enviados[0].tableValues.map(({ value }) => value), ["Aberta", "1,5", "1.5"]);
 });
+
+test("uma pessoa em branco não vira a primeira da lista", async () => {
+	const pessoa = coluna(1, "Responsável", tipos.RESPONSIBLE_FIELD);
+	for (const value of [undefined, ""]) {
+		const { tela, enviados } = await abrirLinhas([pessoa], [5, { value, tableStructure: pessoa }]);
+		tela.store("User").responder("retrieve-user", { data: [{ id: 7, name: "Ana" }], total: 1 });
+		tela.instancia.editTable(5);
+		tela.clicarEm(".accepted-budget");
+		assert.equal(enviados[0].tableValues[0].value, "");
+	}
+});
