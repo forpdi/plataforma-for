@@ -234,7 +234,7 @@ Na primeira inicialização:
 Confira também:
 
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
-- O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e `fbkupload` no código.
+- O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e, no código, `fbkupload` e `importPlans`.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
 - Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`. Se a atualização foi interrompida, pode haver outras cópias: são os arquivos terminados em `.antigo` cujo nome não aparece nessa coluna.
