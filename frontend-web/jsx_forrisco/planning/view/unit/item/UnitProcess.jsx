@@ -46,7 +46,7 @@ export default React.createClass({
 			_.forEach(processes, (value, idx) => {
 				_.assign(
 					value,
-					{ tools: value.unitCreator.id == this.props.unitId && this.isPermissionedUser() ? this.getTools(idx) : null},
+					{ tools: value.unitCreator.id == this.props.unitId && this.isPermissionedUser() ? this.getTools(value, idx) : null},
 					{
 						fileData: {
 							fileName: value.file? value.file.name : null,
@@ -424,20 +424,21 @@ export default React.createClass({
 		}
 	},
 
-	deleteProcess(idx) {
-		const process = this.state.processes[idx];
-
+	deleteProcess(process) {
 		if(this.props.unitId !=process.unitCreator.id){
 			this.context.toastr.addAlertError(Messages.get("notification.process.deleteError"));
 			return
 		}
 
-		ProcessStore.dispatch({
-			action: ProcessStore.ACTION_DELETE,
-			data: {
-				processId: process.id,
-			},
-		});
+		Modal.confirmCustom(() => {
+			Modal.hide();
+			ProcessStore.dispatch({
+				action: ProcessStore.ACTION_DELETE,
+				data: {
+					processId: process.id,
+				},
+			});
+		}, `Você tem certeza que deseja excluir o processo ${process.name}?`, () => Modal.hide());
 	},
 
 	updateProcess() {
@@ -461,7 +462,7 @@ export default React.createClass({
 		}
 	},
 
-	getTools(idx) {
+	getTools(process, idx) {
 		return (
 			<div className="row-tools-box">
 				<button
@@ -472,7 +473,7 @@ export default React.createClass({
 				</button>
 				<button
 					className="row-button-icon"
-					onClick={() => this.deleteProcess(idx)}
+					onClick={() => this.deleteProcess(process)}
 				>
 					<span className="mdi mdi-delete" />
 				</button>
