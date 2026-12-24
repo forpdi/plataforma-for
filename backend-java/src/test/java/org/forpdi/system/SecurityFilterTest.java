@@ -1,0 +1,60 @@
+package org.forpdi.system;
+
+import static org.junit.Assert.assertEquals;
+
+import javax.servlet.FilterChain;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import org.junit.Test;
+import org.mockito.Mockito;
+
+public class SecurityFilterTest {
+
+	private static HttpServletRequest requisicao(String metodo, String... cabecalhos) {
+		HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+		Mockito.when(request.getMethod()).thenReturn(metodo);
+		Mockito.when(request.getHeader("Host")).thenReturn("for.edu.br:8081");
+		for (int i = 0; i < cabecalhos.length; i += 2) {
+			Mockito.when(request.getHeader(cabecalhos[i])).thenReturn(cabecalhos[i + 1]);
+		}
+		return request;
+	}
+
+	private static void assertPermitida(boolean esperado, String metodo, String... cabecalhos) {
+		assertEquals(metodo + " " + String.join(" ", cabecalhos), esperado,
+				SecurityFilter.isAllowed(requisicao(metodo, cabecalhos)));
+	}
+
+	@Test
+	public void alteracaoSoEhAceitaDoProprioSite() {
+		assertPermitida(true, "POST", "Origin", "https://FOR.edu.br:8081");
+		assertPermitida(true, "POST", "Referer", "https://for.edu.br:8081/#/home");
+		assertPermitida(true, "DELETE", "Sec-Fetch-Site", "same-origin");
+		assertPermitida(true, "POST");
+
+		for (String metodo : new String[] { "POST", "PUT", "DELETE", "PATCH" }) {
+			assertPermitida(false, metodo, "Origin", "https://outro.br");
+			assertPermitida(false, metodo, "Origin", "null");
+			assertPermitida(false, metodo, "Origin", "https://for.edu.br:8081.outro.br");
+			assertPermitida(false, metodo, "Origin", "https://for.edu.br:8081@outro.br");
+			assertPermitida(false, metodo, "Referer", "https://outro.br/?https://for.edu.br:8081");
+			assertPermitida(false, metodo, "Sec-Fetch-Site", "cross-site");
+			assertPermitida(false, metodo, "Sec-Fetch-Site", "same-site", "Origin", "https://for.edu.br:8081");
+		}
+	}
+
+	@Test
+	public void leituraDeOutroSiteNaoEhBloqueada() {
+		assertPermitida(true, "GET", "Sec-Fetch-Site", "cross-site", "Origin", "https://outro.br");
+	}
+
+	@Test
+	public void requisicaoRecusadaNaoChegaNaAplicacao() throws Exception {
+		HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+		FilterChain aplicacao = Mockito.mock(FilterChain.class);
+		new SecurityFilter().doFilter(requisicao("POST", "Origin", "https://outro.br"), response, aplicacao);
+		Mockito.verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
+		Mockito.verifyNoInteractions(aplicacao);
+	}
+}

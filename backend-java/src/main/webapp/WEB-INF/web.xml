@@ -28,6 +28,16 @@
   <listener>
     <listener-class>org.jboss.weld.environment.servlet.Listener</listener-class>
   </listener>
+  <!-- Declarado aqui para rodar antes do filtro do VRaptor. -->
+  <filter>
+    <filter-name>SecurityFilter</filter-name>
+    <filter-class>org.forpdi.system.SecurityFilter</filter-class>
+    <async-supported>true</async-supported>
+  </filter>
+  <filter-mapping>
+    <filter-name>SecurityFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+  </filter-mapping>
   <context-param>
     <param-name>br.com.caelum.vraptor.environment</param-name>
     <param-value>production</param-value>
