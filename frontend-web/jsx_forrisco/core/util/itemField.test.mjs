@@ -78,7 +78,7 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		assert.deepEqual(resumo(tela.salvar()), [TEXTO, A, { ...B, name: "Novo" }]);
 	});
 
-	nome.includes("política") && test(nome + ": o texto editado e o arquivo trocado são enviados", async () => {
+	test(nome + ": o texto editado e o arquivo trocado são enviados", async () => {
 		const tela = await naEdicao();
 		tela.editar("Texto");
 		tela.escrever("Texto", "<p>depois</p>");
@@ -90,7 +90,7 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 			{ ...A, description: "c.pdf", fileLink: "/api/file/3" }, B]);
 	});
 
-	nome.includes("política") && test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {
+	test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {
 		const tela = await naEdicao();
 		tela.editar("Texto");
 		tela.mudarTipo("Texto", tipos.ATTACHMENT_FIELD);

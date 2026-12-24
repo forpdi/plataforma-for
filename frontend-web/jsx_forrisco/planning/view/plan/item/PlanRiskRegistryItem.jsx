@@ -83,19 +83,6 @@ export default React.createClass({
 		}
 	},
 
-	//Edita o Título de um Item
-	editFieldTitle(newTitle, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index){
-				fieldItem.fieldName = newTitle
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		})
-	},
-
 	//Confirma as edições no campo
 	setFieldValue(field, id) {
 		this.state.formFields.map( (fieldItem, index) => {
@@ -104,51 +91,6 @@ export default React.createClass({
 				fieldItem.editInstance = false;
 			}
 			this.state.formFields[index] = fieldItem;
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		});
-	},
-
-	//Muda o Tipo do item
-	editType(bool, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index) {
-				fieldItem.isText = bool;
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		});
-	},
-
-	//Edita a TextArea de um item
-	editRichTextField(contenteValue, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index){
-				fieldItem.fieldContent = contenteValue
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		})
-	},
-
-	//Edita a img selecionada no campo
-	editImg(img, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index) {
-
-				fieldItem.fieldName = img.fieldName;
-				fieldItem.fieldContent = img.fieldContent;
-				fieldItem.isText = false;
-				fieldItem.fileLink = img.fileLink
-			}
-
-			//this.state.formFields[index] = fieldItem;
 		});
 
 		this.setState({
@@ -243,11 +185,7 @@ export default React.createClass({
 												getFields={this.getFields}
 												deleteFields={this.deleteFields}
 												editFields={this.editFields}
-												editRichTextField={this.editRichTextField}
 												setFieldValue={this.setFieldValue}
-												editFieldTitle={this.editFieldTitle}
-												editType={this.editType}
-												editImg={this.editImg}
 												index={index}
 												fields={this.state.formFields}
 												field={field}/>

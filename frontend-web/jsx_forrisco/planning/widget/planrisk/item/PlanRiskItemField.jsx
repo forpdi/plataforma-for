@@ -1,5 +1,6 @@
 import React from "react";
 import { safeUrl } from "forpdi/jsx/core/util/Html.js";
+import { editedField } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import $ from "jquery";
 import Messages from "forpdi/jsx/core/util/Messages";
 import AttributeTypes from "@/planning/enum/AttributeTypes";
@@ -32,7 +33,6 @@ export default React.createClass({
 			}],
 
 			//Tipo do campo (TextArea, ExportDocument) ENQUANTO INSTACIA DE EDIÇÃO
-			fieldContent: null,
 			fieldTypeOnEdit: this.props.vizualization ? null : this.props.field.isText ,
 			fieldType: null,															//Tipo do campo (TextArea, ExportDocument)
 			vizualization: this.props.vizualization,    								//Habilita a visualização do field
@@ -43,9 +43,6 @@ export default React.createClass({
 	},
 
 	componentWillReceiveProps(newProps){
-		if (newProps.field) {
-			this.state.fieldContent = newProps.field.fieldContent;
-		}
 		this.state.buttonsErrorMark = newProps.buttonsErrorMark;
 	},
 
@@ -77,8 +74,6 @@ export default React.createClass({
 		this.setState({
 			fieldTypeOnEdit: bool
 		});
-
-		this.props.editType(bool, this.props.index)
 	},
 
 	changeFieldType() {
@@ -152,11 +147,23 @@ export default React.createClass({
 			return false;
 		}
 
-		if(!validation.errorField) {
-			this.props.editRichTextField(this.state.fieldContent, this.props.index);
-			this.props.editFieldTitle(validation.name.s, this.props.index);
-			this.props.setFieldValue(this.props.field, this.props.index);
+		const field = this.props.field;
+		const edited = editedField({ ...field, description: field.fieldContent }, {
+			isText: this.state.fieldTypeOnEdit === true,
+			name: validation.name.s,
+			description: validation.description
+		}, this.state.fileData);
+		if (!edited) {
+			this.context.toastr.addAlertError(Messages.get("label.error.file"));
+			return false;
 		}
+		this.props.setFieldValue({
+			...field,
+			fieldName: validation.name.s,
+			fieldContent: edited.description,
+			isText: edited.isText,
+			fileLink: edited.fileLink
+		}, this.props.index);
 	},
 
 	removeField() {
@@ -164,13 +171,12 @@ export default React.createClass({
 	},
 
 	editField() {
-		this.props.editFields(this.props.index, true)
-	},
-
-	setRichTextValueOnEdit(value) {
+		// Descarta o que sobrou de uma edição não confirmada.
 		this.setState({
-			fieldContent: value
-		})
+			fileData: null,
+			fieldTypeOnEdit: this.props.field.isText === true
+		});
+		this.props.editFields(this.props.index, true)
 	},
 
 	setRichTextValue(value) {
@@ -181,10 +187,6 @@ export default React.createClass({
 
 	resetTypes() {
 		this.props.editFields(this.props.index, false);
-	},
-
-	setImgValue(fieldImg) {
-		this.props.editImg(fieldImg, this.props.index);
 	},
 
 	attachFileOnEdit() {
@@ -218,8 +220,6 @@ export default React.createClass({
 				fileData: file,
 				description: resp.data.name
 			});
-
-			me.setImgValue(file);
 		};
 
 		var onFailure = function (resp) {
@@ -456,7 +456,7 @@ export default React.createClass({
 													{
 														<div>
 															{
-																this.props.field.isText === true && this.state.fieldTypeOnEdit === true ?
+																this.state.fieldTypeOnEdit === true ?
 																	<FPDIRichText
 																		maxLength='6500'
 																		className="form-control minHeight170"
@@ -473,7 +473,7 @@ export default React.createClass({
 																			<span
 																				className="fpdi-nav-icon mdi mdi-file-import icon-link"/>
 																			<span className="fpdi-nav-label">
-																				{ this.state.fieldContent ? (console.log(this.state), this.state.fieldContent) : (console.log(this.state), (console.log(this.state), Messages.getEditable("label.attachFiles","fpdi-nav-label"))) }
+																				{ (this.state.fileData && this.state.fileData.description) || (!this.props.field.isText && this.props.field.fieldContent) || Messages.getEditable("label.attachFiles","fpdi-nav-label") }
 																			</span>
 																		</a>
 																	</div>

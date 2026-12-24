@@ -83,19 +83,6 @@ export default React.createClass({
 		}, Messages.get("label.msg.deleteField"),()=>{Modal.hide()});
 	},
 
-	//Muda o Tipo do item
-	editType(bool, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index) {
-				fieldItem.isText = bool;
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		});
-	},
-
 	//Ativa Instancia de Edição Pra um Item
 	editFields(id, bool){
 		this.state.formFields.map( (fieldItem, index) => {
@@ -111,50 +98,6 @@ export default React.createClass({
 			vizualization: false,
 			hasPendindField: false,
 		})
-	},
-
-	//Edita o Título de um Item
-	editFieldTitle(newTitle, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index){
-				fieldItem.fieldName = newTitle
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		})
-	},
-
-	//Edita a TextArea de um item
-	editRichTextField(contenteValue, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index){
-				fieldItem.fieldContent = contenteValue
-			}
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		})
-	},
-
-	//Edita a img selecionada no campo
-	editImg(img, id) {
-		this.state.formFields.map( (fieldItem, index) => {
-			if (id === index) {
-				fieldItem.fieldName = img.fieldName;
-				fieldItem.fieldContent = img.fieldContent;
-				fieldItem.isText = false;
-				fieldItem.fileLink = img.fileLink
-			}
-
-			//this.state.formFields[index] = fieldItem;
-		});
-
-		this.setState({
-			formFields: this.state.formFields
-		});
 	},
 
 	//Confirma as edições no campo
@@ -276,7 +219,7 @@ export default React.createClass({
 					{
 						this.state.formFields.map((field, index) => {
 							// Se for um campo (Area de texto ou IMG) do Item
-							if (field.fieldContent) {
+							if (index > 0) {
 
 								// Recupera todos os campos do Item
 								if(field.editInstance !== true) {
@@ -286,11 +229,7 @@ export default React.createClass({
 												getFields={this.getFields}
 												deleteFields={this.deleteFields}
 												editFields={this.editFields}
-												editRichTextField={this.editRichTextField}
 												setFieldValue={this.setFieldValue}
-												editFieldTitle={this.editFieldTitle}
-												editType={this.editType}
-												editImg={this.editImg}
 												index={index}
 												field={field}
 												isEditable={false}
@@ -310,11 +249,7 @@ export default React.createClass({
 												getFields={this.getFields}
 												deleteFields={this.deleteFields}
 												editFields={this.editFields}
-												editRichTextField={this.editRichTextField}
 												setFieldValue={this.setFieldValue}
-												editFieldTitle={this.editFieldTitle}
-												editType={this.editType}
-												editImg={this.editImg}
 												index={index}
 												field={field}
 												isEditable={false}
