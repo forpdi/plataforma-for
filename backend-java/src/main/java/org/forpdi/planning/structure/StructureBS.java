@@ -1330,6 +1330,9 @@ public class StructureBS extends HibernateBusiness {
 	/** Um indicador que se agregasse a si mesmo seria recalculado sem parar. */
 	public void requireOtherIndicators(StructureLevelInstance owner, List<AggregateIndicator> indicators) {
 		for (AggregateIndicator indicator : indicators) {
+			if (indicator.isDeleted()) {
+				continue; // a tela envia também os que foram retirados
+			}
 			StructureLevelInstance component = indicator.getAggregate() == null ? null
 					: this.retrieveLevelInstance(indicator.getAggregate().getId());
 			if (component == null || !component.getLevel().isIndicator() || component.getId().equals(owner.getId())) {

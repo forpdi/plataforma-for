@@ -52,10 +52,15 @@ public class IndicadorAgregadoTest {
 	}
 
 	private Resposta salvar(StructureLevelInstance declarado, StructureLevelInstance componente) {
+		return salvar(declarado, componente, false);
+	}
+
+	private Resposta salvar(StructureLevelInstance declarado, StructureLevelInstance componente, boolean retirado) {
 		AggregateIndicator vinculo = new AggregateIndicator();
 		vinculo.setIndicator(referencia(declarado));
 		vinculo.setAggregate(componente == null ? null : referencia(componente));
 		vinculo.setPercentage(100.0);
+		vinculo.setDeleted(retirado);
 		StructureLevelInstance pedido = referencia(editado);
 		pedido.setName("Nome novo");
 		pedido.setAggregate(true);
@@ -93,5 +98,12 @@ public class IndicadorAgregadoTest {
 		assertEquals(componente.getId(), vinculos().get(0).getAggregate().getId());
 		assertTrue("Salvar de novo atualiza o mesmo vínculo", salvar(editado, componente).sucesso());
 		assertEquals(1, vinculos().size());
+	}
+
+	/** Um vínculo inválido de uma versão anterior precisa poder ser retirado. */
+	@Test
+	public void oVinculoRetiradoNaoEhConferido() {
+		Resposta resposta = salvar(editado, editado, true);
+		assertTrue(resposta.toString(), resposta.sucesso());
 	}
 }
