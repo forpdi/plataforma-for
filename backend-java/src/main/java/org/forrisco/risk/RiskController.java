@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.User;
@@ -74,7 +75,7 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(unit.getPlanRisk(), unit, () -> {
 				risk.setId(null);
 				risk.setBegin(new Date());
 				this.riskBS.saveRisk(risk);
@@ -117,8 +118,10 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			action.setId(null);
-			this.riskBS.saveAction(action);
+			this.transactions.runExclusively(risk, () -> {
+				action.setId(null);
+				this.riskBS.saveAction(action);
+			});
 			this.success(action);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -155,14 +158,13 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			risk.setImpact(monitor.getImpact());
-			risk.setProbability(monitor.getProbability());
-			risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
-			if (risk.getRiskLevel() == null) {
-				this.fail("Grau de Risco solicitado não foi encontrado.");
-				return;
-			}
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(risk, () -> {
+				risk.setImpact(monitor.getImpact());
+				risk.setProbability(monitor.getProbability());
+				risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
+				if (risk.getRiskLevel() == null) {
+					throw new BusinessRuleException("Grau de Risco solicitado não foi encontrado.");
+				}
 				monitor.setId(null);
 				this.riskBS.saveMonitor(monitor);
 				this.riskBS.persist(risk);
@@ -208,10 +210,10 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			incident.setId(null);
-//			incident.setBegin(new Date());
-			
-			this.riskBS.saveIncident(incident);
+			this.transactions.runExclusively(risk, () -> {
+				incident.setId(null);
+				this.riskBS.saveIncident(incident);
+			});
 			
 			this.success(incident);
 		} catch (Throwable e) {
@@ -244,8 +246,10 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			contingency.setId(null);
-			this.riskBS.saveContingency(contingency);
+			this.transactions.runExclusively(risk, () -> {
+				contingency.setId(null);
+				this.riskBS.saveContingency(contingency);
+			});
 			
 			this.success(contingency);
 		} catch (Throwable e) {
@@ -885,31 +889,27 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			oldrisk.setUnit(unit);
-			oldrisk.setUser(user);
-			oldrisk.setImpact(risk.getImpact());
-			oldrisk.setProbability(risk.getProbability());
-			oldrisk.setPeriodicity(risk.getPeriodicity());
-			oldrisk.setCode(risk.getCode());
-			oldrisk.setLinkFPDI(risk.getLinkFPDI());
-			oldrisk.setName(risk.getName());
-			oldrisk.setReason(risk.getReason());
-			oldrisk.setResult(risk.getResult());
-			oldrisk.setTipology(risk.getTipology());
-			oldrisk.setType(risk.getType());
-			oldrisk.setRisk_act_process(risk.isRisk_act_process());
-			oldrisk.setRisk_obj_process(risk.isRisk_obj_process());
-			oldrisk.setRisk_pdi(risk.isRisk_pdi());
-			
-			
-			oldrisk.setRiskLevel(this.riskBS.getRiskLevelByRisk(oldrisk,null));
+			this.transactions.runExclusively(oldrisk, () -> {
+				oldrisk.setUnit(unit);
+				oldrisk.setUser(user);
+				oldrisk.setImpact(risk.getImpact());
+				oldrisk.setProbability(risk.getProbability());
+				oldrisk.setPeriodicity(risk.getPeriodicity());
+				oldrisk.setCode(risk.getCode());
+				oldrisk.setLinkFPDI(risk.getLinkFPDI());
+				oldrisk.setName(risk.getName());
+				oldrisk.setReason(risk.getReason());
+				oldrisk.setResult(risk.getResult());
+				oldrisk.setTipology(risk.getTipology());
+				oldrisk.setType(risk.getType());
+				oldrisk.setRisk_act_process(risk.isRisk_act_process());
+				oldrisk.setRisk_obj_process(risk.isRisk_obj_process());
+				oldrisk.setRisk_pdi(risk.isRisk_pdi());
+				oldrisk.setRiskLevel(this.riskBS.getRiskLevelByRisk(oldrisk,null));
+				if (oldrisk.getRiskLevel() == null) {
+					throw new BusinessRuleException("Grau de Risco solicitado não foi encontrado.");
+				}
 
-			if (oldrisk.getRiskLevel() == null) {
-				this.fail("Grau de Risco solicitado não foi encontrado.");
-				return;
-			}
-			
-			this.transactions.run(() -> {
 				this.riskBS.deleteAPS(oldrisk);
 				this.riskBS.saveActivities(risk);
 				this.riskBS.saveProcesses(risk);
@@ -950,10 +950,12 @@ public class RiskController extends AbstractController {
 				return;
 			} 
 			
-			oldaction.setAccomplished(action.isAccomplished());
-			oldaction.setAction(action.getAction());
-			oldaction.setUser(user);
-			this.riskBS.saveAction(oldaction);
+			this.transactions.runExclusively(oldaction.getRisk(), oldaction, () -> {
+				oldaction.setAccomplished(action.isAccomplished());
+				oldaction.setAction(action.getAction());
+				oldaction.setUser(user);
+				this.riskBS.saveAction(oldaction);
+			});
 			
 			this.success(oldaction);
 		} catch (Throwable ex) {
@@ -997,20 +999,19 @@ public class RiskController extends AbstractController {
 				return;
 			} 
 			
-			oldmonitor.setImpact(monitor.getImpact());
-			oldmonitor.setProbability(monitor.getProbability());
-			oldmonitor.setReport(monitor.getReport());
-			oldmonitor.setUser(user);
-			oldmonitor.setBegin(monitor.getBegin());
-			
-			risk.setImpact(monitor.getImpact());
-			risk.setProbability(monitor.getProbability());
-			risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
-			if (risk.getRiskLevel() == null) {
-				this.fail("Grau de Risco solicitado não foi encontrado.");
-				return;
-			}
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(risk, oldmonitor, () -> {
+				oldmonitor.setImpact(monitor.getImpact());
+				oldmonitor.setProbability(monitor.getProbability());
+				oldmonitor.setReport(monitor.getReport());
+				oldmonitor.setUser(user);
+				oldmonitor.setBegin(monitor.getBegin());
+
+				risk.setImpact(monitor.getImpact());
+				risk.setProbability(monitor.getProbability());
+				risk.setRiskLevel(this.riskBS.getRiskLevelByRisk(risk,null));
+				if (risk.getRiskLevel() == null) {
+					throw new BusinessRuleException("Grau de Risco solicitado não foi encontrado.");
+				}
 				this.riskBS.saveMonitor(oldmonitor);
 				this.riskBS.persist(risk);
 			});
@@ -1054,13 +1055,14 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			oldincident.setAction(incident.getAction());
-			oldincident.setDescription(incident.getDescription());
-			oldincident.setUser(user);
-			oldincident.setType(incident.getType());
-			oldincident.setBegin(incident.getBegin());
-			
-			this.riskBS.saveIncident(oldincident);
+			this.transactions.runExclusively(oldincident.getRisk(), oldincident, () -> {
+				oldincident.setAction(incident.getAction());
+				oldincident.setDescription(incident.getDescription());
+				oldincident.setUser(user);
+				oldincident.setType(incident.getType());
+				oldincident.setBegin(incident.getBegin());
+				this.riskBS.saveIncident(oldincident);
+			});
 			
 			this.success(oldincident);
 		} catch (Throwable ex) {
@@ -1093,10 +1095,11 @@ public class RiskController extends AbstractController {
 				return;
 			} 
 			
-			oldcontingency.setAction(contingency.getAction());
-			oldcontingency.setUser(user);
-			
-			this.riskBS.saveContingency(oldcontingency);
+			this.transactions.runExclusively(oldcontingency.getRisk(), oldcontingency, () -> {
+				oldcontingency.setAction(contingency.getAction());
+				oldcontingency.setUser(user);
+				this.riskBS.saveContingency(oldcontingency);
+			});
 			
 			this.success(oldcontingency);
 		} catch (Throwable ex) {

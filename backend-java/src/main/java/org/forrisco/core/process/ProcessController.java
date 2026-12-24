@@ -76,7 +76,7 @@ public class ProcessController extends AbstractController{
 			process.setCompany(this.domain.getCompany());
 			process.setUnitCreator(unit);
 			List<Unit> related = new ArrayList<>();
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(unit.getPlanRisk(), unit, () -> {
 				this.processBS.save(process);
 				this.link(process, unit);
 				if (process.getRelatedUnits() != null) {
@@ -98,6 +98,11 @@ public class ProcessController extends AbstractController{
 			LOGGER.error("Unexpected runtime error", ex);
 			this.fail(ex);
 		}
+	}
+
+	/** O plano da unidade que criou o processo: excluí-lo ou excluir a unidade também exclui o processo. */
+	private static PlanRisk planOf(Process process) {
+		return process.getUnitCreator() == null ? null : process.getUnitCreator().getPlanRisk();
 	}
 
 	private void link(Process process, Unit unit) {
@@ -197,7 +202,7 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			
-			this.transactions.run(() -> this.processBS.deleteProcess(process));
+			this.transactions.runExclusively(planOf(process), process, () -> this.processBS.deleteProcess(process));
 			this.archiveBS.deleteReleased();
 				
 			this.success();
@@ -229,7 +234,7 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			List<Unit> notifiedUnits = new LinkedList<>();
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(planOf(existent), existent, () -> {
 				List<ProcessUnit> processUnitsExistent = this.processBS.getProcessUnitsByProcess(process);
 				List<Unit> relatedUnits = process.getRelatedUnits();
 				List<ProcessUnit> newProcessUnits = new LinkedList<>();

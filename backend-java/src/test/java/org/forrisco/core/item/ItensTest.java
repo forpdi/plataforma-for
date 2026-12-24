@@ -4,12 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.Serializable;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Supplier;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.tenancy.Transactions;
@@ -22,6 +24,17 @@ import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.plan.PlanRiskController;
 import org.forrisco.core.policy.Policy;
 import org.forrisco.core.policy.PolicyController;
+import org.forrisco.core.process.Process;
+import org.forrisco.core.process.ProcessController;
+import org.forrisco.core.unit.Unit;
+import org.forrisco.core.unit.UnitController;
+import org.forrisco.risk.Contingency;
+import org.forrisco.risk.Incident;
+import org.forrisco.risk.Monitor;
+import org.forrisco.risk.PreventiveAction;
+import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskController;
+import org.forrisco.risk.RiskLevel;
 import org.hibernate.LockOptions;
 import org.hibernate.Session;
 import org.hibernate.criterion.Restrictions;
@@ -31,6 +44,7 @@ import org.junit.Test;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
+import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 
 public class ItensTest {
 
@@ -152,6 +166,10 @@ public class ItensTest {
 
 	/** Executa a rota enquanto outra pessoa altera o mesmo registro. A rota precisa esperar por ela. */
 	private Resposta durante(Alteracao alteracao, Class<?> controller, String metodo, Object... pedido) throws Exception {
+		return durante(alteracao, () -> cenario.executar(controller, metodo, pedido));
+	}
+
+	private Resposta durante(Alteracao alteracao, Supplier<Resposta> rota) throws Exception {
 		cenario.novaRequisicao();
 		Session outra = cenario.factory().openSession();
 		outra.beginTransaction();
@@ -169,9 +187,9 @@ public class ItensTest {
 			outra.close();
 		});
 		gravacao.start();
-		Resposta resposta = cenario.executar(controller, metodo, pedido);
+		Resposta resposta = rota.get();
 		gravacao.join();
-		assertTrue("As duas alterações precisam ocorrer ao mesmo tempo", esperou.get());
+		assertTrue("As duas alterações precisam ocorrer ao mesmo tempo: " + resposta, esperou.get());
 		return resposta;
 	}
 
@@ -315,6 +333,88 @@ public class ItensTest {
 		assertEspera(PlanRisk.class, PlanRiskItemController.class, "duplicateItem", new ArrayList<>(), massa.um(PlanRisk.class));
 		assertEspera(PlanRisk.class, PlanRiskItemController.class, "deletePlanRiskSubItem", subitemDoPlano.getId());
 		assertEspera(PlanRisk.class, PlanRiskItemController.class, "deletePlanRiskItem", doPlano.getId());
+	}
+
+	private static <T extends Serializable> PaginatedList<T> nenhum() {
+		return new PaginatedList<>(new ArrayList<>(), 0L);
+	}
+
+	private static Risk semVinculos(Risk risco) {
+		risco.setActivities(nenhum());
+		risco.setProcesses(nenhum());
+		risco.setStrategies(nenhum());
+		return risco;
+	}
+
+	private void assertEsperaPeloRisco(Class<? extends Serializable> tipo, String atualizar) throws Exception {
+		Long risco = massa.um(Risk.class).getId();
+		Method salvar = RiskController.class.getMethod("save", tipo);
+		Serializable novo = massa.novo(tipo);
+		assertTrue(tipo.getSimpleName(), durante(outra -> outra.get(Risk.class, risco, LockOptions.UPGRADE),
+				() -> cenario.executar(salvar, novo)).sucesso());
+		assertEspera(Risk.class, RiskController.class, atualizar, massa.um(tipo));
+		Serializable tardio = massa.novo(tipo);
+		long antes = ativos(tipo);
+		assertEquals(400, durante(outra -> outra.get(Risk.class, risco, LockOptions.UPGRADE).setDeleted(true),
+				() -> cenario.executar(salvar, tardio)).status());
+		assertEquals(antes, ativos(tipo));
+		assertTrue("Continua excluído", cenario.dao().exists(risco, Risk.class).isDeleted());
+		cenario.novaRequisicao();
+		Risk ativo = cenario.dao().exists(risco, Risk.class);
+		ativo.setDeleted(false);
+		cenario.salvar(ativo);
+	}
+
+	@Test
+	public void tudoQueFazParteDeUmRiscoEsperaPorEle() throws Exception {
+		massa.com("Monitor.probability", "Baixa").com("Monitor.impact", "Pequeno").com("Incident.type", 1).um(RiskLevel.class);
+		assertEsperaPeloRisco(Monitor.class, "updateMonitor");
+		assertEsperaPeloRisco(Incident.class, "updateIncident");
+		assertEsperaPeloRisco(PreventiveAction.class, "updateAction");
+		assertEsperaPeloRisco(Contingency.class, "updateContingency");
+		assertEspera(Risk.class, RiskController.class, "updateRisk", semVinculos(massa.um(Risk.class)));
+		excluirDuranteAlteracaoDeUmaParte(massa.um(Risk.class), massa.novo(Monitor.class), RiskController.class, "deleteRisk",
+				massa.um(Risk.class).getId());
+	}
+
+	@Test
+	public void planosUnidadesEProcessosEsperamPeloConjunto() throws Exception {
+		massa.um(RiskLevel.class);
+		Unit unidade = massa.um(Unit.class);
+		assertEspera(Policy.class, PlanRiskController.class, "savePlan", massa.novo(PlanRisk.class));
+		assertEspera(PlanRisk.class, PlanRiskController.class, "editPlanRisk", massa.um(PlanRisk.class));
+		assertEspera(PlanRisk.class, UnitController.class, "save", massa.novo(Unit.class));
+		Unit subunidade = massa.novo(Unit.class);
+		subunidade.setParent(unidade);
+		assertEspera(PlanRisk.class, UnitController.class, "saveSub", subunidade);
+		assertEspera(PlanRisk.class, UnitController.class, "duplicateUnit", Arrays.asList(unidade), massa.um(PlanRisk.class));
+		Method salvarRisco = RiskController.class.getMethod("save", Risk.class);
+		Long plano = massa.um(PlanRisk.class).getId();
+		Risk novoRisco = semVinculos(massa.novo(Risk.class));
+		Resposta salvo = durante(outra -> outra.get(PlanRisk.class, plano, LockOptions.UPGRADE),
+				() -> cenario.executar(salvarRisco, novoRisco));
+		assertTrue(salvo.toString(), salvo.sucesso());
+
+		Process processo = massa.novo(Process.class);
+		processo.setUnit(unidade);
+		processo.setRelatedUnits(new ArrayList<>());
+		assertEspera(PlanRisk.class, ProcessController.class, "saveProcess", processo);
+		assertEspera(PlanRisk.class, ProcessController.class, "updateProcess", processo);
+		assertEspera(PlanRisk.class, ProcessController.class, "deleteProcesses", processo.getId());
+		Unit vazia = cenario.salvar(massa.novo(Unit.class));
+		assertEspera(PlanRisk.class, UnitController.class, "deleteUnit", vazia.getId());
+	}
+
+	/** A tela de quem edita ainda mostra o registro que outra pessoa acabou de excluir. */
+	@Test
+	public void editarNaoReativaOQueFoiExcluido() throws Exception {
+		RiskLevel grau = massa.um(RiskLevel.class);
+		Policy politica = massa.um(Policy.class);
+		politica.setLevels(1);
+		politica.setRisk_level(new String[][] { { grau.getLevel() }, { "0" } });
+		assertEquals(400, durante(outra -> outra.get(Policy.class, politica.getId(), LockOptions.UPGRADE).setDeleted(true),
+				PolicyController.class, "Policy", politica).status());
+		assertEquals(0, ativos(Policy.class));
 	}
 
 	@Test

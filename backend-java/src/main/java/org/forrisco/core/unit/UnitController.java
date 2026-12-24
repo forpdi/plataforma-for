@@ -16,6 +16,7 @@ import jakarta.validation.constraints.NotNull;
 import org.forpdi.system.ArchiveBS;
 import org.apache.commons.lang3.ArrayUtils;
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.User;
@@ -89,9 +90,11 @@ public class UnitController extends AbstractController {
 				this.fail("Unidade não possui Plano de Risco");
 				return;
 			}
-			unit.setId(null);
-			unit.setPlanRisk(planRisk);
-			this.unitBS.save(unit);
+			this.transactions.runExclusively(planRisk, () -> {
+				unit.setId(null);
+				unit.setPlanRisk(planRisk);
+				this.unitBS.save(unit);
+			});
 			this.success(unit);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -122,8 +125,19 @@ public class UnitController extends AbstractController {
 				return;
 			}
 
-			unit.setId(null);
-			this.unitBS.save(unit);
+			PlanRisk planRisk = this.unitBS.exists(unit.getPlanRisk().getId(), PlanRisk.class);
+			Unit parent = this.unitBS.exists(unit.getParent().getId(), Unit.class);
+			if (planRisk == null || parent == null) {
+				this.fail("O plano de risco ou a unidade pai não foi encontrada.");
+				return;
+			}
+
+			this.transactions.runExclusively(planRisk, parent, () -> {
+				unit.setId(null);
+				unit.setPlanRisk(planRisk);
+				unit.setParent(parent);
+				this.unitBS.save(unit);
+			});
 			this.success(unit);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -160,7 +174,7 @@ public class UnitController extends AbstractController {
 
 			// Cada cópia e a unidade que deu origem a ela
 			Map<Unit, Unit> originals = new IdentityHashMap<>();
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(plan, () -> {
 				for (Unit requested : units) {
 					Unit unit = this.unitBS.exists(requested.getId(), Unit.class);
 					if (unit == null || unit.isDeleted()) {
@@ -455,18 +469,15 @@ public class UnitController extends AbstractController {
 				return;
 			}
 			
-			if (this.unitBS.deletableUnit(unit)) {
-				this.transactions.run(() -> {
-					this.processBS.removeUnit(unit);
-					this.unitBS.delete(unit);
-				});
-				this.archives.deleteReleased();
-				this.success(unit);
-			} else {
-				this.fail("A unidade possuiu riscos ou subunidades, portanto não pode ser excluida." );
-				return;
-			}
-			
+			this.transactions.runExclusively(unit.getPlanRisk(), unit, () -> {
+				if (!this.unitBS.deletableUnit(unit)) {
+					throw new BusinessRuleException("A unidade possui riscos ou subunidades e não pode ser excluída.");
+				}
+				this.processBS.removeUnit(unit);
+				this.unitBS.delete(unit);
+			});
+			this.archives.deleteReleased();
+			this.success(unit);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
 			this.fail(ex);

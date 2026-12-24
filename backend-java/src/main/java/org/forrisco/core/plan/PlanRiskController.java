@@ -2,6 +2,7 @@ package org.forrisco.core.plan;
 
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -89,12 +90,11 @@ public class PlanRiskController extends AbstractController {
 				return;
 			}
 			
-			planRisk.setId(null);
-			planRisk.setPolicy(policy);
-			//planRisk.setName(planRisk.getName());
-			//planRisk.setDescription(planRisk.getDescription());
-			
-			planRiskBS.save(planRisk);
+			this.transactions.runExclusively(policy, () -> {
+				planRisk.setId(null);
+				planRisk.setPolicy(policy);
+				this.planRiskBS.save(planRisk);
+			});
 			
 			this.success(planRisk);
 			
@@ -187,13 +187,14 @@ public class PlanRiskController extends AbstractController {
 				return;
 			}
 
-			existent.setPolicy(planRisk.getPolicy());
-			existent.setName(planRisk.getName());
-			existent.setDescription(planRisk.getDescription());
-			existent.setValidityBegin(planRisk.getValidityBegin());
-			existent.setValidityEnd(planRisk.getValidityEnd());
-
-			this.planRiskBS.persist(existent);
+			this.transactions.runExclusively(existent, () -> {
+				existent.setPolicy(planRisk.getPolicy());
+				existent.setName(planRisk.getName());
+				existent.setDescription(planRisk.getDescription());
+				existent.setValidityBegin(planRisk.getValidityBegin());
+				existent.setValidityEnd(planRisk.getValidityEnd());
+				this.planRiskBS.persist(existent);
+			});
 			this.success(existent);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -212,19 +213,14 @@ public class PlanRiskController extends AbstractController {
 				this.fail("Plano de risco inválido.");
 				return;
 			}
-			
-			
-			//verificar unidades
-			PaginatedList<Unit> units= this.unitBS.listUnitsbyPlanRisk(planRisk);
-			
-			for(Unit unit:units.getList()) {
-				if(!this.unitBS.deletableUnit(unit)) {	
-					this.fail("O plano possui unidades que não podem ser deletadas." );
-					return;
-				}
-			}
-					
+
 			this.transactions.runExclusively(planRisk, () -> {
+				PaginatedList<Unit> units = this.unitBS.listUnitsbyPlanRisk(planRisk);
+				for (Unit unit : units.getList()) {
+					if (!this.unitBS.deletableUnit(unit)) {
+						throw new BusinessRuleException("O plano possui unidades que não podem ser deletadas.");
+					}
+				}
 				for (Unit unit : units.getList()) {
 					this.processBS.removeUnit(unit);
 					this.unitBS.delete(unit);

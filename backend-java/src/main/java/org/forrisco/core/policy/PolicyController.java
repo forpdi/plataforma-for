@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -219,29 +220,24 @@ public class PolicyController extends AbstractController {
 				return;
 			}
 			
-			PaginatedList<PlanRisk> plans = this.policyBS.listPlanbyPolicy(policy);
-			PaginatedList<RiskLevel>  riskLevels= this.policyBS.listRiskLevelbyPolicy(policy);
-			
-			if(plans.getTotal() >0) {
-				this.fail("Impossível excluir política com Plano(s) de Risco vinculado(s)");
-			}else {
-
-				this.transactions.runExclusively(policy, () -> {
-					for (Item item : this.itemBS.listItensByPolicy(policy).getList()) {
-						for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
-							this.itemBS.delete(field);
-						}
-						this.itemBS.deleteSubitens(item);
-						this.itemBS.delete(item);
+			this.transactions.runExclusively(policy, () -> {
+				if (this.policyBS.listPlanbyPolicy(policy).getTotal() > 0) {
+					throw new BusinessRuleException("Impossível excluir política com Plano(s) de Risco vinculado(s)");
+				}
+				for (Item item : this.itemBS.listItensByPolicy(policy).getList()) {
+					for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
+						this.itemBS.delete(field);
 					}
-					for (RiskLevel riskLevel : riskLevels.getList()) {
-						this.riskBS.delete(riskLevel);
-					}
-					this.policyBS.delete(policy);
-				});
-				this.archives.deleteReleased();
-				this.success();
-			}
+					this.itemBS.deleteSubitens(item);
+					this.itemBS.delete(item);
+				}
+				for (RiskLevel riskLevel : this.policyBS.listRiskLevelbyPolicy(policy).getList()) {
+					this.riskBS.delete(riskLevel);
+				}
+				this.policyBS.delete(policy);
+			});
+			this.archives.deleteReleased();
+			this.success();
 
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -318,7 +314,7 @@ public class PolicyController extends AbstractController {
 			// Lê a matriz nova antes de gravar: se for inválida, nada muda.
 			new RiskMatrix(policy);
 			PolicyLabels labels = risks.isEmpty() ? null : new PolicyLabels(existent, policy);
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(existent, () -> {
 				this.updateRiskLevels(existent, policy, existentLevels.getList());
 
 				existent.setName(policy.getName());
