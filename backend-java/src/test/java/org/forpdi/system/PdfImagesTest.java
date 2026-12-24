@@ -1,5 +1,6 @@
 package org.forpdi.system;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -49,6 +50,7 @@ public class PdfImagesTest {
 	private HttpServer servidor;
 	private String endereco;
 	private byte[] png;
+	private File temporarios;
 	private Company a;
 	private Massa massa;
 
@@ -67,6 +69,8 @@ public class PdfImagesTest {
 		servidor.start();
 		endereco = "http://" + servidor.getAddress().getHostString() + ":" + servidor.getAddress().getPort() + "/x.png";
 
+		temporarios = pasta.newFolder("pdfs");
+		System.setProperty("store.pdfs", temporarios.getPath());
 		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", pasta.newFolder("uploads").getPath());
 		cenario.parametroDeContexto("ARQUIVO_DOWNLOAD_FORPDI", "/upload");
 		a = cenario.instituicao("A");
@@ -79,6 +83,7 @@ public class PdfImagesTest {
 	@After
 	public void encerrar() {
 		servidor.stop(0);
+		System.clearProperty("store.pdfs");
 	}
 
 	private void logotipo(String endereco) {
@@ -147,6 +152,15 @@ public class PdfImagesTest {
 		}
 		assertNotNull("O iText buscaria o endereço se recebesse null", imagens.getImage(endereco, null, null, null));
 		assertEquals(0, acessos.get());
+	}
+
+	@Test
+	public void cadaExportacaoSoApagaOsPropriosArquivos() throws Exception {
+		File deOutraPessoa = new File(temporarios, "frisco-report-export-1-content.pdf");
+		Files.write(deOutraPessoa.toPath(), png);
+		exportar("<p>texto</p>");
+		cenario.novaRequisicao();
+		assertArrayEquals(new String[] { deOutraPessoa.getName() }, temporarios.list());
 	}
 
 	@Test

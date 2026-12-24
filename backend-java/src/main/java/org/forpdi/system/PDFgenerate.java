@@ -13,6 +13,9 @@ import java.sql.SQLException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +31,7 @@ import java.util.Queue;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.annotation.PreDestroy;
 import javax.inject.Inject;
 import javax.imageio.ImageIO;
 
@@ -90,6 +94,8 @@ import org.forrisco.risk.Monitor;
 import org.forrisco.risk.Risk;
 import org.forrisco.risk.RiskBS;
 import org.forrisco.risk.RiskLevel;
+
+import org.apache.commons.io.FileUtils;
 
 import com.itextpdf.text.BaseColor;
 import com.itextpdf.text.Chunk;
@@ -166,6 +172,8 @@ public class PDFgenerate {
 	private PlanRiskItemBS planRiskItemBS;
 	@Inject
 	private PdfImages images;
+
+	private File workspace;
 	
 
 	protected final Logger LOGGER = Logger.getLogger(this.getClass());
@@ -224,20 +232,7 @@ public InputStream exportDocument(String author, String title, String lista)
 	com.itextpdf.text.Document preTextDocument = new com.itextpdf.text.Document();
 	com.itextpdf.text.Document summaryDocument = new com.itextpdf.text.Document();
 
-	File outputDir;
-	final String storagePath = SystemConfigs.getConfig("store.pdfs");
-	if (storagePath == null || storagePath.equals("") || storagePath.equals("${store.pdfs}")) {
-		outputDir = File.createTempFile("fpdi-document-export", ".pdf").getParentFile();
-	} else {
-		outputDir = new File(storagePath);
-		if (!outputDir.exists()) {
-			if (!outputDir.mkdirs()) {
-				throw new RuntimeException("Failed to create storage directory.");
-			}
-		} else if (!outputDir.isDirectory()) {
-			throw new RuntimeException("The configured storage path is not a directory.");
-		}
-	}
+	File outputDir = this.workspace();
 
 	final String prefix = String.format("fpdi-doc-export-%d", System.currentTimeMillis());
 
@@ -992,12 +987,6 @@ public InputStream exportDocument(String author, String title, String lista)
 	manipulatePdf(destinationFile.getPath(), finalPdfFile.getPath(), newDocument, summaryCountPages);
 	InputStream inpStr = new FileInputStream(finalPdfFile);
 	
-	for (File f : outputDir.listFiles()) {
-	    if (f.getName().startsWith("fpdi-") 
-	    		&& (f.getName().endsWith(".pdf") || f.getName().endsWith(".html"))) {
-	        f.delete();
-	    }
-	}	
 	
 	return inpStr;
 }
@@ -1644,20 +1633,7 @@ public InputStream exportLevelAttributes(Long levelId)
 	InputStream in = new FileInputStream(pdfFile);
 	*/
 	
-	File outputDir;
-	final String storagePath = SystemConfigs.getConfig("store.pdfs");
-	if (storagePath == null || storagePath.equals("") || storagePath.equals("${store.pdfs}")) {
-		outputDir = File.createTempFile("fpdi-document-export", ".pdf").getParentFile();
-	} else {
-		outputDir = new File(storagePath);
-		if (!outputDir.exists()) {
-			if (!outputDir.mkdirs()) {
-				throw new RuntimeException("Failed to create storage directory.");
-			}
-		} else if (!outputDir.isDirectory()) {
-			throw new RuntimeException("The configured storage path is not a directory.");
-		}
-	}
+	File outputDir = this.workspace();
 	
 	File PdfFile = new File(outputDir, "pdi-levelattribute-output.pdf");
 	PdfWriter writer = PdfWriter.getInstance(document, new FileOutputStream(PdfFile));
@@ -2378,7 +2354,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		
 		File outputDir;
 
-		outputDir=tempFile();
+		outputDir=this.workspace();
 
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 		File summaryPdfFile = new File(outputDir, String.format("%s-summary.pdf", prefix));
@@ -2444,15 +2420,31 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		}
 		finalSummaryDocument.close();
 		
-		summaryPdfFile.delete();
 
 		return summaryCountPages;
 	}
 	
-	private File tempFile() throws IOException {
-		File outputDir = File.createTempFile("frisco-document-export", ".pdf").getParentFile();
-		//final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
-		return outputDir;
+	/** Pasta exclusiva desta exportação. */
+	private File workspace() throws IOException {
+		if (this.workspace == null) {
+			String configured = SystemConfigs.getConfig("store.pdfs", null);
+			if (configured == null || configured.trim().isEmpty() || configured.startsWith("${")) {
+				this.workspace = Files.createTempDirectory("plataforma-for-pdf-").toFile();
+			} else {
+				Path parent = Files.createDirectories(Paths.get(configured));
+				this.workspace = Files.createTempDirectory(parent, "plataforma-for-pdf-").toFile();
+			}
+		}
+		return this.workspace;
+	}
+
+	/** Apaga os arquivos temporários no fim da requisição, inclusive em caso de erro. */
+	@PreDestroy
+	void cleanWorkspace() {
+		if (this.workspace != null) {
+			FileUtils.deleteQuietly(this.workspace);
+			this.workspace = null;
+		}
 	}
 
 	/** Acrescenta ao documento a imagem de uma tag img do texto, se ela for aceita. */
@@ -2881,7 +2873,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		if (haveContent) {
 			document.close();
 		}
-		outputDir.delete();
 	}
 
 	private void generatePolicyGeneralInformation(Long policyId, Document document, File outputDir, String prefix) 
@@ -3022,7 +3013,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		writer.setPageEvent(event);
 		
 		File outputDir;
-		outputDir=tempFile();
+		outputDir=this.workspace();
 
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 		
@@ -3583,7 +3574,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		if (haveContent) {
 			document.close();
 		}
-		outputDir.delete();
 	}
 	
 
@@ -3930,7 +3920,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		if (haveContent) {
 			document.close();
 		}
-		outputDir.delete();
 	}
 	
 	
@@ -3948,7 +3937,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	 */
 	public File exportPolicyReport(Long policyId, String title, String author,String itens, String subitens) throws IOException, DocumentException {
 
-		File outputDir=tempFile();
+		File outputDir=this.workspace();
 
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 
@@ -4008,25 +3997,14 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 		manipulatePdf(destinationFile.getPath(), finalPdfFile.getPath(), newDocument, summaryCountPages);
 		
-		/*destinationFile.delete();
-		coverPdfFile.delete();
-		finalSummaryPdfFile.delete();
-		contentFile.delete();	
-		outputDir.delete();*/
 		
-		for (File f : outputDir.listFiles()) {
-		    if (f.getName().startsWith("frisco-") 
-		    		&& (f.getName().endsWith(".pdf") || f.getName().endsWith(".html"))) {
-		        f.delete();
-		    }
-		}	
 		return finalPdfFile; //capa+sumario+conteudo+paginação
 		
 	}
 
 	public File exportUnitReport(String title, String author, String units, String subunits) throws IOException, DocumentException {
 		
-		File outputDir=tempFile();
+		File outputDir=this.workspace();
 		
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 
@@ -4087,26 +4065,13 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 		manipulatePdf(destinationFile.getPath(), finalPdfFile.getPath(), newDocument, summaryCountPages);
 		
-		/*destinationFile.delete();
-		coverPdfFile.delete();
-		finalSummaryPdfFile.delete();
-		contentFile.delete();	
-		
-		outputDir.delete();
-		
-		for (File f : outputDir.listFiles()) {
-		    if (f.getName().startsWith("frisco-") 
-		    		&& (f.getName().endsWith(".pdf") || f.getName().endsWith(".html"))) {
-		        f.delete();
-		    }
-		}*/
 	
 		return finalPdfFile;  //capa+sumario+conteudo+paginação
 	}
 
 	public File exportPlanRiskReport(String title, String author, Long planId, String itens, String subitens) throws IOException, DocumentException {
 		
-	File outputDir=tempFile();
+	File outputDir=this.workspace();
 		
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 
@@ -4167,25 +4132,12 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 		manipulatePdf(destinationFile.getPath(), finalPdfFile.getPath(), newDocument, summaryCountPages);
 		
-		/*destinationFile.delete();
-		coverPdfFile.delete();
-		finalSummaryPdfFile.delete();
-		contentFile.delete();	
-		
-		outputDir.delete();
-		 */
-		for (File f : outputDir.listFiles()) {
-		    if (f.getName().startsWith("frisco-") 
-		    		&& (f.getName().endsWith(".pdf") || f.getName().endsWith(".html"))) {
-		        f.delete();
-		    }
-		}	
 		return finalPdfFile;  //capa+sumario+conteudo+paginação
 	}
 
 	public File exportBoardReport(String title, String author, Long planId, String selecao) throws IOException, DocumentException {
 
-		File outputDir=tempFile();
+		File outputDir=this.workspace();
 		
 		final String prefix = String.format("frisco-report-export-%d", System.currentTimeMillis());
 
@@ -4246,20 +4198,6 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 		manipulatePdf(destinationFile.getPath(), finalPdfFile.getPath(), newDocument, summaryCountPages);
 		
-		/*
-		destinationFile.delete();
-		coverPdfFile.delete();
-		finalSummaryPdfFile.delete();
-		contentFile.delete();	
-		
-		outputDir.delete();
-		 */		
-		for (File f : outputDir.listFiles()) {
-			if (f.getName().startsWith("frisco-") 
-	    		&& (f.getName().endsWith(".pdf") || f.getName().endsWith(".html"))) {
-	        f.delete();
-	    }
-	}	
 		return finalPdfFile;  //capa+sumario+conteudo+paginação
 	}
 	

@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.PreDestroy;
 import javax.enterprise.context.ApplicationScoped;
 import javax.enterprise.inject.Instance;
 import javax.enterprise.inject.spi.CDI;
@@ -377,6 +378,7 @@ public class Cenario extends BancoDeTeste {
 	/** Volta ao DAO sem restrição, usado para montar a massa de dados. */
 	@Override
 	public void novaRequisicao() {
+		this.destruirEscopo();
 		if (this.daoRestrito != null) {
 			this.daoRestrito.release();
 			this.daoRestrito = null;
@@ -518,6 +520,23 @@ public class Cenario extends BancoDeTeste {
 
 	public String cabecalhoDaResposta(String nome) {
 		return this.cabecalhosDaResposta.get(nome);
+	}
+
+	/** Encerra os componentes da requisição, como faz o CDI. */
+	private void destruirEscopo() {
+		for (Object objeto : this.escopo.values()) {
+			for (Method metodo : objeto.getClass().getDeclaredMethods()) {
+				if (metodo.isAnnotationPresent(PreDestroy.class)) {
+					try {
+						metodo.setAccessible(true);
+						metodo.invoke(objeto);
+					} catch (ReflectiveOperationException ex) {
+						throw new AssertionError(ex);
+					}
+				}
+			}
+		}
+		this.escopo = new HashMap<>();
 	}
 
 	private Cookie[] cookiesDoNavegador() {
