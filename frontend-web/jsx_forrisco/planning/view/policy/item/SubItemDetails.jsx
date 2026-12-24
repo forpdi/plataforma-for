@@ -40,12 +40,16 @@ export default React.createClass({
 					item: model
 				});
 				this.context.tabPanel.addTab(this.state.tabPath, model.data.name);
-			 });
+			 }, this);
 
  		} else {
  			this.context.router.push("forrisco/policy/"+this.context.policy.get('id')+"/"+this.context.policy.get('id'));
  		}
 	},
+	componentWillUnmount() {
+		ItemStore.off(null, null, this);
+	},
+
 	componentWillReceiveProps(newProps) {
 		if (newProps.location.pathname != this.state.tabPath) {
 			this.setState({

@@ -64,6 +64,10 @@ export default React.createClass({
 		}, me);
 	},
 
+	componentWillUnmount() {
+		StructureStore.off(null, null, this);
+	},
+
 	componentWillReceiveProps(newProps) {
 		if (newProps.visualization) {
 			StructureStore.dispatch({

@@ -106,6 +106,7 @@ export default React.createClass({
 	},
 
 	componentWillUnmount() {
+		UserStore.off(null, null, this);
 		UserSession.off(null, null, this);
 	},
 

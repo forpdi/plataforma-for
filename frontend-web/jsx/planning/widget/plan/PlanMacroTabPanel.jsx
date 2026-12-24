@@ -53,10 +53,10 @@ export default React.createClass({
 				tabActive[0].getElementsByClassName("mdi mdi-close-circle")[0].onclick = 
 				this.removeTabByPath.bind(this, tabActive[0].hash.replace("#",""));
 			}
-		});
+		}, this);
 	},
 	componentWillUnmount() {
-		
+		StructureStore.off(null, null, this);
 	},
 
 	componentWillReceiveProps() {

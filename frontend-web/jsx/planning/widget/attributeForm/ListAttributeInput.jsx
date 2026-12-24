@@ -143,6 +143,10 @@ export default React.createClass({
 
 	},
 
+	componentWillUnmount() {
+		PlanMacroStore.off(null, null, this);
+	},
+
 	onStrategicObjectivesSelectPlanChange(){
       this.setState({
         strategicObjectivesPlansParam: this.refs.strategicObjectivesSelectPlan.value

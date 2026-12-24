@@ -66,7 +66,7 @@ export default React.createClass({
 			} else {
 				this.context.toastr.addAlertError("Erro ao criar Unidade");
 			}
-		});
+		}, this);
 
 		_.defer(() => {
 			this.context.tabPanel.addTab(this.props.location.pathname, 'Nova Unidade');

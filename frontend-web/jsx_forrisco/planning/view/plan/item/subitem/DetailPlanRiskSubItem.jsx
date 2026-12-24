@@ -136,7 +136,7 @@ export default React.createClass({
 
 				this.context.toastr.addAlertSuccess('Item removido com sucesso');
 			}
-		})
+		}, this)
 	},
 
 	dispatchDelete(subItemId) {

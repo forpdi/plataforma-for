@@ -73,7 +73,7 @@ export default React.createClass({
 					risk_history:model.data
 				})
 			}
-		})
+		}, this)
 	},
 
 	componentWillUnmount() {

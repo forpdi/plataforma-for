@@ -61,13 +61,13 @@ export default React.createClass({
 			}
 
 			resultSelect.off("unarchivedpolicylisted");
-		});
+		}, this);
 
 		PlanRiskStore.on("listedunarchivedplanrisk", (response) => {
 			this.setState({
 				plansLength: response.total
 			});
-		});
+		}, this);
 
 		PlanRiskStore.on("plariskcreated", (response) => {
 			if (response.data) {
@@ -80,7 +80,7 @@ export default React.createClass({
 				var msg = response.msg ? response.msg.responseJSON.message : "Erro ao criar Plano"
 				this.context.toastr.addAlertError(msg);
 			}
-		});
+		}, this);
 
 		PolicyStore.dispatch({
 			action: PolicyStore.ACTION_FIND_UNARCHIVED,

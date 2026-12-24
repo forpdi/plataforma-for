@@ -61,7 +61,7 @@ export default React.createClass({
 			} else {
 				this.context.toastr.addAlertError("Erro ao criar Unidade");
 			}
-		});
+		}, this);
 
 		UnitStore.on("unitRetrieved", (model) => {
 			if (model.data) {

@@ -146,7 +146,7 @@ export default React.createClass({
 				me.context.toastr.addAlertSuccess(Messages.get("label.field") +  " " + nameCreated + " " + Messages.get("label.success.added"));
 				me.tweakNewField();
 			}
-		});
+		}, this);
 
 		DocumentStore.on("sectiondeleted", (model) => {
 			me.context.toastr.addAlertSuccess(Messages.get("label.section") + " " + model.name + " " + Messages.get("label.success.deleted"));
@@ -155,12 +155,12 @@ export default React.createClass({
 				action: DocumentStore.ACTION_RETRIEVE,
 				data: me.context.planMacro.id
 			});
-		});
+		}, this);
 
 		DocumentStore.on("attributedeleted", (model) => {
 			me.context.toastr.addAlertSuccess(Messages.get("label.field") + " " + model.name + " " + Messages.get("label.success.deleted"));
 			me.getSectionAttributes(me.props.params.sectionId, me.props.params.planId);
-		});
+		}, this);
 
 		DocumentStore.on("attributedeletedError", (error) => {
 			this.context.toastr.addAlertError(error.responseJSON.message);
@@ -208,7 +208,7 @@ export default React.createClass({
 			//Toastr.success("Campo \""+me.state.recentAttr.name+"\" adicionado com sucesso.");
 			me.context.toastr.addAlertSuccess(Messages.get("label.field") + " " + me.state.recentAttr.name + " " + Messages.get("label.success.added"));
 			me.tweakNewField();
-		});
+		}, this);
 
 		ScheduleStore.on("schedulestructurescreated", (model) => {
 			model.scheduleInstances = [];
@@ -231,7 +231,7 @@ export default React.createClass({
 			//Toastr.success("Campo \""+me.state.recentAttr.name+"\" adicionado com sucesso.");
 			me.context.toastr.addAlertSuccess(Messages.get("label.field") + " " + me.state.recentAttr.name + " " + Messages.get("label.success.added"));
 			me.tweakNewField();
-		});
+		}, this);
 	},
 
 	componentWillUnmount() {

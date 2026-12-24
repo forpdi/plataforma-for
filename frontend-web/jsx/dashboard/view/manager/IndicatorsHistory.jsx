@@ -72,13 +72,13 @@ export default React.createClass({
 			loading: false,
 			total: store.total
 		});
-    });
+    }, this);
     StructureStore.on("indicatorsByMacroAndPlanRetrivied", (store) => {
 		me.setState({
 			indicators: store.data,
 			loading: false
 		});
-    });
+    }, this);
   },
 
   componentWillUnmount() {

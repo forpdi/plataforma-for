@@ -53,7 +53,7 @@ export default React.createClass({
 			goalsInformation: store.data,
 			tamGoalsInformation: store.total
 		});
-    });
+    }, this);
   },
 
   componentWillUnmount() {

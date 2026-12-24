@@ -51,6 +51,7 @@ export default React.createClass({
 	},
 
 	componentWillUnmount() {
+		UnitStore.off(null, null, this);
 		PlanRiskStore.off(null, null, this);
 		PlanRiskItemStore.off(null, null, this);
 	},

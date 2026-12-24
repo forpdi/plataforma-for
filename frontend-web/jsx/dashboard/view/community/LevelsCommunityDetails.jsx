@@ -48,7 +48,7 @@ export default React.createClass({
 				planDetails: store.data,
 				loading: false
 			})
-        });
+        }, this);
     },
 
     hideFields() {

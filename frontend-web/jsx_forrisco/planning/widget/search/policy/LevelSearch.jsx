@@ -64,6 +64,7 @@ export default onClickOutside(React.createClass({
 	},
 
 	componentWillUnmount() {
+		UnitStore.off(null, null, this);
 		PlanStore.off(null, null, this);
 	},
 

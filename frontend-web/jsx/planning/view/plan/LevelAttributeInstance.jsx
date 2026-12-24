@@ -267,7 +267,7 @@ export default React.createClass({
 			this.setState({
 				vizualization: true
 			})
-		});
+		}, this);
 
 		StructureStore.on("goalsGenerated", (model) => {
 			if (model.data.auxValue) {
@@ -275,7 +275,7 @@ export default React.createClass({
 					levelValue: model.data.auxValue
 				})
 			}
-		});
+		}, this);
 
 		StructureStore.on('levelAttributeSaved', (model) => {
 			if (model.success == true) {

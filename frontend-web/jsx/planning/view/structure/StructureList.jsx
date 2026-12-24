@@ -56,6 +56,7 @@ export default React.createClass({
 		}
 	},
 	componentWillUnmount() {
+		CompanyStore.off(null, null, this);
 		StructureStore.off(null, null, this);
 	},
 

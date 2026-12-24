@@ -73,7 +73,7 @@ export default React.createClass({
 				goalsInformation: store.data,
 				tamGoalsInformation: store.total
 			});
-		});
+		}, this);
 
 
 
@@ -82,7 +82,7 @@ export default React.createClass({
 				objectivesInformation: store.data,
 				hide: false
 			});
-		});
+		}, this);
 
 
 		StructureStore.dispatch({
@@ -111,7 +111,7 @@ export default React.createClass({
 					indicator: (this.state.indicator != -1) ? (this.state.indicator.id) : (null)
 				}
 			});
-		});
+		}, this);
 		PlanMacroStore.on("find", (store) => {
 			StructureStore.dispatch({
 				action: StructureStore.ACTION_GET_INDICATORS_MACRO_PLAN
@@ -126,6 +126,7 @@ export default React.createClass({
 	},
 
 	componentWillUnmount() {
+		PlanStore.off(null, null, this);
 		DashboardStore.off(null, null, this);
 		StructureStore.off(null, null, this);
 		PlanMacroStore.off(null, null, this);

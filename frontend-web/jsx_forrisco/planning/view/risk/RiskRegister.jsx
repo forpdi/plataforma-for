@@ -125,7 +125,7 @@ export default React.createClass({
 				});
 				this.setState({ showOtherField: false });
 			}
-		});
+		}, this);
 
 		TipologyStore.dispatch({
 			action: TipologyStore.ACTION_RETRIEVE_ALL_TIPOLOGIES,
@@ -136,12 +136,13 @@ export default React.createClass({
 				const tipologies = response.data.map(tipology => ({ label: tipology.name }));
 				this.setState({ tipologies });
 			}
-		})
+		}, this)
 
 		this.refresh(this.props);
 	},
 
 	componentWillUnmount() {
+		TipologyStore.off(null, null, this);
 		UserStore.off(null, null, this)
 		StructureStore.off(null, null, this)
 		RiskStore.off(null, null, this)

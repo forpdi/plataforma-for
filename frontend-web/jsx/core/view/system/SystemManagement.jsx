@@ -33,7 +33,7 @@ export default React.createClass({
 	},
 
 	componentWillUnmount() {
-		CompanyStore.off(this, this, null);
+		CompanyStore.off(null, null, this);
 	},
 
 	render() {

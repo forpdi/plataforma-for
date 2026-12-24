@@ -190,22 +190,22 @@ export default React.createClass({
 		//Atualiza a árvore quando um novo item é cadastrado
 		ItemStore.on("newItem", () => {
 			this.refreshOnUpdate(this.props.policy.id);
-		});
+		}, this);
 
 		//Atualiza a árvore quando um novo subitem é cadastrado
 		ItemStore.on("newSubItem", () => {
 			this.refreshOnUpdate(this.props.policy.id);
-		});
+		}, this);
 
 		//Atualiza a árvore quando um  item é deletado
 		ItemStore.on("itemDeleted", () => {
 			this.refreshOnUpdate(this.props.policy.id);
-		});
+		}, this);
 
 		//Atualiza a árvore quando um  subitem é deletado
 		ItemStore.on("subitemDeleted", () => {
 			this.refreshOnUpdate(this.props.policy.id);
-		});
+		}, this);
 
 		this.refreshOnUpdate(this.props.policy.id);
 	},

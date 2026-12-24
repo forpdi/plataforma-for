@@ -735,7 +735,7 @@ export default React.createClass({
 				document.getElementById("documentAuthor").className = "";
 				document.getElementById("documentTitle").className = "";
 			}
-		});
+		}, this);
 
 	},
 	selectAll(){
