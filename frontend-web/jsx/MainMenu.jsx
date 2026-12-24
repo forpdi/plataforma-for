@@ -203,10 +203,6 @@ export default React.createClass({
 
 		var me = this;
 		var formatsBlocked = "(exe*)";
-		var interval;
-
-		serverImportStatus(interval);
-		interval= setInterval(function() {serverImportStatus(interval);},5000);
 
 
 		Modal.uploadFile(
@@ -217,9 +213,6 @@ export default React.createClass({
 			"fbk",
 			formatsBlocked,
 			(response) => {
-
-				clearInterval(interval);
-
 				jQuery.ajax({
 					method: "POST",
 					url: BACKEND_URL + "company/restore",
@@ -230,12 +223,10 @@ export default React.createClass({
 							Modal.hide();
 							Toastr.success("Planos foram importados.");
 							console.log("Planos foram importados.");
-							clearInterval(interval);
 						}else{
 							Modal.hide();
 							console.log("Importação falhou");
 							Toastr.error("Importação falhou");
-							clearInterval(interval);
 						}
 					},
 					error(opts, status, errorMsg) {
@@ -245,7 +236,6 @@ export default React.createClass({
 
 						if(opts.responseJSON != null){
 							Modal.hide();
-							clearInterval(interval);
 							Toastr.error(opts.responseJSON.message);
 						}
 
@@ -257,13 +247,9 @@ export default React.createClass({
 
 					}
 				});
-
-				serverImportStatus(interval);
-				interval= setInterval(function() {serverImportStatus(interval);},5000);
 			},
 			(response) => {
 				if(response.message != null){
-					clearInterval(interval);
 					Modal.hide();
 					console.log("Importação falhou: "+response.message);
 					Toastr.error("Importação falhou: "+response.message);
@@ -407,40 +393,3 @@ export default React.createClass({
        	</div>);
     }
 });
-
-
-var porcentagem="0";
-function serverImportStatus(interval){
-		var resposta="";
-
-		jQuery.ajax({
-			method: "GET",
-			url: BACKEND_URL + "company/state",
-			dataType: 'json',
-			success(data, status, opts) {
-
-				if(data.message=="100"){
-					clearInterval(interval);
-					Modal.hide();
-					Toastr.success("Planos foram importados.");
-				}
-				if(data.message=="-1"){
-					clearInterval(interval);
-				}
-
-				if (data.success) {
-					if(data.message != porcentagem && data.message!="-1"){
-						porcentagem=data.message;
-						console.log("Importando planos... " + porcentagem +"%");
-						$("#fbkupload").text('Importando planos... '+porcentagem +"%");
-					}
-				}
-			},
-			error(opts, status, errorMsg) {
-				clearInterval(interval);
-				Modal.hide();
-				console.log("Importação falhou: "+errorMsg);
-				Toastr.error("Importação falhou");
-			}
-		});
-	}

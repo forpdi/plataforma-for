@@ -1,0 +1,160 @@
+package org.forpdi.core.company;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.fields.table.TableValues;
+import org.forpdi.planning.plan.Plan;
+import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.hibernate.criterion.Restrictions;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.Mockito;
+
+import br.com.caelum.vraptor.observer.upload.UploadedFile;
+
+public class BackupAndRestoreTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Company a;
+	private Company b;
+	private CompanyDomain dominioA;
+	private CompanyDomain dominioB;
+	private User ana;
+	private User bia;
+
+	@Before
+	public void preparar() {
+		cenario.fixar(RestoreUpload.class, new RestoreUpload());
+		a = cenario.instituicao("A");
+		b = cenario.instituicao("B");
+		dominioA = cenario.dominio(a, "a.edu.br");
+		dominioB = cenario.dominio(b, "b.edu.br");
+		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		bia = cenario.membro("bia@b.edu.br", b, AccessLevels.COMPANY_ADMIN);
+	}
+
+	private byte[] exportarDeA() throws IOException {
+		Massa massa = new Massa(cenario, a, ana).com("Attribute.type", ResponsibleField.class.getCanonicalName())
+				.com("AttributeInstance.value", ana.getId().toString());
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(AttributeInstance.class);
+		massa.um(Attachment.class);
+		massa.um(TableValues.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		BackupAndRestoreHelper helper = cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class);
+		helper.export(a, saida, Collections.singletonList(macro));
+		cenario.novaRequisicao();
+		return saida.toByteArray();
+	}
+
+	private Resposta enviar(byte[] conteudo) {
+		UploadedFile arquivo = Mockito.mock(UploadedFile.class);
+		Mockito.when(arquivo.getFile()).thenReturn(new ByteArrayInputStream(conteudo));
+		return cenario.executar(BackupAndRestoreController.class, "fbkupload", arquivo);
+	}
+
+	private Resposta restaurar() {
+		return cenario.executar(BackupAndRestoreController.class, "restore");
+	}
+
+	private static byte[] zip(String nome, int tamanho) throws IOException {
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(saida)) {
+			zip.putNextEntry(new ZipEntry(nome));
+			zip.write(new byte[tamanho]);
+			zip.closeEntry();
+		}
+		return saida.toByteArray();
+	}
+
+	@Test
+	public void restauraEmOutraInstituicaoSemTrazerPessoasDaOrigem() throws Exception {
+		byte[] backup = exportarDeA();
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(backup).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+
+		List<?> planos = cenario.dao().newCriteria(Plan.class).createAlias("parent", "parent")
+				.add(Restrictions.eq("parent.company", b)).list();
+		assertEquals(1, planos.size());
+		Attachment anexo = (Attachment) cenario.dao().newCriteria(Attachment.class)
+				.createAlias("levelInstance", "levelInstance")
+				.add(Restrictions.eq("levelInstance.plan", planos.get(0))).uniqueResult();
+		assertNotNull(anexo);
+		assertNull("A autoria é de quem não participa de B", anexo.getAuthor());
+		assertTrue("O responsável não participa de B", cenario.dao().newCriteria(AttributeInstance.class)
+				.createAlias("levelInstance", "levelInstance")
+				.add(Restrictions.eq("levelInstance.plan", planos.get(0))).list().isEmpty());
+		assertEquals("O arquivo só pode ser usado uma vez", 400, restaurar().status());
+	}
+
+	@Test
+	public void restauraOResponsavelQueParticipaDaInstituicao() throws Exception {
+		byte[] backup = exportarDeA();
+		cenario.vincular(ana, b, AccessLevels.COLABORATOR);
+		cenario.em(dominioB).como(bia);
+		enviar(backup);
+		assertTrue(restaurar().sucesso());
+		AttributeInstance valor = (AttributeInstance) cenario.dao().newCriteria(AttributeInstance.class)
+				.createAlias("levelInstance", "levelInstance").createAlias("levelInstance.plan", "plan")
+				.createAlias("plan.parent", "macro").add(Restrictions.eq("macro.company", b)).uniqueResult();
+		assertEquals(ana.getId().toString(), valor.getValue());
+	}
+
+	@Test
+	public void arquivoEnviadoNaoServeParaOutraInstituicao() throws Exception {
+		byte[] backup = exportarDeA();
+		cenario.vincular(ana, b, AccessLevels.COMPANY_ADMIN);
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(backup).sucesso());
+		cenario.em(dominioB);
+		assertEquals(400, restaurar().status());
+	}
+
+	@Test
+	public void recusaArquivoInvalidoOuGrandeDemais() throws Exception {
+		cenario.em(dominioA).como(ana);
+		enviar("não é um zip".getBytes(StandardCharsets.UTF_8));
+		assertEquals(400, restaurar().status());
+		for (String nome : new String[] { "../PlanMacro.json", "PlanMacro.sh", "/tmp/PlanMacro.json" }) {
+			assertRecusado(zip(nome, 10), 1000);
+		}
+		assertRecusado(zip("PlanMacro.json", 100000), 99999);
+		assertEquals(100000, BackupArchive.read(new ByteArrayInputStream(zip("PlanMacro.json", 100000)), 100000)
+				.json(PlanMacro.class).length());
+	}
+
+	private static void assertRecusado(byte[] conteudo, long limite) throws IOException {
+		try {
+			BackupArchive.read(new ByteArrayInputStream(conteudo), limite);
+		} catch (IllegalArgumentException ex) {
+			return;
+		}
+		fail("Aceitou um backup inválido");
+	}
+}

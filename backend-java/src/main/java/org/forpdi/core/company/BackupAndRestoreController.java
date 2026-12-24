@@ -2,13 +2,14 @@ package org.forpdi.core.company;
 
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.constraints.NotNull;
 
@@ -36,10 +37,8 @@ public class BackupAndRestoreController extends AbstractController  {
 	@Inject private BackupAndRestoreHelper dbbackup;
 	@Inject private ArchiveBS archiveBS;
 	@Inject @Current private CompanyDomain domain;
-	@Inject
-	private HttpServletRequest request;
 	
-	private static UploadedFile file = null;
+	@Inject private RestoreUpload upload;
 	
 	/**
 	 * Backup das tabelas
@@ -99,24 +98,30 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * @param id
 	 * 		id company
 	 */
+	/**
+	 * Recebe o arquivo de backup, que fica guardado na sessão até a chamada de {@link #restore()}.
+	 *         
+	 * @param file
+	 * 		arquivo para restore
+	 */
 	@Post("api/company/fbkupload")
 	@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
 	@UploadSizeLimit(fileSizeLimit = 100 * 1024 * 1024, sizeLimit = 100 * 1024 * 1024)
 	public void  fbkupload(UploadedFile file) {
 		if (file == null) {
 			this.fail("upload falhou");
-		}else if (BackupAndRestoreController.file != null) {
-			this.fail("processo de importação já em andamento");
-		} else { 
-			try {
-				BackupAndRestoreController.file=file;
-				this.success("upload completo.");
-			} catch (IllegalArgumentException ex) {
-				this.fail(ex.getMessage());
-			} catch (Throwable ex) {
-				LOGGER.error("IO error", ex);
-				this.fail("Erro inesperado: " + ex.getMessage());
-			}
+			return;
+		}
+		if (this.domain == null) {
+			this.fail("Instituição não definida");
+			return;
+		}
+		try {
+			this.upload.store(file.getFile(), this.domain.getCompany().getId());
+			this.success("upload completo.");
+		} catch (Throwable ex) {
+			LOGGER.error("Erro ao receber o arquivo de backup.", ex);
+			this.fail("Não foi possível receber o arquivo.");
 		}
 	}
 	
@@ -125,33 +130,30 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * Restaura tabelas a partir de um arquivo
 	 *         
 	 */
+	/**
+	 * Restaura tabelas a partir do arquivo enviado antes pelo mesmo usuário
+	 *         
+	 */
 	@Post("api/company/restore")
 	@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
 	public void  restore() {
-		if (BackupAndRestoreController.file == null) {
+		File backup = this.domain == null ? null : this.upload.take(this.domain.getCompany().getId());
+		if (backup == null) {
 			this.fail("arquivo não especificado");
 			return;
 		}
-		
-		if(this.domain == null || this.domain.getCompany() == null) {
-			BackupAndRestoreController.file = null;
-			this.fail("Instituição não definida");
-			return;
-		}
-		
-		
-		try {		
+		try (InputStream content = new FileInputStream(backup)) {
 			LOGGER.infof("Starting restoration for company '%s'...", this.domain.getCompany().getName());
-			dbbackup.restore(BackupAndRestoreController.file);
+			this.dbbackup.restore(content);
 			LOGGER.infof("Done restoration for company '%s'.", this.domain.getCompany().getName());
-			
-			BackupAndRestoreController.file = null;
-			
 			this.success("Dados importados com sucesso.");
+		} catch (IllegalArgumentException ex) {
+			this.fail(ex.getMessage());
 		} catch (Throwable ex) {
-			BackupAndRestoreController.file = null;
-			LOGGER.error("Unexpected runtime error", ex);
-			this.fail("Erro inesperado: " + ex.getMessage());
+			LOGGER.error("Erro ao restaurar o backup.", ex);
+			this.fail("Não foi possível importar os dados. Nenhuma alteração foi feita.");
+		} finally {
+			backup.delete();
 		}
 	}
 
@@ -159,30 +161,9 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * Estado do upload atual
 	 * 
 	 */
-	@Get("api/company/state")
-	@Permissioned(value=AccessLevels.COMPANY_ADMIN, permissions= {RestoreDataPermission.class})
-	public void  state() {
-		try {
-			String  porcent =String.valueOf(dbbackup.getPorcentagem());
-			
-			if (dbbackup.getPorcentagem()==100) {
-				dbbackup.resetQuantity();
-			}
-			this.success(porcent);
-		} catch (Throwable ex) {
-			LOGGER.error("Unexpected runtime error", ex);
-			//this.fail("Erro inesperado: " + ex.getMessage());
-			this.success("-1");
-		}
-	}
+
 	
 	
-	/**
-	 * Upload de arquivo local.
-	 * 
-	 * @param void.
-	 * @return String Url do novo link do arquivo.
-	 */
 	/**
 	 * Recebe um anexo da instituição atual.
 	 */
@@ -205,12 +186,6 @@ public class BackupAndRestoreController extends AbstractController  {
 		}
 	}
 
-	/**
-	 * Leitura de arquivo local.
-	 * 
-	 * @param Id do arquivo.
-	 * 
-	 */
 	/**
 	 * Entrega um anexo da instituição atual, sempre como download.
 	 */

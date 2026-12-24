@@ -901,7 +901,7 @@ public class StructureBS extends HibernateBusiness {
 		Criteria criteria = this.dao.newCriteria(AttributeInstance.class);
 		criteria.createAlias("attribute", "attribute", JoinType.INNER_JOIN);
 		criteria.add(Restrictions.eq("levelInstance", levelInstance));
-		criteria.add(Restrictions.eq("attribute.label", "Responsável"));
+		criteria.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()));
 		List<AttributeInstance> list = this.dao.findByCriteria(criteria, AttributeInstance.class);
 		return GeneralUtils.isEmpty(list) ? null : list.get(0);
 	}
