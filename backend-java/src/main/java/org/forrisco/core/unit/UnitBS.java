@@ -1,5 +1,6 @@
 package org.forrisco.core.unit;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -234,66 +235,53 @@ public class UnitBS extends HibernateBusiness {
 	
 	
 	/**
-	 * Atualiza o historico de riscos
-	 * 
+	 * Grava a quantidade atual de riscos por grau no histórico do mês. Graus que não têm
+	 * mais riscos são zerados.
+	 *
 	 * @param plan
 	 *            Plano de Risco
-	 *
 	 */
 	public void updateHistory(PlanRisk plan, boolean threat) {
 		if (plan == null) {
 			return;
 		}
-
-		Map<RiskLevel, Integer> map = new HashMap<RiskLevel, Integer>();
-		int year = new Date().getYear() + 1900;
-		int month = new Date().getMonth()+1;
-		
-		
-		PaginatedList<Unit> units = this.listUnitsbyPlanRisk(plan);
-		for (Unit unit : units.getList()) {
-			map.clear();
-			
+		LocalDate today = LocalDate.now();
+		for (Unit unit : this.listUnitsbyPlanRisk(plan).getList()) {
+			Map<Long, Integer> quantities = new HashMap<>();
+			Map<Long, RiskLevel> levels = new HashMap<>();
 			Criteria criteria = this.dao.newCriteria(Risk.class)
 					.add(Restrictions.eq("deleted", false))
 					.add(Restrictions.eq("unit", unit))
-					.add(Restrictions.eq("type", threat?"Ameaça":"Oportunidade"));
-
-			List<Risk> risks = this.dao.findByCriteria(criteria, Risk.class);
-			
-			for (Risk risk : risks) {
-				RiskLevel level =  risk.getRiskLevel();
-				
-				if(!map.containsKey(level)) {
-					map.put(level,0);
+					.add(Restrictions.eq("type", threat ? "Ameaça" : "Oportunidade"));
+			for (Risk risk : this.dao.findByCriteria(criteria, Risk.class)) {
+				RiskLevel level = risk.getRiskLevel();
+				if (level != null) {
+					levels.put(level.getId(), level);
+					quantities.merge(level.getId(), 1, Integer::sum);
 				}
-				map.put(level, map.get(level) + 1);
 			}
 
-			for ( RiskLevel level : map.keySet() ) {
-				criteria = this.dao.newCriteria(RiskHistory.class)
-						.add(Restrictions.eq("deleted", false))
-						.add(Restrictions.eq("month", month))
-						.add(Restrictions.eq("year", year))
-						.add(Restrictions.eq("riskLevel", level))
-						.add(Restrictions.eq("unit", unit))
-						.add(Restrictions.eq("threat", threat));
+			criteria = this.dao.newCriteria(RiskHistory.class)
+					.add(Restrictions.eq("deleted", false))
+					.add(Restrictions.eq("month", today.getMonthValue()))
+					.add(Restrictions.eq("year", today.getYear()))
+					.add(Restrictions.eq("unit", unit))
+					.add(Restrictions.eq("threat", threat));
+			for (RiskHistory history : this.dao.findByCriteria(criteria, RiskHistory.class)) {
+				Integer quantity = quantities.remove(history.getRiskLevel().getId());
+				history.setQuantity(quantity == null ? 0 : quantity);
+				this.persist(history);
+			}
 
-				criteria.setMaxResults(1);
-				RiskHistory riskhistory = (RiskHistory) criteria.uniqueResult();
-
-				if (riskhistory == null) {
-					riskhistory = new RiskHistory();
-					riskhistory.setUnit(unit);
-					riskhistory.setMonth(month);
-					riskhistory.setYear(year);
-					riskhistory.setRiskLevel(level);
-					riskhistory.setThreat(threat);
-				}
-
-				riskhistory.setQuantity(map.get(level));
-				
-				this.persist(riskhistory);
+			for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
+				RiskHistory history = new RiskHistory();
+				history.setUnit(unit);
+				history.setMonth(today.getMonthValue());
+				history.setYear(today.getYear());
+				history.setRiskLevel(levels.get(entry.getKey()));
+				history.setThreat(threat);
+				history.setQuantity(entry.getValue());
+				this.persist(history);
 			}
 		}
 	}

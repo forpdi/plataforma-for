@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.List;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
@@ -11,8 +12,12 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.unit.Unit;
+import org.forrisco.core.unit.UnitBS;
 import org.forrisco.risk.Monitor;
 import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskHistory;
 import org.forrisco.risk.RiskLevel;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
@@ -103,4 +108,22 @@ public class PolicyControllerTest {
 		assertEquals("Alto", gravado().getRiskLevel().getLevel());
 	}
 
+	@Test
+	public void historicoZeraOGrauSemRiscos() {
+		UnitBS bs = cenario.executarBS(UnitBS.class);
+		PlanRisk plano = bs.exists(massa.um(PlanRisk.class).getId(), PlanRisk.class);
+		bs.updateHistory(plano, true);
+		Risk atual = gravado();
+		atual.setDeleted(true);
+		cenario.dao().persist(atual);
+		bs = cenario.executarBS(UnitBS.class);
+		bs.updateHistory(bs.exists(plano.getId(), PlanRisk.class), true);
+
+		cenario.novaRequisicao();
+		List<?> historico = cenario.dao().newCriteria(RiskHistory.class)
+				.add(Restrictions.eq("unit", massa.um(Unit.class))).list();
+		assertEquals(1, historico.size());
+		RiskHistory mes = (RiskHistory) historico.get(0);
+		assertEquals(0, mes.getQuantity());
+	}
 }
