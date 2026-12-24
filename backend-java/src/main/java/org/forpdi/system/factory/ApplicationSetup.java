@@ -1,11 +1,10 @@
 package org.forpdi.system.factory;
 
-
-import javax.ejb.Startup;
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.event.Observes;
-import javax.inject.Inject;
-import javax.servlet.ServletContext;
+import jakarta.ejb.Startup;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletContext;
 
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.system.SafeLinkListener;

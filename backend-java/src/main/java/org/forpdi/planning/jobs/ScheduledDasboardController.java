@@ -5,7 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.dashboard.DashboardBS;

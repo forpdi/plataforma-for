@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+	<modelVersion>4.0.0</modelVersion>
+	<parent><groupId>org.forpdi</groupId><artifactId>plataforma-for-libs</artifactId><version>1.0.0</version></parent>
+	<artifactId>plataforma-for-lib-fileupload</artifactId>
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions><execution><id>fontes</id><phase>generate-sources</phase><goals><goal>unpack</goal></goals><configuration>
+					<outputDirectory>${upstream}</outputDirectory>
+					<artifactItems>
+						<artifactItem><groupId>commons-fileupload</groupId><artifactId>commons-fileupload</artifactId><version>1.6.0</version><classifier>sources</classifier></artifactItem>
+					</artifactItems>
+				</configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<executions><execution><id>ajustes</id><phase>process-sources</phase><goals><goal>run</goal></goals><configuration><target>
+					<!-- javax -> jakarta somente nos pacotes do Jakarta EE -->
+					<replaceregexp match="javax\.(ejb|el|enterprise|inject|interceptor|persistence|servlet|validation|transaction|websocket|xml\.bind|annotation\.PostConstruct|annotation\.PreDestroy|annotation\.Priority|annotation\.Resource)" replace="jakarta.\1" flags="g" encoding="UTF-8">
+						<fileset dir="${upstream}" includes="**/*.java,META-INF/*.xml,META-INF/services/*"/>
+					</replaceregexp>
+					<move todir="${upstream}/META-INF/services" failonerror="false" quiet="true"><fileset dir="${upstream}" includes="META-INF/services/javax.*"/><mapper type="regexp" from=".*javax\.(.*)" to="jakarta.\1"/></move>
+				</target></configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<excludes><exclude>org/apache/commons/fileupload/portlet/**</exclude></excludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

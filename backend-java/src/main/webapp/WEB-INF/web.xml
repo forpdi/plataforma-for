@@ -14,20 +14,17 @@
        <param-value>/upload</param-value>
    </context-param>
   <context-param>
-    <param-name>javax.servlet.jsp.jstl.fmt.localizationContext</param-name>
+    <param-name>jakarta.servlet.jsp.jstl.fmt.localizationContext</param-name>
     <param-value>properties.messages</param-value>
   </context-param>
   <context-param>
-    <param-name>javax.servlet.jsp.jstl.fmt.locale</param-name>
+    <param-name>jakarta.servlet.jsp.jstl.fmt.locale</param-name>
     <param-value>pt_BR</param-value>
   </context-param>
   <context-param>
     <param-name>br.com.caelum.vraptor.encoding</param-name>
     <param-value>UTF-8</param-value>
   </context-param>
-  <listener>
-    <listener-class>org.jboss.weld.environment.servlet.Listener</listener-class>
-  </listener>
   <listener>
     <listener-class>org.forpdi.system.SessionCookieListener</listener-class>
   </listener>

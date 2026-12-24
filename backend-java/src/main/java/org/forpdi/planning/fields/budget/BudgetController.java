@@ -1,8 +1,8 @@
 package org.forpdi.planning.fields.budget;
 
 import org.forpdi.core.abstractions.BusinessRuleException;
-import javax.inject.Inject;
-import javax.validation.constraints.NotNull;
+import jakarta.inject.Inject;
+import jakarta.validation.constraints.NotNull;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.Company;
@@ -10,7 +10,7 @@ import org.forpdi.core.company.CompanyBS;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
 import org.forpdi.planning.permissions.ManagePlanPermission;
-import org.hibernate.validator.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import br.com.caelum.vraptor.Consumes;
 import br.com.caelum.vraptor.Controller;

@@ -11,9 +11,9 @@ import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.constraints.NotNull;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.NotNull;
 
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.authz.AccessLevels;

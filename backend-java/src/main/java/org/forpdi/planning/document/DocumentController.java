@@ -4,7 +4,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.user.authz.AccessLevels;

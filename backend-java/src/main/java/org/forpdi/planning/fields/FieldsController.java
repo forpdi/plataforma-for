@@ -10,8 +10,8 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import javax.inject.Inject;
-import javax.validation.constraints.NotNull;
+import jakarta.inject.Inject;
+import jakarta.validation.constraints.NotNull;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.Company;
@@ -37,7 +37,7 @@ import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.structure.LevelAccessPolicy;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevelInstance;
-import org.hibernate.validator.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import com.controladora.base.Controladora;
 import br.com.caelum.vraptor.Consumes;
 import br.com.caelum.vraptor.Controller;

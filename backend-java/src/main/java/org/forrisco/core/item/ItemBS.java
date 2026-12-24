@@ -1,7 +1,7 @@
 package org.forrisco.core.item;
 
 
-import javax.enterprise.context.RequestScoped;
+import jakarta.enterprise.context.RequestScoped;
 
 import org.forrisco.core.policy.Policy;
 import org.hibernate.Criteria;

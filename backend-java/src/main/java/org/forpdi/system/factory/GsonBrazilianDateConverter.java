@@ -4,7 +4,10 @@ import java.lang.reflect.Type;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
-import javax.enterprise.inject.Specializes;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.Dependent;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.interceptor.Interceptor;
 
 import org.jboss.logging.Logger;
 
@@ -18,7 +21,9 @@ import com.google.gson.JsonSerializer;
 
 import br.com.caelum.vraptor.serialization.gson.DateGsonConverter;
 
-@Specializes
+@Dependent
+@Alternative
+@Priority(Interceptor.Priority.APPLICATION)
 public class GsonBrazilianDateConverter extends DateGsonConverter
 		implements JsonDeserializer<Date>, JsonSerializer<Date> {
 

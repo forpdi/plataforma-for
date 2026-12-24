@@ -3,8 +3,8 @@ package org.forpdi.planning.jobs;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.inject.spi.CDI;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.spi.CDI;
 
 import org.forpdi.planning.attribute.AggregateIndicator;
 import org.forpdi.planning.attribute.AttributeHelper;

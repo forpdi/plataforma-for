@@ -1,7 +1,7 @@
 package org.forpdi.core.tenancy;
 
-import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 
 /**
  * Reúne várias gravações em uma única transação. Fora daqui, cada chamada a

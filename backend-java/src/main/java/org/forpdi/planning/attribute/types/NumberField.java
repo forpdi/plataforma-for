@@ -3,7 +3,7 @@ package org.forpdi.planning.attribute.types;
 import java.text.NumberFormat;
 import java.util.Date;
 
-import javax.validation.UnexpectedTypeException;
+import jakarta.validation.UnexpectedTypeException;
 
 import org.forpdi.core.properties.CoreMessages;
 import org.forpdi.planning.attribute.AttributeType;

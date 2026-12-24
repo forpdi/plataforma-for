@@ -1,8 +1,8 @@
 package org.forpdi.system.interceptor;
 
-import javax.enterprise.context.RequestScoped;
-import javax.enterprise.event.Observes;
-import javax.inject.Inject;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 
 import org.forpdi.system.IndexController;
 import org.jboss.logging.Logger;

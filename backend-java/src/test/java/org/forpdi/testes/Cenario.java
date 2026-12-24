@@ -15,19 +15,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.annotation.PreDestroy;
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.inject.Instance;
-import javax.enterprise.inject.spi.CDI;
-import javax.enterprise.inject.spi.CDIProvider;
-import javax.inject.Inject;
-import javax.servlet.ServletContext;
-import javax.servlet.ServletOutputStream;
-import javax.servlet.WriteListener;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.enterprise.inject.spi.CDI;
+import jakarta.enterprise.inject.spi.CDIProvider;
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
@@ -58,6 +58,7 @@ import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
 import br.com.caelum.vraptor.controller.ControllerMethod;
 import br.com.caelum.vraptor.controller.DefaultControllerMethod;
+import br.com.caelum.vraptor.core.DefaultReflectionProvider;
 import br.com.caelum.vraptor.core.InterceptorStack;
 import br.com.caelum.vraptor.http.Parameter;
 import br.com.caelum.vraptor.http.ParanamerNameProvider;
@@ -67,7 +68,6 @@ import br.com.caelum.vraptor.serialization.Serializee;
 import br.com.caelum.vraptor.serialization.gson.GsonBuilderWrapper;
 import br.com.caelum.vraptor.serialization.gson.GsonJSONSerialization;
 import br.com.caelum.vraptor.serialization.gson.GsonSerializerBuilder;
-import br.com.caelum.vraptor.util.test.MockInstanceImpl;
 import br.com.caelum.vraptor.view.Results;
 
 /**
@@ -485,7 +485,7 @@ public class Cenario extends BancoDeTeste {
 
 		Result result = Mockito.mock(Result.class, Mockito.RETURNS_DEEP_STUBS);
 		Mockito.doAnswer(chamada -> this.status = 404).when(result).notFound();
-		Mockito.when(result.use(Results.json())).thenAnswer(chamada -> this.serializacao());
+		Mockito.doAnswer(chamada -> this.serializacao()).when(result).use(Results.json());
 
 		this.escopo.put(HttpServletRequest.class, this.request);
 		this.escopo.put(HttpServletResponse.class, this.response);
@@ -554,7 +554,7 @@ public class Cenario extends BancoDeTeste {
 
 	private JSONSerialization serializacao() {
 		return new GsonJSONSerialization(this.response, new DefaultTypeNameExtractor(), gsonWrapper(),
-				Mockito.mock(br.com.caelum.vraptor.environment.Environment.class));
+				Mockito.mock(br.com.caelum.vraptor.environment.Environment.class), new DefaultReflectionProvider());
 	}
 
 	private static GsonBuilderWrapper gsonWrapper() {
@@ -562,8 +562,16 @@ public class Cenario extends BancoDeTeste {
 				new CalculationEnumConverter());
 		List<JsonDeserializer<?>> deserializers = Arrays.<JsonDeserializer<?>>asList(
 				new GsonBrazilianDateConverter(), new CalculationEnumConverter());
-		return new GsonBuilderWrapper(new MockInstanceImpl<JsonSerializer<?>>(serializers),
-				new MockInstanceImpl<JsonDeserializer<?>>(deserializers), new Serializee());
+		DefaultReflectionProvider reflection = new DefaultReflectionProvider();
+		return new GsonBuilderWrapper(instancias(serializers), instancias(deserializers), new Serializee(reflection),
+				reflection);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> Instance<T> instancias(List<T> itens) {
+		Instance<T> instancia = Mockito.mock(Instance.class);
+		Mockito.when(instancia.iterator()).thenAnswer(chamada -> itens.iterator());
+		return instancia;
 	}
 
 	/** Atende às chamadas a CDI.current() feitas pelo código da aplicação. */

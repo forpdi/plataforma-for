@@ -2,7 +2,7 @@ package org.forpdi.core.user.auth;
 
 import java.io.Serializable;
 
-import javax.enterprise.context.SessionScoped;
+import jakarta.enterprise.context.SessionScoped;
 
 /**
  * Única informação de autenticação guardada na sessão HTTP: o resumo do token.

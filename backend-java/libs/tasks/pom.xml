@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+	<modelVersion>4.0.0</modelVersion>
+	<parent><groupId>org.forpdi</groupId><artifactId>plataforma-for-libs</artifactId><version>1.0.0</version></parent>
+	<artifactId>plataforma-for-lib-tasks</artifactId>
+	<dependencies>
+		<dependency><groupId>org.forpdi</groupId><artifactId>plataforma-for-lib-vraptor</artifactId><version>1.0.0</version><scope>provided</scope></dependency>
+	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions><execution><id>fontes</id><phase>generate-sources</phase><goals><goal>unpack</goal></goals><configuration>
+					<outputDirectory>${upstream}</outputDirectory>
+					<artifactItems>
+						<artifactItem><groupId>br.com.prixma</groupId><artifactId>vraptor-tasks</artifactId><version>4.2.0</version><classifier>sources</classifier></artifactItem>
+					</artifactItems>
+				</configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<executions><execution><id>ajustes</id><phase>process-sources</phase><goals><goal>run</goal></goals><configuration><target>
+					<!-- javax -> jakarta somente nos pacotes do Jakarta EE -->
+					<replaceregexp match="javax\.(ejb|el|enterprise|inject|interceptor|persistence|servlet|validation|transaction|websocket|xml\.bind|annotation\.PostConstruct|annotation\.PreDestroy|annotation\.Priority|annotation\.Resource)" replace="jakarta.\1" flags="g" encoding="UTF-8">
+						<fileset dir="${upstream}" includes="**/*.java,META-INF/*.xml,META-INF/services/*"/>
+					</replaceregexp>
+					<move todir="${upstream}/META-INF/services" failonerror="false" quiet="true"><fileset dir="${upstream}" includes="META-INF/services/javax.*"/><mapper type="regexp" from=".*javax\.(.*)" to="jakarta.\1"/></move>
+					<!-- substituída pela versão de src/main/java, sem o commons-httpclient (CVE-2012-5783) -->
+					<delete file="${upstream}/br/com/caelum/vraptor/tasks/jobs/request/DefaultRequestScopedTask.java"/>
+					<!-- CDI 4: beans.xml vazio passou a significar "annotated" -->
+					<echo file="${upstream}/META-INF/beans.xml" message="&lt;beans xmlns='https://jakarta.ee/xml/ns/jakartaee' version='4.0' bean-discovery-mode='all'/&gt;"/>
+				</target></configuration></execution></executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

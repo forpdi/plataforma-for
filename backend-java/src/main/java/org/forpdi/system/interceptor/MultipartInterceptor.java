@@ -1,7 +1,7 @@
 package org.forpdi.system.interceptor;
 
-import javax.enterprise.event.Observes;
-import javax.enterprise.inject.Specializes;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Specializes;
 
 import org.forpdi.core.abstractions.ParseMultipartData;
 

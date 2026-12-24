@@ -1,0 +1,17 @@
+# Ajusta a configuração padrão do WildFly 42. Uso: bin/jboss-cli.sh --file=wildfly.cli
+embed-server --server-config=standalone.xml --std-out=echo
+
+# O servidor web à frente informa o IP de quem acessa. Não publique a porta 8080.
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=proxy-address-forwarding, value=true)
+
+# Remove o que a aplicação não usa.
+/subsystem=undertow/server=default-server/https-listener=https:remove
+/subsystem=undertow/server=default-server/host=default-host/location="/":remove
+/subsystem=undertow/configuration=handler/file=welcome-content:remove
+
+# O pool de conexões só instancia as classes esperadas por ele.
+/system-property=com.mchange.v2.reflect.byNameInstantiation.enforceWhitelist:add(value=true)
+# Aviso repetido a cada consulta com a API Criteria do Hibernate.
+/subsystem=logging/logger=org.hibernate.orm.deprecation:add(level=ERROR)
+
+stop-embedded-server

@@ -2,7 +2,7 @@ package org.forpdi.planning.bean;
 
 import java.io.Serializable;
 
-import javax.persistence.Embeddable;
+import jakarta.persistence.Embeddable;
 
 /**
  * Bean que armazena os dados de performance de um nível ou plano.

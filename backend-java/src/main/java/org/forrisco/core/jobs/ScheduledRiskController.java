@@ -3,7 +3,7 @@ package org.forrisco.core.jobs;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.abstractions.AbstractController;

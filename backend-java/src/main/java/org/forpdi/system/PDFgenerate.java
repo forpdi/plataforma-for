@@ -31,8 +31,8 @@ import java.util.Queue;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import javax.annotation.PreDestroy;
-import javax.inject.Inject;
+import jakarta.annotation.PreDestroy;
+import jakarta.inject.Inject;
 import javax.imageio.ImageIO;
 
 import org.forpdi.core.company.CompanyDomain;

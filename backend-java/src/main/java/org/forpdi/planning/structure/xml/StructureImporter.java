@@ -223,7 +223,7 @@ public class StructureImporter implements TransactionalOperation {
 			throw new RuntimeException("Wrong element: " + root.getQName());
 		}
 
-		Iterator<Node> children = root.elementIterator();
+		Iterator<? extends Node> children = root.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -248,7 +248,7 @@ public class StructureImporter implements TransactionalOperation {
 	private List<StructureBeans.StructureLevel> parseLevels(Element el) {
 		List<StructureBeans.StructureLevel> levels = new LinkedList<StructureBeans.StructureLevel>();
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		int sequence = 0;
 		while (children.hasNext()) {
 			Node n = children.next();
@@ -280,7 +280,7 @@ public class StructureImporter implements TransactionalOperation {
 		StructureBeans.StructureLevel level = new StructureBeans.StructureLevel();
 		level.leaf = true;
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext() && level.leaf) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -316,7 +316,7 @@ public class StructureImporter implements TransactionalOperation {
 	private List<StructureBeans.Attribute> parseAttributes(Element el) {
 		List<StructureBeans.Attribute> attrs = new LinkedList<StructureBeans.Attribute>();
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -339,7 +339,7 @@ public class StructureImporter implements TransactionalOperation {
 	private StructureBeans.Attribute parseAttribute(Element el) {
 		StructureBeans.Attribute attr = new StructureBeans.Attribute();
 
-		Iterator<Node> xmlAttrs = el.attributeIterator();
+		Iterator<? extends Node> xmlAttrs = el.attributeIterator();
 		while (xmlAttrs.hasNext()) {
 			Node n = xmlAttrs.next();
 			String childName = n.getName();
@@ -375,7 +375,7 @@ public class StructureImporter implements TransactionalOperation {
 				attr.bscField = ((AbstractAttribute) n).getValue().equals("true");
 			}
 		}
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -404,7 +404,7 @@ public class StructureImporter implements TransactionalOperation {
 	 * @return
 	 */
 	private boolean getAttributePeriodicity(Element el) {
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -427,7 +427,7 @@ public class StructureImporter implements TransactionalOperation {
 	private List<StructureBeans.ScheduleValue> parseScheduleValues(Element el) {
 		List<StructureBeans.ScheduleValue> values = new LinkedList<StructureBeans.ScheduleValue>();
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -435,7 +435,7 @@ public class StructureImporter implements TransactionalOperation {
 				continue;
 			else if (childName.equals("scheduleValues")) {
 				Element element = (Element) n;
-				Iterator<Node> childrenValue = element.elementIterator();
+				Iterator<? extends Node> childrenValue = element.elementIterator();
 				while (childrenValue.hasNext()) {
 					Node node = childrenValue.next();
 					String childValueName = node.getName();
@@ -460,7 +460,7 @@ public class StructureImporter implements TransactionalOperation {
 	private StructureBeans.ScheduleValue parseScheduleValue(Element el) {
 		StructureBeans.ScheduleValue value = new StructureBeans.ScheduleValue();
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -484,7 +484,7 @@ public class StructureImporter implements TransactionalOperation {
 	private List<StructureBeans.OptionsField> parseOptionsField(Element el) {
 		List<StructureBeans.OptionsField> options = new LinkedList<>();
 
-		Iterator<Node> children = el.elementIterator();
+		Iterator<? extends Node> children = el.elementIterator();
 		while (children.hasNext()) {
 			Node n = children.next();
 			String childName = n.getName();
@@ -493,7 +493,7 @@ public class StructureImporter implements TransactionalOperation {
 				continue;
 			else if (childName.equals("optionLabel")) {
 				Element element = (Element) n;
-				Iterator<Node> childrenValue = element.elementIterator();
+				Iterator<? extends Node> childrenValue = element.elementIterator();
 
 				while (childrenValue.hasNext()) {
 					Node node = childrenValue.next();

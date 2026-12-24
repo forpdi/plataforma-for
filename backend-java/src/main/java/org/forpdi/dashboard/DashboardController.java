@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Map;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.user.authz.Permissioned;

@@ -4,9 +4,9 @@ import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
 
-import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
-import javax.servlet.ServletContext;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletContext;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;

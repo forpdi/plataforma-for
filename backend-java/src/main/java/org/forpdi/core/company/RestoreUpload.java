@@ -7,8 +7,8 @@ import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-import javax.annotation.PreDestroy;
-import javax.enterprise.context.SessionScoped;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.SessionScoped;
 
 /** Arquivo de backup enviado pelo usuário, que aguarda a chamada de restauração na mesma sessão. */
 @SessionScoped

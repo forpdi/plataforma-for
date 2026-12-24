@@ -2,7 +2,7 @@ package org.forpdi.core.notification;
 
 
 import org.forpdi.core.user.authz.Permissioned;
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyDomain;

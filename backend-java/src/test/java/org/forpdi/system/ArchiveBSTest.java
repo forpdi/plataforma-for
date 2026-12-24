@@ -63,7 +63,7 @@ public class ArchiveBSTest {
 		System.clearProperty("store.files");
 	}
 
-	private Resposta enviar(String nome, String conteudo) {
+	private Resposta enviar(String nome, String conteudo) throws java.io.IOException {
 		UploadedFile arquivo = Mockito.mock(UploadedFile.class);
 		Mockito.when(arquivo.getFileName()).thenReturn(nome);
 		Mockito.when(arquivo.getFile()).thenReturn(new ByteArrayInputStream(conteudo.getBytes(StandardCharsets.UTF_8)));
@@ -75,7 +75,7 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void anexoSoEhEntregueParaAInstituicaoDona() {
+	public void anexoSoEhEntregueParaAInstituicaoDona() throws java.io.IOException {
 		assertEquals(401, enviar("ata.txt", "x").status());
 
 		cenario.em(dominioA).como(ana);
@@ -93,7 +93,7 @@ public class ArchiveBSTest {
 	}
 
 	@Test
-	public void recusaTiposNaoPermitidos() {
+	public void recusaTiposNaoPermitidos() throws java.io.IOException {
 		cenario.em(dominioA).como(ana);
 		assertEquals(400, enviar("pagina.html", "<script>").status());
 	}

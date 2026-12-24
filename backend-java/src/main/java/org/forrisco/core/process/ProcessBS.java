@@ -6,7 +6,7 @@ import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.LinkedList;
 import java.util.List;
 
-import javax.enterprise.context.RequestScoped;
+import jakarta.enterprise.context.RequestScoped;
 
 import org.forpdi.core.company.Company;
 import org.forrisco.core.plan.PlanRisk;

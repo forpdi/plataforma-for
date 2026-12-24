@@ -83,7 +83,7 @@ public class IsolamentoTest {
 
 	private List<Class<? extends Serializable>> entidades() {
 		Map<String, Class<? extends Serializable>> tipos = new TreeMap<>();
-		for (ClassMetadata metadados : cenario.factory().getAllClassMetadata().values()) {
+		for (ClassMetadata metadados : cenario.entidades()) {
 			Class<?> tipo = metadados.getMappedClass();
 			if (TenantOwnership.isOwned(tipo) && !metadados.getIdentifierType().isComponentType()) {
 				tipos.put(tipo.getName(), tipo.asSubclass(Serializable.class));
@@ -127,7 +127,7 @@ public class IsolamentoTest {
 				args[i] = 0.0;
 			} else if (tipos[i] == Long[].class) {
 				args[i] = new Long[] { id };
-			} else if (cenario.factory().getClassMetadata(tipos[i]) != null) {
+			} else if (cenario.entidade(tipos[i])) {
 				args[i] = referencia(tipos[i], id);
 			}
 		}

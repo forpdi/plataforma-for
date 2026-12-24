@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+	<modelVersion>4.0.0</modelVersion>
+	<parent><groupId>org.forpdi</groupId><artifactId>plataforma-for-libs</artifactId><version>1.0.0</version></parent>
+	<artifactId>plataforma-for-lib-boilerplate</artifactId>
+	<dependencies>
+		<dependency><groupId>org.forpdi</groupId><artifactId>plataforma-for-lib-vraptor</artifactId><version>1.0.0</version><scope>provided</scope></dependency>
+	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions><execution><id>fontes</id><phase>generate-sources</phase><goals><goal>unpack</goal></goals><configuration>
+					<outputDirectory>${upstream}</outputDirectory>
+					<artifactItems>
+						<artifactItem><groupId>br.com.progolden</groupId><artifactId>vraptor-boilerplate-core</artifactId><version>1.0.0</version><classifier>sources</classifier></artifactItem>
+						<artifactItem><groupId>br.com.progolden</groupId><artifactId>vraptor-boilerplate-hibernate</artifactId><version>1.0.0</version><classifier>sources</classifier></artifactItem>
+						<artifactItem><groupId>br.com.progolden</groupId><artifactId>vraptor-boilerplate-utils</artifactId><version>1.0.0</version><classifier>sources</classifier></artifactItem>
+					</artifactItems>
+				</configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<executions><execution><id>ajustes</id><phase>process-sources</phase><goals><goal>run</goal></goals><configuration><target>
+					<!-- javax -> jakarta somente nos pacotes do Jakarta EE -->
+					<replaceregexp match="javax\.(ejb|el|enterprise|inject|interceptor|persistence|servlet|validation|transaction|websocket|xml\.bind|annotation\.PostConstruct|annotation\.PreDestroy|annotation\.Priority|annotation\.Resource)" replace="jakarta.\1" flags="g" encoding="UTF-8">
+						<fileset dir="${upstream}" includes="**/*.java,META-INF/*.xml,META-INF/services/*"/>
+					</replaceregexp>
+					<move todir="${upstream}/META-INF/services" failonerror="false" quiet="true"><fileset dir="${upstream}" includes="META-INF/services/javax.*"/><mapper type="regexp" from=".*javax\.(.*)" to="jakarta.\1"/></move>
+					<!-- Hibernate 5: um ServiceRegistry novo descarta os mapping do hibernate.cfg.xml -->
+					<replace file="${upstream}/br/com/caelum/vraptor/boilerplate/factory/SessionFactoryProducer.java" token="config.buildSessionFactory(serviceRegistryBuilder.build())" value="config.buildSessionFactory()" failOnNoReplacements="true"/>
+				</target></configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<!-- a aplicação não usa estas classes, que exigem o Lucene e o sms-gateway -->
+					<excludes>
+						<exclude>br/com/caelum/vraptor/boilerplate/util/TextUtils.java</exclude>
+						<exclude>br/com/caelum/vraptor/boilerplate/util/SMSMessenger.java</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

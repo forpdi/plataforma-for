@@ -3,7 +3,7 @@ package org.forpdi.core.jobs;
 import java.util.LinkedList;
 import java.util.Queue;
 
-import javax.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ApplicationScoped;
 
 import org.apache.commons.mail.EmailException;
 import org.forpdi.system.EmailUtilsPlugin;

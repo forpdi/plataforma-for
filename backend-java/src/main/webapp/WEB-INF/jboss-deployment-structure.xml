@@ -1,10 +1,22 @@
 <jboss-deployment-structure xmlns="urn:jboss:deployment-structure:1.2">
     <deployment>
+        <!-- A aplicação empacota o Hibernate 5.6 (API Criteria legada) -->
+        <exclude-subsystems>
+            <subsystem name="jpa"/>
+            <!-- o e-mail usa o javax.mail empacotado; os handlers Jakarta do servidor conflitam -->
+            <subsystem name="mail"/>
+        </exclude-subsystems>
+        <exclusions>
+            <module name="org.hibernate"/>
+            <module name="jakarta.persistence.api"/>
+            <module name="jakarta.mail.api"/>
+            <module name="org.eclipse.angus.mail"/>
+            <module name="jakarta.activation.api"/>
+            <module name="org.eclipse.angus.activation"/>
+        </exclusions>
         <dependencies>
-      		<module name="org.jboss.logging" />
-      		<module name="org.dom4j" />
-      		<module name="org.hibernate" />
-      		<module name="org.hibernate.validator" />
-      	</dependencies>
-    </deployment>  
+            <module name="org.jboss.logging"/>
+            <module name="org.hibernate.validator"/>
+        </dependencies>
+    </deployment>
 </jboss-deployment-structure>

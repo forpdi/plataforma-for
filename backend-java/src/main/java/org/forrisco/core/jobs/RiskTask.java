@@ -1,6 +1,6 @@
 package org.forrisco.core.jobs;
 
-import javax.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ApplicationScoped;
 
 import org.forpdi.core.jobs.InspectionCaller;
 

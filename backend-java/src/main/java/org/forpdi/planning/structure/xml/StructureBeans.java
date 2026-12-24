@@ -3,7 +3,7 @@ package org.forpdi.planning.structure.xml;
 import java.io.Serializable;
 import java.util.List;
 
-import javax.persistence.Transient;
+import jakarta.persistence.Transient;
 
 import org.dom4j.Element;
 

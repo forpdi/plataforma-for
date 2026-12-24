@@ -2,19 +2,23 @@ package org.forpdi.testes;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.core.tenancy.TenantViolationException;
 import org.forpdi.system.SafeLinkListener;
 import org.hibernate.SessionFactory;
-import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
+import org.hibernate.engine.jdbc.connections.internal.DriverManagerConnectionProviderImpl;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
 import org.hibernate.event.spi.PostLoadEvent;
+import org.hibernate.metadata.ClassMetadata;
+import org.hibernate.persister.entity.EntityPersister;
 import org.junit.rules.ExternalResource;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
@@ -45,10 +49,8 @@ public class BancoDeTeste extends ExternalResource {
 		config.setProperty("hibernate.cache.use_second_level_cache", "false");
 		config.setProperty("hibernate.cache.region.factory_class",
 				"org.hibernate.cache.internal.NoCachingRegionFactory");
-		config.getProperties().remove("connection.provider_class");
-		config.getProperties().remove("hibernate.connection.provider_class");
-		this.factory = config.buildSessionFactory(
-				new StandardServiceRegistryBuilder().applySettings(config.getProperties()).build());
+		config.setProperty("hibernate.connection.provider_class", DriverManagerConnectionProviderImpl.class.getName());
+		this.factory = config.buildSessionFactory();
 		((SessionFactoryImplementor) this.factory).getServiceRegistry().getService(EventListenerRegistry.class)
 				.appendListeners(EventType.POST_LOAD, new TenantLoadListener() {
 					private static final long serialVersionUID = 1L;
@@ -89,6 +91,15 @@ public class BancoDeTeste extends ExternalResource {
 
 	public SessionFactory factory() {
 		return this.factory;
+	}
+
+	public Collection<ClassMetadata> entidades() {
+		return ((SessionFactoryImplementor) this.factory).getMetamodel().entityPersisters().values().stream()
+				.map(EntityPersister::getClassMetadata).collect(Collectors.toList());
+	}
+
+	public boolean entidade(Class<?> tipo) {
+		return ((SessionFactoryImplementor) this.factory).getMetamodel().entityPersisters().containsKey(tipo.getName());
 	}
 
 	public SessionManager sessionManager() {

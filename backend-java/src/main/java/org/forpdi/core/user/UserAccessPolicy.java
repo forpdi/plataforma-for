@@ -1,7 +1,7 @@
 package org.forpdi.core.user;
 
-import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;

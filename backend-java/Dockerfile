@@ -1,37 +1,29 @@
-FROM maven:3.6.0-jdk-8 as build
+FROM maven:3.9.16-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584 AS build
 
-ARG FOR_BRANCH=master
-RUN mkdir /usr/app
-RUN git clone https://github.com/forpdi/plataforma-for.git /usr/app/repo
-
-WORKDIR /usr/app/repo/backend-java
-RUN git checkout ${FOR_BRANCH}
-
-COPY ./conf/docker.dev.properties /usr/app/repo/backend-java/prd.properties
-RUN mvn clean package -P prd
+WORKDIR /usr/app
+COPY . .
+COPY conf/docker.dev.properties prd.properties
+# --strict-checksums recusa arquivos que não conferem com o publicado no Maven Central.
+RUN mvn -B -ntp --strict-checksums -f libs/pom.xml clean install \
+    && mvn -B -ntp --strict-checksums clean package -P prd
 
 
-FROM jboss/wildfly:9.0.2.Final AS runtime
+FROM quay.io/wildfly/wildfly:42.0.1.Final-jdk25@sha256:45c931977da6caa8737508b2dbd83df2c6011a08b0e3b9ae43b1e9b7e70d9ae7
 
 USER root
-RUN cp /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
+RUN mkdir -p /var/forpdi/files /var/forpdi/pdfs /var/www/html/forpdi/upload \
+    && chown -R jboss:jboss /var/forpdi /var/www/html/forpdi
 USER jboss
-COPY --from=build /usr/app/repo/backend-java/target/plataforma-for.war /opt/jboss/wildfly/standalone/deployments/
-COPY ./conf/standalone.conf /opt/jboss/wildfly/bin/standalone.conf
-COPY ./conf/standalone.xml /opt/jboss/wildfly/standalone/configuration/
 
-ENV crypt.key=Dn9\$dO-?2Xl3L~5@
-ENV smtp.from.name ForPDI
-ENV smtp.from.email noreply@forpdi.org
-ENV smtp.host localhost
-ENV smtp.port 25
-ENV smtp.user noreply@forpdi.org
-ENV smtp.password 12345
-ENV smtp.ssl false
-ENV smtp.tls false
-ENV store.pdfs /var/forpdi/pdfs
-ENV store.files /var/forpdi/files
+COPY conf/wildfly.cli /tmp/wildfly.cli
+RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/wildfly.cli \
+    && rm -rf /opt/jboss/wildfly/standalone/configuration/standalone_xml_history
+COPY --from=build /usr/app/target/plataforma-for.war /opt/jboss/wildfly/standalone/deployments/
 
-VOLUME /var/forpdi
+ENV TZ=America/Sao_Paulo
+ENV JBOSS_JAVA_SIZING="-Xms128m -Xmx1024m -XX:MaxMetaspaceSize=512m"
+ENV PREPEND_JAVA_OPTS="-Duser.language=pt -Duser.country=BR"
 
-EXPOSE 8009
+VOLUME ["/var/forpdi", "/var/www/html/forpdi/upload"]
+
+EXPOSE 8080

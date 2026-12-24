@@ -1,7 +1,7 @@
 package org.forpdi.system.factory;
 
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.inject.Specializes;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Specializes;
 
 import org.forpdi.core.properties.SystemConfigs;
 

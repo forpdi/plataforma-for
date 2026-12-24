@@ -9,9 +9,9 @@ import java.net.UnknownHostException;
 import org.apache.commons.fileupload.FileUploadException;
 
 import com.controladora.base.Controladora;
-import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.constraints.NotNull;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.constraints.NotNull;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.bean.SessionInfo;
@@ -35,7 +35,7 @@ import org.forpdi.core.user.authz.permission.ViewUsersPermission;
 import org.forpdi.planning.permissions.PermissionDTO;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.system.IndexController;
-import org.hibernate.validator.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import br.com.caelum.vraptor.Consumes;
 import br.com.caelum.vraptor.Controller;

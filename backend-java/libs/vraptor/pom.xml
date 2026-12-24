@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+	<modelVersion>4.0.0</modelVersion>
+	<parent><groupId>org.forpdi</groupId><artifactId>plataforma-for-libs</artifactId><version>1.0.0</version></parent>
+	<artifactId>plataforma-for-lib-vraptor</artifactId>
+	<dependencies>
+		<dependency><groupId>org.forpdi</groupId><artifactId>plataforma-for-lib-fileupload</artifactId><version>1.0.0</version><scope>provided</scope></dependency>
+		<dependency><groupId>org.jboss.weld</groupId><artifactId>weld-core-impl</artifactId><version>6.0.4.Final</version><scope>provided</scope><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions><execution><id>fontes</id><phase>generate-sources</phase><goals><goal>unpack</goal></goals><configuration>
+					<outputDirectory>${upstream}</outputDirectory>
+					<artifactItems>
+						<artifactItem><groupId>br.com.caelum</groupId><artifactId>vraptor</artifactId><version>4.2.2</version><classifier>sources</classifier></artifactItem>
+						<artifactItem><groupId>br.com.caelum</groupId><artifactId>vraptor</artifactId><version>4.2.2</version><includes>META-INF/beans.xml,META-INF/services/**,META-INF/web-fragment.xml</includes></artifactItem>
+					</artifactItems>
+				</configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<executions><execution><id>ajustes</id><phase>process-sources</phase><goals><goal>run</goal></goals><configuration><target>
+					<!-- javax -> jakarta somente nos pacotes do Jakarta EE -->
+					<replaceregexp match="javax\.(ejb|el|enterprise|inject|interceptor|persistence|servlet|validation|transaction|websocket|xml\.bind|annotation\.PostConstruct|annotation\.PreDestroy|annotation\.Priority|annotation\.Resource)" replace="jakarta.\1" flags="g" encoding="UTF-8">
+						<fileset dir="${upstream}" includes="**/*.java,META-INF/*.xml,META-INF/services/*"/>
+					</replaceregexp>
+					<move todir="${upstream}/META-INF/services" failonerror="false" quiet="true"><fileset dir="${upstream}" includes="META-INF/services/javax.*"/><mapper type="regexp" from=".*javax\.(.*)" to="jakarta.\1"/></move>
+					<replace file="${upstream}/br/com/caelum/vraptor/observer/download/DownloadBuilder.java" token="import com.thoughtworks.xstream.InitializationException;" value="" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/observer/download/DownloadBuilder.java" token="new InitializationException(" value="new IllegalStateException(" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/proxy/CDIProxies.java" token="import com.thoughtworks.xstream.InitializationException;" value="" failOnNoReplacements="true"/>
+					<!-- Weld 3+ renomeou o método de TargetInstanceProxy -->
+					<replace file="${upstream}/br/com/caelum/vraptor/proxy/CDIProxies.java" token="target.getTargetInstance()" value="(T) target.weld_getTargetInstance()" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/proxy/CDIProxies.java" token="new InitializationException(" value="new IllegalStateException(" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/util/StringUtils.java" token="import com.thoughtworks.xstream.InitializationException;" value="" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/util/StringUtils.java" token="new InitializationException(" value="new IllegalStateException(" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/view/Results.java" token="import com.thoughtworks.xstream.InitializationException;" value="" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/view/Results.java" token="new InitializationException(" value="new IllegalStateException(" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/validator/SimpleMessage.java" token="import static com.google.common.base.Objects.toStringHelper;" value="import static com.google.common.base.MoreObjects.toStringHelper;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/validator/I18nMessage.java" token="import static com.google.common.base.Objects.toStringHelper;" value="import static com.google.common.base.MoreObjects.toStringHelper;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/converter/ConversionMessage.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/converter/ConversionMessage.java" token="import static com.google.common.base.Objects.toStringHelper;" value="import static com.google.common.base.MoreObjects.toStringHelper;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/observer/download/DownloadBuilder.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/http/EncodingHandler.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/validator/MessagesProducer.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/core/JstlLocalization.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/serialization/gson/GsonDeserialization.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/interceptor/InterceptorAcceptsExecutor.java" token="import static com.google.common.base.Objects.firstNonNull;" value="import static com.google.common.base.MoreObjects.firstNonNull;" failOnNoReplacements="true"/>
+					<replace file="${upstream}/br/com/caelum/vraptor/ioc/cdi/StereotypesRegistry.java" token="beanManager.fireEvent(new DefaultBeanClass(bean.getBeanClass()), qualifier);" value="beanManager.getEvent().select(qualifier).fire(new DefaultBeanClass(bean.getBeanClass()));" failOnNoReplacements="true"/>
+				</target></configuration></execution></executions>
+			</plugin>
+			<plugin>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<!-- sem XStream: remove a desserialização de XML -->
+						<exclude>br/com/caelum/vraptor/serialization/xstream/**</exclude>
+						<exclude>br/com/caelum/vraptor/util/test/**</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

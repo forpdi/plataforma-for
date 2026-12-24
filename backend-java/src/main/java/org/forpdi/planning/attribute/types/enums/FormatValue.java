@@ -1,11 +1,10 @@
 package org.forpdi.planning.attribute.types.enums;
 
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.Locale;
 
 import org.forpdi.planning.attribute.AttributeInstance;
-
-import com.ibm.icu.text.DecimalFormat;
 
 public enum FormatValue {
 

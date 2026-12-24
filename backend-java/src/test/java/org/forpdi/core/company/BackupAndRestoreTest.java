@@ -71,7 +71,7 @@ public class BackupAndRestoreTest {
 		return saida.toByteArray();
 	}
 
-	private Resposta enviar(byte[] conteudo) {
+	private Resposta enviar(byte[] conteudo) throws java.io.IOException {
 		UploadedFile arquivo = Mockito.mock(UploadedFile.class);
 		Mockito.when(arquivo.getFile()).thenReturn(new ByteArrayInputStream(conteudo));
 		return cenario.executar(BackupAndRestoreController.class, "fbkupload", arquivo);

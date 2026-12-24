@@ -4,7 +4,7 @@ import org.forpdi.core.user.authz.PublicAccess;
 import java.io.IOException;
 import java.util.Map;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyBS;

@@ -2,8 +2,8 @@ package org.forrisco.risk;
 
 import java.util.List;
 
-import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.company.Company;
 import org.hibernate.Criteria;

@@ -4,8 +4,8 @@ import java.time.Year;
 import java.util.Collections;
 import java.util.List;
 
-import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.planning.document.bootstrap.ForpladHelper;

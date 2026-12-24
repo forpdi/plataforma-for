@@ -63,7 +63,7 @@ public class TenantAwareDAOTest {
 	/** Entidades mapeadas com id simples que pertencem a uma instituição. */
 	private List<Class<? extends Serializable>> entidadesComDono() {
 		List<Class<? extends Serializable>> tipos = new ArrayList<>();
-		for (ClassMetadata metadados : cenario.factory().getAllClassMetadata().values()) {
+		for (ClassMetadata metadados : cenario.entidades()) {
 			Class<?> tipo = metadados.getMappedClass();
 			if (TenantOwnership.isOwned(tipo) && !metadados.getIdentifierType().isComponentType()) {
 				tipos.add(tipo.asSubclass(Serializable.class));
@@ -78,7 +78,7 @@ public class TenantAwareDAOTest {
 
 	@Test
 	public void todaEntidadeMapeadaTemDonoDefinido() {
-		for (ClassMetadata metadados : cenario.factory().getAllClassMetadata().values()) {
+		for (ClassMetadata metadados : cenario.entidades()) {
 			Class<?> tipo = metadados.getMappedClass();
 			assertTrue(tipo.getName() + " precisa ser registrada em TenantOwnership",
 					TenantOwnership.isOwned(tipo) != TenantOwnership.SHARED.contains(tipo));
