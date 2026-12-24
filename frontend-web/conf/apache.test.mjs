@@ -11,7 +11,7 @@ test("só o proxy configurado informa o IP de quem acessa", () => {
 	assert.match(servidor, /^RemoteIPInternalProxy \$\{TRUSTED_PROXY\}$/m);
 	// Com "early", o cabeçalho sumiria antes de ser lido, e todos teriam o IP do proxy.
 	assert.match(servidor, /^RequestHeader unset X-Forwarded-For$/m);
-	for (const nome of ["X-Forwarded-Host", "Forwarded"]) {
+	for (const nome of ["X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "Forwarded"]) {
 		assert.match(servidor, new RegExp("^RequestHeader unset " + nome + " early$", "m"));
 	}
 });
