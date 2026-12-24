@@ -471,6 +471,22 @@ public class LegacyUploadsTest {
 		assertFalse(new File(publica, "levelinstance-5_0.pdf").exists());
 	}
 
+	/** O README manda liberar o acesso só depois desta linha do log. */
+	@Test
+	public void oLogSoLiberaOAcessoQuandoNadaContinuaPublico() throws Exception {
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+		arquivo("contrato.pdf");
+		anexoDoForRisco("contrato.pdf", a);
+		FileStorage presa = Mockito.spy(new FileStorage(publica.getPath()));
+		Mockito.doThrow(new IOException("sem permissão")).when(presa).delete(Mockito.any(Path.class));
+		assertLiberado(false, 1, presa);
+		FileStorage ilegivel = Mockito.spy(new FileStorage(publica.getPath()));
+		Mockito.doThrow(new IOException("sem permissão")).when(ilegivel).list();
+		List<String> avisos = avisos(() -> assertEquals(1, mover(ilegivel)));
+		assertEquals(Arrays.asList("Não foi possível procurar os anexos antigos na pasta pública. Corrija a causa e reinicie."), avisos);
+		assertLiberado(true, 0, new FileStorage(publica.getPath()));
+	}
+
 	/** O Java 8 gravava o nome na codificação do sistema. Na imagem Docker antiga, cada acento virava "?". */
 	@Test
 	public void nomeComAcentoEhEncontradoComoOServidorAntigoGravou() throws Exception {
