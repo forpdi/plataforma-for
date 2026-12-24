@@ -46,6 +46,25 @@ public class SecurityFilterTest {
 		}
 	}
 
+	@Test
+	public void soAceitaCorposQueASApisUsam() {
+		String[] aceitos = { null, "", "application/json", "Application/JSON; charset=UTF-8", "json",
+				"multipart/form-data; boundary=x", "application/x-www-form-urlencoded" };
+		for (String tipo : aceitos) {
+			assertTrue(tipo, corpo("POST", tipo));
+		}
+		for (String tipo : new String[] { "application/xml", "text/xml", "text/plain", "application/jsonx" }) {
+			assertFalse(tipo, corpo("PUT", tipo));
+		}
+		assertTrue(corpo("GET", "text/plain"));
+	}
+
+	private static boolean corpo(String metodo, String tipo) {
+		HttpServletRequest request = requisicao(metodo);
+		Mockito.when(request.getContentType()).thenReturn(tipo);
+		return SecurityFilter.hasSupportedBody(request);
+	}
+
 	private static boolean leitura(String caminho, String... cabecalhos) {
 		HttpServletRequest request = requisicao("GET", cabecalhos);
 		Mockito.when(request.getRequestURI()).thenReturn("/plataforma-for" + caminho);

@@ -33,6 +33,8 @@ public class SecurityFilter implements Filter {
 
 	private static final Logger LOG = Logger.getLogger(SecurityFilter.class);
 	private static final Set<String> SAFE_METHODS = new HashSet<String>(Arrays.asList("GET", "HEAD", "OPTIONS", "TRACE"));
+	private static final Set<String> BODY_TYPES = new HashSet<>(Arrays.asList("application/json", "json",
+			"multipart/form-data", "application/x-www-form-urlencoded"));
 
 	private static final int MAX_PAGE = 1000000;
 	/** A interface pede no máximo 500 itens por página. */
@@ -61,11 +63,22 @@ public class SecurityFilter implements Filter {
 			response.sendError(HttpServletResponse.SC_FORBIDDEN);
 			return;
 		}
+		if (!hasSupportedBody(request)) {
+			response.sendError(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE);
+			return;
+		}
 		if (!hasValidPagination(request)) {
 			response.sendError(HttpServletResponse.SC_BAD_REQUEST);
 			return;
 		}
 		chain.doFilter(request, new WithoutCors(response));
+	}
+
+	/** O VRaptor continuaria a execução mesmo sem conseguir ler o corpo da requisição. */
+	static boolean hasSupportedBody(HttpServletRequest request) {
+		String type = request.getContentType();
+		return SAFE_METHODS.contains(request.getMethod()) || type == null || type.isEmpty()
+				|| BODY_TYPES.contains(type.split(";")[0].trim().toLowerCase(Locale.ROOT));
 	}
 
 	/** Recusa páginas negativas ou grandes demais, que consumiriam a memória do servidor. */
