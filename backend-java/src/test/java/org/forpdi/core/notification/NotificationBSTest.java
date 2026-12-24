@@ -66,6 +66,20 @@ public class NotificationBSTest {
 		assertTrue(corpoDoEmail().contains("Oi<br/>Plano &lt;img src=x&gt;"));
 	}
 
+	private Notification ultima() {
+		cenario.novaRequisicao();
+		return (Notification) cenario.dao().newCriteria(Notification.class).setMaxResults(1)
+				.addOrder(org.hibernate.criterion.Order.desc("id")).uniqueResult();
+	}
+
+	@Test
+	public void mensagemApareceComoTextoNaLista() {
+		cenario.como(ana);
+		assertTrue(cenario.executar(NotificationController.class, "sendMessage", HTML, HTML, leo.getId()).sucesso());
+		assertEquals("<b>Mensagem de " + ana.getName() + ".</b> Plano &lt;img src=x&gt;: Plano &lt;img src=x&gt;",
+				ultima().getDescription());
+	}
+
 	@Test
 	public void mensagemNaoSaiParaOutraInstituicao() {
 		cenario.como(ana);

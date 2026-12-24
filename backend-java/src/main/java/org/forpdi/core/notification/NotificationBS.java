@@ -701,8 +701,8 @@ public class NotificationBS extends HibernateBusiness {
 		notification.setVizualized(false);
 		notification.setPicture(NotificationType.SEND_MESSAGE.getImageUrl());
 		notification.setType(NotificationType.SEND_MESSAGE.getValue());
-		notification.setDescription("<b>Mensagem de " + messageHistory.getUserSender().getName() + ".</b> "
-				+ messageHistory.getSubject() + ": " + messageHistory.getMessage());
+		notification.setDescription("<b>Mensagem de " + Html.escape(messageHistory.getUserSender().getName()) + ".</b> "
+				+ Html.escape(messageHistory.getSubject()) + ": " + Html.escape(messageHistory.getMessage()));
 		this.persist(notification);
 	}
 
