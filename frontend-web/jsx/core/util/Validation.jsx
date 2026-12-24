@@ -43,6 +43,7 @@ var Validate = {
 
 		var begin;
 		var end;
+		var positionEnd;
 
 		let atributos = model.data.level.attributes;
 		
@@ -163,6 +164,7 @@ var Validate = {
 			if(levelForm.refs["attribute"+(contadorAtributo)].props.fieldDef.type.trim().localeCompare(AttributeTypes.DATE_FIELD) == 0 && levelForm.refs["attribute"+(contadorAtributo)].props.fieldDef.label.trim().localeCompare("Fim") == 0){
 				end = levelForm.refs["attribute"+(contadorAtributo)].props.fieldDef.value.split(" ");
 				end = moment(end,"DD/MM/YYYY").toDate();
+				positionEnd = contadorAtributo;
 				if (levelForm.refs["attribute"+(contadorAtributo)].props.fieldDef.value.split(" ") == "") {
 					levelForm.refs["attribute"+(contadorAtributo)].refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 					levelForm.refs["attribute"+(contadorAtributo)].refs["field-attribute"+(contadorAtributo)].refs.input.refs.input.className+= " borderError";
@@ -170,10 +172,6 @@ var Validate = {
 					boolMsg = true;
 					var month=planMacroDateEnd.getMonth() + 1;
 					levelForm.refs["attribute"+(contadorAtributo)].refs.formAlertError.textContent = Messages.get("label.dateCantBeLaterThanEndDateOfGoalPlan") +" " + planMacroDateEnd.getDate() + "/" + month + "/" + planMacroDateEnd.getFullYear();
-					levelForm.refs["attribute"+(contadorAtributo)].refs["field-attribute"+(contadorAtributo)].refs.input.refs.input.className += " borderError";
-				} else if (end < begin) {
-					boolMsg = true;
-					levelForm.refs["attribute"+(contadorAtributo)].refs.formAlertError.textContent = Messages.get("label.dateBeginAfterDateEnd");
 					levelForm.refs["attribute"+(contadorAtributo)].refs["field-attribute"+(contadorAtributo)].refs.input.refs.input.className += " borderError";
 				} else {
 					levelForm.refs["attribute"+(contadorAtributo)].refs["field-attribute"+(contadorAtributo)].refs.input.refs.input.className = "form-control";
@@ -183,14 +181,14 @@ var Validate = {
 			}
 
 
-			if (atributos[i-1] && atributos[i-1].expectedField) {
+			if (atributos[i-init].expectedField) {
 
 				expec = data[Object.keys(data)[i]].replace(",",".");
 				if (this.validateNumber(expec.replace(",","."))) {
 					expec = parseFloat(data[Object.keys(data)[i]]);
-					positionExpec = i-1;
+					positionExpec = contadorAtributo;
 				} else {
-					positionExpec = i-1;
+					positionExpec = contadorAtributo;
 					boolMsg = true;
 					levelForm.refs["attribute"+positionExpec].refs.formAlertError.textContent = Messages.get("label.expectedFieldCantContainLetters");
 					levelForm.refs["attribute"+positionExpec].refs["field-attribute"+positionExpec].className += " borderError";
@@ -199,13 +197,13 @@ var Validate = {
 				}
 			}
 
-			if (atributos[i-1] && atributos[i-1].minimumField) {
+			if (atributos[i-init].minimumField) {
 				min =(data[Object.keys(data)[i]]).replace(",",".");
 				if (this.validateNumber(min.replace(",","."))) {
 					min = parseFloat(data[Object.keys(data)[i]]);
-					positionMin = i-1;
+					positionMin = contadorAtributo;
 				} else {
-					positionMin = i-1;
+					positionMin = contadorAtributo;
 					boolMsg = true;
 					levelForm.refs["attribute"+positionMin].refs.formAlertError.textContent = Messages.get("label.minFieldCantContainLetters");
 					levelForm.refs["attribute"+positionMin].refs["field-attribute"+positionMin].className += " borderError";
@@ -215,13 +213,13 @@ var Validate = {
 			}
 
 
-			if (atributos[i-1] && atributos[i-1].maximumField) {
+			if (atributos[i-init].maximumField) {
 				max = data[Object.keys(data)[i]].replace(",",".");
 				if (this.validateNumber(max)) {
-					positionMax = i-1;
+					positionMax = contadorAtributo;
 					max = parseFloat(data[Object.keys(data)[i]]);
 				} else {
-					positionMax = i-1;
+					positionMax = contadorAtributo;
 					boolMsg = true;
 					levelForm.refs["attribute"+positionMax].refs.formAlertError.textContent = Messages.get("label.maxFieldCantContainLetters");
 					levelForm.refs["attribute"+positionMax].refs["field-attribute"+positionMax].className += " borderError";
@@ -230,7 +228,7 @@ var Validate = {
 				}
 			}
 
-			if (atributos[i-1] && atributos[i-1].reachedField) {
+			if (atributos[i-init].reachedField) {
 				if (tr != ""){
 					if (isNaN(data[Object.keys(data)[i]].replace(",","."))) {
 							boolMsg = true;
@@ -240,6 +238,13 @@ var Validate = {
 				}
 			}
 
+		}
+
+		if (positionEnd && end < begin) { // só aqui, porque o fim pode vir antes do início na tela
+			boolMsg = true;
+			const fieldEnd = levelForm.refs["attribute"+positionEnd].refs;
+			fieldEnd.formAlertError.textContent = Messages.get("label.dateBeginAfterDateEnd");
+			fieldEnd["field-attribute"+positionEnd].refs.input.refs.input.className += " borderError";
 		}
 
 		if (expec != null && min != null && max != null) {

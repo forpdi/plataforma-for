@@ -89,3 +89,24 @@ test("o aviso de campo obrigatório aparece no próprio campo", async () => {
 	const campos = tela.instancia.refs.levelForm.refs;
 	assert.deepEqual([1, 2, 3].map(posicao => campos["attribute" + posicao].refs.formAlertError.textContent !== ""), [false, true, false]);
 });
+
+test("um fim antes do início é recusado em qualquer ordem dos campos", async () => {
+	const data = (id, label, value) => ({ id, label, type: TIPO + "DateField", [label === "Fim" ? "endField" : "beginField"]: true, attributeInstance: { value } });
+	for (const [inicio, fim, aceito] of [["31/10/2026", "01/03/2026", false], ["01/03/2026", "31/10/2026", true]]) {
+		for (const campos of [[data(30, "Fim", fim), data(31, "Início", inicio)], [data(31, "Início", inicio), data(30, "Fim", fim)]]) {
+			const tela = await editar(...campos);
+			assert.equal(!!tela.salvo(), aceito);
+			const avisos = [...tela.elemento.querySelectorAll(".formAlertError")].map(aviso => aviso.textContent).filter(texto => texto);
+			assert.deepEqual(avisos, aceito ? [] : ["label.dateBeginAfterDateEnd"]);
+		}
+	}
+});
+
+test("os avisos de limites aparecem nos campos certos, mesmo depois de um orçamento", async () => {
+	const numero = (id, label, value, tipo) => ({ id, label, type: TIPO + "NumberField", [tipo]: true, attributeInstance: { value, valueAsNumber: Number(value) } });
+	const tela = await editar({ id: 30, label: "Orçamento", type: TIPO + "BudgetField", budgets: [] },
+		numero(31, "Esperado", "10", "expectedField"), numero(32, "Mínimo", "20", "minimumField"), numero(33, "Máximo", "30", "maximumField"));
+	assert.equal(tela.salvo(), undefined);
+	const campos = tela.instancia.refs.levelForm.refs;
+	assert.deepEqual([1, 2, 3].map(posicao => campos["attribute" + posicao].refs.formAlertError.textContent), ["label.expectedCantBeLessThanMin", "", ""]);
+});
