@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { abrir } from "../../../core/util/tela.mjs";
+
+const PROCESSOS = [{ id: 1, name: "Matrícula" }, { id: 2, name: "Compras" }, { id: 3, name: "Compras" }];
+const OBJETIVOS = [{ id: 7, name: "Expandir" }];
+const lista = itens => ({ list: itens, total: itens.length });
+
+async function editar(mudancas) {
+	const risk = { id: 5, name: "Evasão", code: "R1", impact: "Alto", probability: "Baixa", periodicity: "Mensal", reason: "causa", result: "efeito",
+		type: "Ameaça", tipology: "Risco legal", unit: { id: 3 }, user: { id: 9, name: "Ana" }, riskLevel: { level: "Leve" }, begin: "01/01/2026",
+		risk_pdi: false, risk_obj_process: false, risk_act_process: false, activities: lista([]), strategies: lista([]), processes: lista([]), ...mudancas };
+	const propriedades = { risk, location: { pathname: "/x" }, route: { path: "info" }, params: { riskId: 5, unitId: 3, planRiskId: 1 }, visualization: false, onChange() {} };
+	const tela = await abrir("jsx_forrisco/planning/view/risk/RiskRegister.jsx", propriedades,
+		["AttributeForm", "AttributeInput", "HorizontalInput", "ListAttributeForm", "ListAttributeInput", "MultiSelect", "SelectMultiField"]);
+	tela.instancia.context.planRisk.attributes.policy = { id: 1, probability: "[Baixa][Alta]", impact: "[Baixo][Alto]", nline: 2, ncolumn: 2 };
+	tela.instancia.componentWillReceiveProps(propriedades);
+	tela.store("User").responder("retrieve-user", { data: [{ id: 9, name: "Ana", user: { id: 9, name: "Ana" } }] });
+	tela.store("Process").responder("listProcessByPlan", { data: PROCESSOS });
+	tela.store("Structure").responder("companyobjectivesretrivied", { data: OBJETIVOS });
+	tela.instancia.submitWrapper();
+	const envio = tela.store("Risk").enviados.pop();
+	return { dados: envio && envio.data, avisos: tela.avisos, tela };
+}
+
+test("cada atividade continua no próprio processo, mesmo com nomes repetidos", async () => {
+	const atividades = [3, 1, 2].map(id => ({ name: "Atividade " + id, process: PROCESSOS[id - 1] }));
+	const { dados, avisos } = await editar({ risk_act_process: true, activities: lista(atividades) });
+	assert.deepEqual(avisos, []);
+	assert.deepEqual(dados.activities.list.map(({ name, process }) => [name, process.id]), [["Atividade 3", 3], ["Atividade 1", 1], ["Atividade 2", 2]]);
+});

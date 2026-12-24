@@ -602,18 +602,7 @@ export default React.createClass({
 			processes.push({ label: this.state.process[i].name,  value: this.state.process[i].id, name: this.state.process[i].name })
 		}
 
-			var process=null;
-
-			for(var j in activities){
-				for(var k in this.state.process){
-					if(activities[j].process.id==this.state.process[k].id){
-						process=this.state.process[k]
-						j=activities.length
-						break;
-					}
-				}
-			}
-
+			const process = activities[n] && activities[n].process;
 
 			fields.push({
 				name: "process_" + n,
@@ -622,8 +611,8 @@ export default React.createClass({
 				maxLength: 40,
 				placeholder: "Selecione um processo",
 				label: Messages.getEditable("label.policySelect", "hide"),
-				value: process!=null? process.name : null,
-				valueField: 'label',
+				value: process ? process.id : null,
+				valueField: 'value',
 				displayField: 'label',
 				options:  processes,
 			},
@@ -655,7 +644,7 @@ export default React.createClass({
 					return (<HorizontalInput
 						name={field.name}
 						fieldDef={field}
-						key={field.value ? field.value : field.name}
+						key={field.name + '-' + field.value}
 						ref={'pa-' + (i)+"-"+(idx)}
 					/>);
 				})
