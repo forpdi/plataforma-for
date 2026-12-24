@@ -631,6 +631,8 @@ public class UserController extends AbstractController {
 				this.fail("Token de registro inválida.");
 			} else if (passwordError != null) {
 				this.fail(passwordError);
+			} else if (!this.attempts.startProfileChange(existent)) {
+				this.fail("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
 			} else {
 				User userRetrieveCpf = null;
 				User userRetrieveCellphone = null;
@@ -651,6 +653,7 @@ public class UserController extends AbstractController {
 				}
 
 				if (!exists) {
+					this.attempts.profileChangeAccepted(existent);
 					existent.setName(user.getName());
 					existent.setCpf(emptyToNull(user.getCpf()));
 					existent.setCellphone(emptyToNull(user.getCellphone()));

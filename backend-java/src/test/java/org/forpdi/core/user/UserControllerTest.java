@@ -16,6 +16,7 @@ import org.forpdi.core.jobs.EmailSenderTask;
 import org.forpdi.core.jobs.NotificationEmail;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.RateLimiter;
+import org.forpdi.core.user.auth.SecureTokens;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.permission.ExportDataPermission;
 import org.forpdi.core.user.authz.permission.ManageUsersPermission;
@@ -298,6 +299,29 @@ public class UserControllerTest {
 		cenario.como(chefe);
 		assertTrue(cenario.executar(CONTROLLER, "updateUserField", convidada.getId(), "birthdate", "02/03/1981").sucesso());
 		assertEquals("02/03/1981", BrazilianDate.format(ler(convidada).getBirthdate()));
+	}
+
+	/** A recusa revela que o CPF é de alguém, mesmo de outra instituição. */
+	@Test
+	public void conviteNaoServeParaDescobrirQuemTemCadastro() {
+		User alheio = cenario.membro("alheio@b.edu.br", b, AccessLevels.COLABORATOR);
+		alheio.setCpf("111.111.111-11");
+		cenario.salvar(alheio);
+		User convidado = cenario.membro("novo@a.edu.br", a, AccessLevels.COLABORATOR);
+		String convite = "convite-do-novo";
+		convidado.setInviteToken(SecureTokens.digest(convite));
+		convidado.setInviteExpiration(new java.util.Date(System.currentTimeMillis() + 60000));
+		cenario.salvar(convidado);
+		cenario.anonimo();
+		User repetido = cadastro();
+		repetido.setCpf("111.111.111-11");
+		for (int i = 0; i < 10; i++) {
+			assertTrue(cenario.executar(CONTROLLER, "registerUser", repetido, "01/01/1980", convite).corpo().contains("CPF"));
+		}
+		for (User dados : new User[] { repetido, cadastro() }) {
+			Resposta resposta = cenario.executar(CONTROLLER, "registerUser", dados, "01/01/1980", convite);
+			assertTrue(resposta.toString(), resposta.corpo().contains("Muitas tentativas"));
+		}
 	}
 
 	private static User cadastro() {
