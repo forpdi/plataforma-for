@@ -38,3 +38,13 @@ test("um risco pode ter só o objetivo do PDI, e ele é exigido", async () => {
 	assert.deepEqual(dados.strategies.list.map(({ structure }) => structure.id), [7]);
 	assert.equal((await editar({ risk_pdi: true, risk_obj_process: true, processes: lista([processo]) })).dados, undefined);
 });
+
+test("uma atividade acrescentada depois de excluir outra começa em branco", async () => {
+	const atividades = [1, 2, 3].map(id => ({ name: "Atividade " + id, process: PROCESSOS[id - 1] }));
+	const { tela } = await editar({ risk_act_process: true, activities: lista(atividades) });
+	const nomes = () => [...tela.elemento.querySelectorAll("input[id^=field-activity_]")].map(campo => campo.value);
+	tela.clicarEm(".mdi-delete"); // o da segunda linha: a primeira não tem
+	assert.deepEqual(nomes(), ["Atividade 1", "Atividade 3"]);
+	tela.instancia.addActivity();
+	assert.deepEqual(nomes(), ["Atividade 1", "Atividade 3", ""]);
+});

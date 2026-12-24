@@ -44,6 +44,7 @@ export default React.createClass({
 			process: [],
 			activity: [],
 			activities: 1,
+			loadedActivities: 0, // quantas linhas ainda mostram as atividades gravadas
 			risk_pdi: false,
 			risk_obj_process: false,
 			risk_act_process: false,
@@ -179,6 +180,7 @@ export default React.createClass({
 				unitId: Props.risk.unit.id,
 				riskModel: Props.risk,
 				activities: Props.risk.activities.list.length,
+				loadedActivities: Props.risk.activities.list.length,
 				activity: Props.risk.activities.list,
 			});
 		}
@@ -596,7 +598,7 @@ export default React.createClass({
 
 		var processes=[]
 
-		var activities=this.state.riskModel? this.state.riskModel.activities.list:[]
+		var activities=this.state.riskModel? this.state.riskModel.activities.list.slice(0, this.state.loadedActivities):[]
 
 		for(var i in this.state.process){
 			processes.push({ label: this.state.process[i].name,  value: this.state.process[i].id, name: this.state.process[i].name })
@@ -664,7 +666,8 @@ export default React.createClass({
 	deleteActivity(x, y) {
 		if (this.state.activities > 1) {
 			this.setState({
-				activities: this.state.activities - 1
+				activities: this.state.activities - 1,
+				loadedActivities: Math.min(this.state.loadedActivities, this.state.activities - 1)
 			})
 
 			for (var i = x; i < this.state.activities - 1; i++) {
