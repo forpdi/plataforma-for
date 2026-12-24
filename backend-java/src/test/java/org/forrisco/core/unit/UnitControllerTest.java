@@ -114,6 +114,7 @@ public class UnitControllerTest {
 		Unit outra = unidade("outra");
 		risco(origem, "risco 1");
 		risco(origem, "risco 2");
+		Process processo = processo(origem, origem);
 
 		Resposta resposta = cenario.como(chefe).executar(UnitController.class, "duplicateUnit",
 				Arrays.asList(origem, outra), plano);
@@ -125,6 +126,23 @@ public class UnitControllerTest {
 		for (Incident incidente : incidentes) {
 			assertEquals("incidente de " + incidente.getRisk().getName(), incidente.getDescription());
 		}
+		List<ProcessUnit> vinculos = vinculos(processo);
+		assertEquals(2, vinculos.size());
+		for (ProcessUnit vinculo : vinculos) {
+			assertEquals("origem", vinculo.getUnit().getName());
+		}
+	}
+
+	@Test
+	public void duplicarParaPlanoInexistenteNaoCriaNada() {
+		Unit origem = unidade("origem");
+		PlanRisk inexistente = new PlanRisk();
+		inexistente.setId(999L);
+		Resposta resposta = cenario.como(chefe).executar(UnitController.class, "duplicateUnit", Arrays.asList(origem),
+				inexistente);
+		assertEquals(400, resposta.status());
+		cenario.novaRequisicao();
+		assertEquals(1, cenario.dao().newCriteria(Unit.class).list().size());
 	}
 
 }

@@ -5,7 +5,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -69,8 +69,6 @@ public class UnitController extends AbstractController {
 	@Current 
 	private CompanyDomain domain;
 	
-	private static Map<Long, Long> duplicatesUnitsId= new HashMap <Long, Long>();
-
 	protected static final String PATH = BASEPATH + "/unit";
 
 	/**
@@ -139,52 +137,43 @@ public class UnitController extends AbstractController {
 	 *  				 e o id no plano a ser salvo a unidade duplicado
 	 * @return void
 	 */
+	/**
+	 * Duplica unidades
+	 *  
+	 *  @Param List<Unit> lista de unidade com o id da unidade ogirinal
+	 *  				 e o id no plano a ser salvo a unidade duplicado
+	 * @return void
+	 */
 	@Post(PATH + "/duplicate")
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = {ManageUnitPermission.class})
 	public void duplicateUnit(@NotNull @Valid List<Unit> units, PlanRisk planRisk) {
 		try {
-		
 			PlanRisk plan = this.unitBS.exists(planRisk.getId(), PlanRisk.class);
 			if (plan == null || plan.isDeleted()) {
 				this.fail("Plano de Risco não encontrado");
+				return;
 			}
-			
-			List<Unit> allunits = new ArrayList<>();
-			
-			//duplicar unidades/subunidades
-			for(Unit unit: units) {
-				
-				unit = this.unitBS.exists(unit.getId(), Unit.class);
+
+			// Cada cópia e a unidade que deu origem a ela
+			Map<Unit, Unit> originals = new IdentityHashMap<>();
+			for (Unit requested : units) {
+				Unit unit = this.unitBS.exists(requested.getId(), Unit.class);
 				if (unit == null || unit.isDeleted()) {
-					//this.fail("Unidade não possui Plano de Risco");
 					continue;
 				}
-	
-				Unit newUnit= new Unit(unit);
-				newUnit.setPlanRisk(plan);
-				this.unitBS.save(newUnit);
-				duplicatesUnitsId.put(unit.getId(), newUnit.getId());
-				allunits.add(newUnit);
-				
-				PaginatedList<Unit> subunits = this.unitBS.listSubunitByUnit(unit);	
-				
-				for(Unit subunit: subunits.getList()) {
-					Unit newSubunit= new Unit(subunit);
-					newSubunit.setParent(newUnit);
-					newSubunit.setPlanRisk(plan);
-					this.unitBS.save(newSubunit);
-					duplicatesUnitsId.put(subunit.getId(), newSubunit.getId());
-					allunits.add(newSubunit);
+				Unit newUnit = this.copyUnit(unit, null, plan);
+				originals.put(newUnit, unit);
+				for (Unit subunit : this.unitBS.listSubunitByUnit(unit).getList()) {
+					originals.put(this.copyUnit(subunit, newUnit, plan), subunit);
 				}
 			}
-			
-			for(Unit unit: allunits) {
-				duplicateProcess(unit);
-				duplicateRisk(unit);
+			for (Entry<Unit, Unit> entry : originals.entrySet()) {
+				this.duplicateProcess(entry.getValue(), entry.getKey());
+				this.duplicateRisk(entry.getValue(), entry.getKey());
 			}
-			
+
 			this.success("successfully duplicated plan risk");
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -192,64 +181,29 @@ public class UnitController extends AbstractController {
 		}
 	}
 
-	private void duplicateProcess(Unit unit) {
-		
-		unit = this.unitBS.exists(unit.getId(), Unit.class);
-		if (unit == null || unit.isDeleted()) {
-			return;
+	private Unit copyUnit(Unit original, Unit parent, PlanRisk plan) {
+		Unit copy = new Unit(original);
+		copy.setPlanRisk(plan);
+		if (parent != null) {
+			copy.setParent(parent);
 		}
-		
-		Unit original = null;
-		for(Entry<Long, Long> entry : duplicatesUnitsId.entrySet()) {
-		    Long key = entry.getKey();
-		    Long value = entry.getValue();
-
-		    if(value==unit.getId()) {
-		    	original = this.unitBS.exists(key, Unit.class);
-		    	break;
-		    }
-		}
-		
-		if(original!=null) {
-
-			PaginatedList<Process> processes= this.processBS.listProcessByUnit(original);
-	
-			for(Process process : processes.getList()) {
-	
-				ProcessUnit processUnit = new ProcessUnit();
-				Unit mapedUnit = this.unitBS.exists(duplicatesUnitsId.get(original.getId()), Unit.class);
-				
-				processUnit.setUnit(mapedUnit);
-				processUnit.setProcess(process);
-				process.setRelatedUnits(null);
-				this.processBS.save(processUnit);
-			}
-
-		}
-		
+		this.unitBS.save(copy);
+		return copy;
 	}
 
-	private void duplicateRisk(Unit unit){
-		
-		PaginatedList<Risk> risks= new PaginatedList<>();
-		
-		for(Entry<Long, Long> entry : duplicatesUnitsId.entrySet()) {
-		    Long key = entry.getKey();
-		    Long value = entry.getValue();
-
-		    if(value==unit.getId()) {
-		    	
-		    	Unit original = this.unitBS.exists(key, Unit.class);
-				if (original == null || original.isDeleted()) {
-					continue;
-				}
-					risks = this.riskBS.listRiskByUnit(original);
-		    	break;
-		    }
+	/** Vincula à cópia os mesmos processos da unidade original. */
+	private void duplicateProcess(Unit original, Unit copy) {
+		for (Process process : this.processBS.listProcessByUnit(original).getList()) {
+			ProcessUnit processUnit = new ProcessUnit();
+			processUnit.setUnit(copy);
+			processUnit.setProcess(process);
+			process.setRelatedUnits(null);
+			this.processBS.save(processUnit);
 		}
-		
-		
-		for(Risk risk : risks.getList()) {
+	}
+
+	private void duplicateRisk(Unit original, Unit copy) {
+		for(Risk risk : this.riskBS.listRiskByUnit(original).getList()) {
 			PaginatedList<PreventiveAction> actions =this.riskBS.listPreventiveActionByRisk(risk);
 			
 			PaginatedList<RiskStrategy> strategies = this.riskBS.listRiskStrategy(risk);
@@ -261,7 +215,7 @@ public class UnitController extends AbstractController {
 			PaginatedList<Contingency> contingencies = this.riskBS.listContingenciesByRisk(risk);
 			
 			Risk newRisk = new Risk(risk);
-			newRisk.setUnit(unit);
+			newRisk.setUnit(copy);
 			this.riskBS.saveRisk(newRisk);
 			
 			
