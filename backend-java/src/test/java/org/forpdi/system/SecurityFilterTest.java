@@ -50,6 +50,22 @@ public class SecurityFilterTest {
 	}
 
 	@Test
+	public void enviaCabecalhosDeSegurancaEDescartaOsDeCors() throws Exception {
+		HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+		FilterChain aplicacao = (request, resposta) -> {
+			((HttpServletResponse) resposta).setHeader("Access-Control-Allow-Origin", "*");
+			((HttpServletResponse) resposta).addHeader("access-control-allow-credentials", "true");
+			((HttpServletResponse) resposta).setHeader("X-Outro", "1");
+		};
+		new SecurityFilter().doFilter(requisicao("GET"), response, aplicacao);
+		Mockito.verify(response).setHeader("X-Content-Type-Options", "nosniff");
+		Mockito.verify(response).setHeader("X-Frame-Options", "DENY");
+		Mockito.verify(response).setHeader("X-Outro", "1");
+		Mockito.verify(response, Mockito.never()).setHeader(Mockito.startsWith("Access-Control"), Mockito.any());
+		Mockito.verify(response, Mockito.never()).addHeader(Mockito.startsWith("access-control"), Mockito.any());
+	}
+
+	@Test
 	public void requisicaoRecusadaNaoChegaNaAplicacao() throws Exception {
 		HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
 		FilterChain aplicacao = Mockito.mock(FilterChain.class);

@@ -16,10 +16,19 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponseWrapper;
 
 import org.jboss.logging.Logger;
 
-/** Recusa alterações disparadas por páginas de outros sites (CSRF). */
+/**
+ * Proteções comuns a todas as requisições:
+ * <ul>
+ * <li>recusa alterações disparadas por páginas de outros sites (CSRF);</li>
+ * <li>envia os cabeçalhos de segurança;</li>
+ * <li>descarta os cabeçalhos de CORS que a biblioteca base envia liberando
+ * qualquer origem: a interface é servida no mesmo endereço da API.</li>
+ * </ul>
+ */
 public class SecurityFilter implements Filter {
 
 	private static final Logger LOG = Logger.getLogger(SecurityFilter.class);
@@ -38,12 +47,17 @@ public class SecurityFilter implements Filter {
 			throws IOException, ServletException {
 		HttpServletRequest request = (HttpServletRequest) servletRequest;
 		HttpServletResponse response = (HttpServletResponse) servletResponse;
+		response.setHeader("X-Content-Type-Options", "nosniff");
+		response.setHeader("X-Frame-Options", "DENY");
+		response.setHeader("Referrer-Policy", "same-origin");
+		response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+		response.setHeader("Cache-Control", "no-store");
 		if (!isAllowed(request)) {
 			LOG.warnf("Requisição de outro site recusada: %s %s", request.getMethod(), request.getRequestURI());
 			response.sendError(HttpServletResponse.SC_FORBIDDEN);
 			return;
 		}
-		chain.doFilter(request, response);
+		chain.doFilter(request, new WithoutCors(response));
 	}
 
 	/**
@@ -73,6 +87,31 @@ public class SecurityFilter implements Filter {
 					&& authority.toLowerCase(Locale.ROOT).equals(host.toLowerCase(Locale.ROOT));
 		} catch (URISyntaxException ex) {
 			return false;
+		}
+	}
+
+	private static class WithoutCors extends HttpServletResponseWrapper {
+
+		WithoutCors(HttpServletResponse response) {
+			super(response);
+		}
+
+		private static boolean isBlocked(String name) {
+			return name.toLowerCase(Locale.ROOT).startsWith("access-control-") || "P3P".equalsIgnoreCase(name);
+		}
+
+		@Override
+		public void setHeader(String name, String value) {
+			if (!isBlocked(name)) {
+				super.setHeader(name, value);
+			}
+		}
+
+		@Override
+		public void addHeader(String name, String value) {
+			if (!isBlocked(name)) {
+				super.addHeader(name, value);
+			}
 		}
 	}
 }
