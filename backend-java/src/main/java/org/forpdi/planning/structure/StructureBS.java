@@ -2594,17 +2594,4 @@ public class StructureBS extends HibernateBusiness {
 		criteria.add(Restrictions.in("levelInstance", levelInstances));
 		return this.dao.findByCriteria(criteria, LevelInstanceHistory.class);
 	}
-	
-	public boolean checkHaveBudgetByLevel(StructureLevel level){
-		PaginatedList<Attribute> attributeList = this.listAttributes(level);
-		boolean haveBudget = false;
-		for (Attribute atr : attributeList.getList()) {
-			if (atr.getType().matches("org.forpdi.planning.attribute.types.BudgetField")) {
-				haveBudget = true;
-			}
-		}
-		return haveBudget;
-	}
-		
-	
 }

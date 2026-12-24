@@ -1,0 +1,121 @@
+package org.forpdi.planning.fields.budget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.structure.StructureController;
+import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+
+public class BudgetTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Company a;
+	private StructureLevelInstance nivel;
+
+	@Before
+	public void preparar() {
+		a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		nivel = new Massa(cenario, a, gerente).um(StructureLevelInstance.class);
+		cenario.como(gerente);
+	}
+
+	private Long elemento(String nome, String valor) {
+		Resposta resposta = cenario.executar(BudgetController.class, "save", nome, valor, a.getId());
+		assertTrue(resposta.toString(), resposta.sucesso());
+		return resposta.dados().getAsJsonObject().get("id").getAsLong();
+	}
+
+	private Resposta criar(Long elemento, String empenhado, String realizado) {
+		return cenario.executar(FieldsController.class, "save", elemento, "Orçamento", empenhado, realizado, nivel.getId());
+	}
+
+	private Long criado(Long elemento, String empenhado) {
+		Resposta resposta = criar(elemento, empenhado, null);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		return resposta.dados().getAsJsonObject().getAsJsonObject("budget").get("id").getAsLong();
+	}
+
+	private Resposta atualizar(Long orcamento, Long elemento, Double empenhado, Double realizado) {
+		return cenario.executar(FieldsController.class, "update", "Orçamento", "x", orcamento, empenhado, realizado,
+				elemento);
+	}
+
+	private void assertSaldo(double saldo, long vinculos, Long elemento) {
+		cenario.novaRequisicao();
+		BudgetElement gravado = cenario.dao().exists(elemento, BudgetElement.class);
+		assertEquals(saldo, gravado.getBalanceAvailable(), 0.001);
+		assertEquals(Long.valueOf(vinculos), gravado.getLinkedObjects());
+	}
+
+	@Test
+	public void saldoAcompanhaCriacaoEdicaoTrocaEExclusao() {
+		Long primeiro = elemento("primeiro", "1000,00");
+		Long segundo = elemento("segundo", "500");
+		Long orcamento = criado(primeiro, "300,5");
+		assertSaldo(699.5, 1, primeiro);
+
+		assertTrue(atualizar(orcamento, primeiro, 400.0, 100.0).sucesso());
+		assertSaldo(600, 1, primeiro);
+
+		assertTrue(atualizar(orcamento, segundo, 450.0, null).sucesso());
+		assertSaldo(1000, 0, primeiro);
+		assertSaldo(50, 1, segundo);
+
+		assertTrue(cenario.executar(FieldsController.class, "deleteBudget", orcamento).sucesso());
+		assertSaldo(500, 0, segundo);
+		assertEquals("Excluir de novo não devolve o valor outra vez", 400,
+				cenario.executar(FieldsController.class, "deleteBudget", orcamento).status());
+		assertSaldo(500, 0, segundo);
+	}
+
+	@Test
+	public void valorDevolvidoNaExclusaoNaoVemDoCliente() {
+		Long elemento = elemento("elemento", "1000");
+		Long orcamento = criado(elemento, "100");
+		String json = "{\"id\":" + orcamento + ",\"idBudgetElement\":" + elemento + ",\"committed\":999999}";
+		assertTrue(cenario.enviarJson(FieldsController.class, "deleteBudget", json).sucesso());
+		assertSaldo(1000, 0, elemento);
+	}
+
+	@Test
+	public void recusaValoresInvalidosSemAlterarOSaldo() {
+		Long elemento = elemento("elemento", "1000");
+		for (String valor : new String[] { "-1", "NaN", "Infinity", "1001", "abc" }) {
+			assertEquals(valor, 400, criar(elemento, valor, null).status());
+		}
+		assertEquals("Realizado maior que o empenhado", 400, criar(elemento, "10", "11").status());
+		assertSaldo(1000, 0, elemento);
+
+		Long orcamento = criado(elemento, "100");
+		for (Double valor : new Double[] { -1.0, Double.NaN, 1001.0, null }) {
+			assertEquals(400, atualizar(orcamento, elemento, valor, 0.0).status());
+		}
+		assertSaldo(900, 1, elemento);
+		assertEquals(400, cenario.executar(BudgetController.class, "save", "negativo", "-5", a.getId()).status());
+	}
+
+	@Test
+	public void excluirONivelDevolveOSaldo() {
+		Long elemento = elemento("elemento", "1000");
+		criado(elemento, "100");
+		StructureLevelInstance pedido = new StructureLevelInstance();
+		pedido.setId(nivel.getId());
+		cenario.executar(StructureController.class, "deleteLevelAttributesInstance", pedido);
+		assertSaldo(1000, 0, elemento);
+		assertTrue(cenario.dao().exists(nivel.getId(), StructureLevelInstance.class).isDeleted());
+	}
+}

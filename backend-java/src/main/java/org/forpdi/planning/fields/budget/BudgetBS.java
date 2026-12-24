@@ -1,6 +1,7 @@
 package org.forpdi.planning.fields.budget;
 
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 import javax.enterprise.context.RequestScoped;
@@ -8,6 +9,8 @@ import javax.enterprise.context.RequestScoped;
 import org.forpdi.core.company.Company;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Criteria;
+import org.hibernate.LockOptions;
+import org.hibernate.Session;
 import org.hibernate.criterion.Restrictions;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
@@ -153,4 +156,85 @@ public class BudgetBS extends HibernateBusiness {
 		return list;
 	}
 
+
+	/**
+	 * Grava um orçamento e atualiza os saldos dos elementos orçamentários na mesma
+	 * transação. O valor devolvido ao saldo é sempre o que está gravado.
+	 *
+	 * @param budget
+	 *            Orçamento novo, ou já gravado, com nome e nível definidos.
+	 * @param target
+	 *            Elemento orçamentário que passa a pagar o orçamento.
+	 * @throws IllegalArgumentException
+	 *             se os valores não forem válidos ou não houver saldo
+	 */
+	public void allocate(Budget budget, BudgetElement target, double committed, double realized) {
+		requireAmount(committed);
+		requireAmount(realized);
+		if (realized > committed) {
+			throw new IllegalArgumentException("Valor do realizado não pode ser maior que o valor do empenhado!");
+		}
+		this.dao.execute(session -> {
+			if (budget.getId() != null) {
+				release(session, budget);
+			}
+			lock(session, target);
+			if (committed > target.getBalanceAvailable()) {
+				throw new IllegalArgumentException("Valor do empenhado não pode ser maior que o saldo disponível!");
+			}
+			target.setBalanceAvailable(target.getBalanceAvailable() - committed);
+			target.setLinkedObjects(target.getLinkedObjects() + 1);
+			budget.setBudgetElement(target);
+			budget.setSubAction(target.getSubAction());
+			budget.setCommitted(committed);
+			budget.setRealized(realized);
+			budget.setCreation(new Date());
+			budget.setDeleted(false);
+			session.saveOrUpdate(budget);
+			session.flush();
+		});
+	}
+
+	/** Exclui o orçamento e devolve o valor empenhado ao elemento orçamentário. */
+	public void remove(Budget budget) {
+		this.dao.execute(session -> {
+			release(session, budget);
+			budget.setDeleted(true);
+			session.saveOrUpdate(budget);
+		});
+	}
+
+	private static void release(Session session, Budget budget) {
+		BudgetElement element = budget.getBudgetElement();
+		lock(session, element);
+		double committed = budget.getCommitted() == null ? 0 : budget.getCommitted();
+		element.setBalanceAvailable(element.getBalanceAvailable() + committed);
+		element.setLinkedObjects(Math.max(0, element.getLinkedObjects() - 1));
+		session.flush();
+	}
+
+	/** Relê o saldo com bloqueio, para que duas alterações simultâneas não gastem o mesmo valor. */
+	private static void lock(Session session, BudgetElement element) {
+		session.refresh(element, LockOptions.UPGRADE);
+	}
+
+	/** @throws IllegalArgumentException se o valor for negativo ou não for um número */
+	public static double requireAmount(Double value) {
+		if (value == null || value.isNaN() || value.isInfinite() || value < 0) {
+			throw new IllegalArgumentException("Informe um valor válido, maior ou igual a zero.");
+		}
+		return value;
+	}
+
+	/** Converte um valor digitado com vírgula ou ponto decimal. Vazio equivale a zero. */
+	public static double parseAmount(String text) {
+		if (GeneralUtils.isEmpty(text)) {
+			return 0;
+		}
+		try {
+			return requireAmount(Double.valueOf(text.trim().replace(',', '.')));
+		} catch (NumberFormatException ex) {
+			throw new IllegalArgumentException("Informe um valor válido, maior ou igual a zero.");
+		}
+	}
 }

@@ -71,92 +71,70 @@ public class FieldsController extends AbstractController {
 	 * 
 	 * @return item, dto do orçamento salvo, com os valores conforme a sub ação
 	 */
+	/**
+	 * Salvar um novo orçamento no banco de dados, relacionando a uma instancia
+	 * de nível.
+	 * 
+	 * @param name,
+	 *            nome do orçamento
+	 * @param subAction,
+	 *            sub ação orçamentaria
+	 * @param instanceId,
+	 *            id da instancia de nível
+	 * 
+	 * @return item, dto do orçamento salvo, com os valores conforme a sub ação
+	 */
 	@Post(BASEPATH + "/field/budget")
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
 	public void save(@NotNull Long subAction, @NotEmpty String name, String committed, String realized,
 			@NotNull Long instanceId) {
-		Double committedD = 0d;
-
 		try {
 			StructureLevelInstance instance = this.structureBs.retrieveLevelInstance(instanceId);
-			BudgetElement budgetElement = this.budgetElementBs.budgetElementExistsById(subAction);
-
 			if (instance == null) {
 				this.fail("Estrutura inválida!");
 				return;
 			}
-
+			BudgetElement budgetElement = this.budgetElementBs.budgetElementExistsById(subAction);
 			if (budgetElement == null) {
 				this.fail("Sub ação inválida!");
 				return;
 			}
-
 			Budget budget = new Budget();
-			budget.setSubAction(budgetElement.getSubAction());
 			budget.setName(name);
-
-			if (committed != null) {
-				String numberCommitted = committed;
-				String numberFormated = numberCommitted.replaceAll(",", ".");
-				committedD = Double.parseDouble(numberFormated);
-
-				if (committedD > budgetElement.getBudgetLoa()) {
-					this.fail("Valor empanhado não pode ser maior que o valor do orçamento LOA!");
-					return;
-				} else {
-					if (committedD > budgetElement.getBalanceAvailable()) {
-						this.fail("Valor do empanhado não pode ser maior que o saldo disponível!");
-						return;
-					} else {
-						budget.setCommitted(committedD);
-						double balanceAvailable = budgetElement.getBalanceAvailable();
-						balanceAvailable -= committedD;
-						budgetElement.setBalanceAvailable(balanceAvailable);
-					}
-
-				}
-			}
-
-			if (!GeneralUtils.isEmpty(realized)) {
-				String numberRealized = realized;
-				String numberFormated = numberRealized.replaceAll(",", ".");
-				Double realizedD = Double.parseDouble(numberFormated);
-
-				if (realizedD > committedD) {
-					this.fail("Valor do realizado não pode ser maior que o valor do empenhado!");
-					return;
-				} else {
-					budget.setRealized(realizedD);
-				}
-			} else {
-				budget.setRealized(0.0);
-			}
-
-			budget.setBudgetElement(budgetElement);
 			budget.setLevelInstance(instance);
-
-			Long linkedObjects = budgetElement.getLinkedObjects();
-			linkedObjects += 1;
-			budgetElement.setLinkedObjects(linkedObjects);
-
-			this.budgetElementBs.update(budgetElement);
-
-			this.bs.saveBudget(budget);
-
-			BudgetDTO item = new BudgetDTO();
-			item.setBudget(budget);
-			item.setBudgetLoa(budgetElement.getBudgetLoa());
-			item.setBalanceAvailable(budgetElement.getBalanceAvailable());
-
-			this.success(item);
+			this.budgetElementBs.allocate(budget, budgetElement, BudgetBS.parseAmount(committed),
+					BudgetBS.parseAmount(realized));
+			this.success(this.toDTO(budget));
+		} catch (IllegalArgumentException e) {
+			this.fail(e.getMessage());
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			LOGGER.error("Erro ao salvar o orçamento.", e);
+			this.fail("Não foi possível salvar o orçamento.");
 		}
 	}
 
+	private BudgetDTO toDTO(Budget budget) {
+		BudgetDTO item = new BudgetDTO();
+		item.setBudget(budget);
+		item.setBudgetLoa(budget.getBudgetElement().getBudgetLoa());
+		item.setBalanceAvailable(budget.getBudgetElement().getBalanceAvailable());
+		return item;
+	}
+
+	/**
+	 * Atualizar um orçamento existente no banco de dados.
+	 * 
+	 * @param name,
+	 *            novo nome do orçamento
+	 * @param subAction,
+	 *            nova sub ação orçametaria
+	 * @param id,
+	 *            referente ao orçamento existente
+	 * 
+	 * @return item, dto do orçamento atualizado
+	 */
 	/**
 	 * Atualizar um orçamento existente no banco de dados.
 	 * 
@@ -177,82 +155,35 @@ public class FieldsController extends AbstractController {
 			Double realized, @NotNull Long idBudgetElement) {
 		try {
 			Budget budget = this.bs.budgetExistsById(id);
-			BudgetElement budgetElement = this.budgetElementBs.budgetElementExistsById(idBudgetElement);
-
 			if (budget == null) {
-				LOGGER.error("Orçamento inexistente para ser editado.");
 				this.fail("Orçamento inválido.");
+				return;
 			}
-
+			BudgetElement budgetElement = this.budgetElementBs.budgetElementExistsById(idBudgetElement);
 			if (budgetElement == null) {
 				this.fail("Sub ação inválida!");
 				return;
 			}
-
 			budget.setName(name);
-			budget.setSubAction(budgetElement.getSubAction());
-
-			double budgetBalanceAvailable = budgetElement.getBalanceAvailable();
-			if (budget.getBudgetElement().getId() != budgetElement.getId()) {
-				BudgetElement budgetElementUpdate = budget.getBudgetElement();
-				Double balanceAvaliableUpdate = budgetElementUpdate.getBalanceAvailable();
-				Double newBudgetBalanceAvaliableUpdate = budgetElement.getBalanceAvailable();
-				if (committed <= newBudgetBalanceAvaliableUpdate) {
-					balanceAvaliableUpdate += budget.getCommitted();
-					budgetElementUpdate.setBalanceAvailable(balanceAvaliableUpdate);
-					Long linkedObjects = budgetElementUpdate.getLinkedObjects();
-					linkedObjects -= 1;
-					budgetElementUpdate.setLinkedObjects(linkedObjects);
-					this.budgetElementBs.update(budgetElementUpdate);
-
-					newBudgetBalanceAvaliableUpdate -= committed;
-					budgetElement.setBalanceAvailable(newBudgetBalanceAvaliableUpdate);
-					Long newLinkedObjects = budgetElement.getLinkedObjects();
-					newLinkedObjects += 1;
-					budgetElement.setLinkedObjects(newLinkedObjects);
-					this.budgetElementBs.update(budgetElement);
-				} else {
-					this.fail("Valor empenhado não pode ser maior que o valor do saldo disponível!");
-					return;
-				}
-			} else if (committed != null && committed <= budgetBalanceAvailable + budget.getCommitted()) {
-				LOGGER.info("committed: " + committed + " budgetBalanceAvailable + budget.getCommitted(): " + budgetBalanceAvailable + budget.getCommitted());
-				budgetBalanceAvailable += budget.getCommitted();
-				budgetBalanceAvailable -= committed;
-				budgetElement.setBalanceAvailable(budgetBalanceAvailable);
-				LOGGER.info("budgetBalanceAvailable: " + budgetBalanceAvailable);
-				this.budgetElementBs.update(budgetElement);
-			} else {
-				this.fail("Valor empenhado não pode ser maior que o valor do saldo disponível!");
-				return;
-			}
-
-			budget.setCommitted(committed);
-			budget.setBudgetElement(budgetElement);
-
-			if (realized != null) {
-				if (realized > committed) {
-					this.fail("Valor do realizado não pode ser maior que o valor do empenhado!");
-					return;
-				} else {
-					budget.setRealized(realized);
-				}
-
-			}
-
-			this.bs.update(budget);
-			BudgetDTO item = new BudgetDTO();
-			item.setBudget(budget);
-			item.setBudgetLoa(budgetElement.getBudgetLoa());
-			item.setBalanceAvailable(budgetElement.getBalanceAvailable());
-			this.success(item);
-
+			Double newRealized = realized == null ? budget.getRealized() : realized;
+			this.budgetElementBs.allocate(budget, budgetElement, BudgetBS.requireAmount(committed),
+					newRealized == null ? 0 : newRealized);
+			this.success(this.toDTO(budget));
+		} catch (IllegalArgumentException e) {
+			this.fail(e.getMessage());
 		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			LOGGER.error("Erro ao atualizar o orçamento.", e);
+			this.fail("Não foi possível atualizar o orçamento.");
 		}
 	}
 
+	/**
+	 * Excluir um orçamento existente no banco de dados
+	 * 
+	 * @param id,
+	 *            referente ao orçamento a ser excluido
+	 * @return budget, orçamento excluído
+	 */
 	/**
 	 * Excluir um orçamento existente no banco de dados
 	 * 
@@ -264,24 +195,18 @@ public class FieldsController extends AbstractController {
 	@Consumes
 	@NoCache
 	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class })
-	public void deleteBudget(@NotNull Long id, @NotNull Long idBudgetElement, Double committed) {
+	public void deleteBudget(@NotNull Long id) {
 		try {
 			Budget budget = this.bs.budgetExistsById(id);
-			BudgetElement budgetElement = this.budgetElementBs.budgetElementExistsById(idBudgetElement);
-
-			if (committed != null) {
-				double balanceAvailable = budgetElement.getBalanceAvailable();
-				balanceAvailable += committed;
-				budgetElement.setBalanceAvailable(balanceAvailable);
-				budgetElement.setLinkedObjects(budgetElement.getLinkedObjects() - 1);
-				this.budgetElementBs.update(budgetElement);
+			if (budget == null) {
+				this.fail("Orçamento inválido.");
+				return;
 			}
-
-			this.bs.deleteBudget(budget);
+			this.budgetElementBs.remove(budget);
 			this.success(budget);
 		} catch (Throwable e) {
-			LOGGER.error("Erro ao deletar o orçamento", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			LOGGER.error("Erro ao excluir o orçamento.", e);
+			this.fail("Não foi possível excluir o orçamento.");
 		}
 	}
 

@@ -684,19 +684,8 @@ public class StructureController extends AbstractController {
 					this.fail("Não pode ser excluído, está agregado ao indicador " + indicator.getName() + ".");
 					return;
 				}
-				if(this.bs.checkHaveBudgetByLevel(existentLevelInstance.getLevel())){
-					List<Budget> budgetList = this.budgetBS.listBudgetByLevelInstance(existentLevelInstance);
-					for (Budget budget : budgetList) {
-						BudgetElement budgetElement = this.budgetBS.budgetElementExistsById(budget.getBudgetElement().getId());
-						if(budgetElement != null){
-							double balanceAvailable = budgetElement.getBalanceAvailable();
-							balanceAvailable += budget.getCommitted();
-							budgetElement.setBalanceAvailable(balanceAvailable);
-							budgetElement.setLinkedObjects(budgetElement.getLinkedObjects() - 1);
-							this.budgetBS.update(budgetElement);
-							this.fieldBs.deleteBudget(budget);
-						}
-					}				
+				for (Budget budget : this.budgetBS.listBudgetByLevelInstance(existentLevelInstance)) {
+					this.budgetBS.remove(budget);
 				}
 				existentLevelInstance.setDeleted(true);
 				this.bs.persist(existentLevelInstance);

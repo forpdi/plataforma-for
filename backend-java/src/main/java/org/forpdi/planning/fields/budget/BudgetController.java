@@ -54,9 +54,7 @@ public class BudgetController extends AbstractController {
 				return;
 			}
 
-			String number = budgetLoa;
-			String numberFormated = number.replaceAll(",", ".");
-			Double budgetLoaD = Double.parseDouble(numberFormated);
+			double budgetLoaD = BudgetBS.parseAmount(budgetLoa);
 
 			BudgetElement budgetElement = new BudgetElement();
 			budgetElement.setCompany(company);
@@ -66,6 +64,8 @@ public class BudgetController extends AbstractController {
 
 			this.bs.saveBudgetElement(budgetElement);
 			this.success(budgetElement);
+		} catch (IllegalArgumentException e) {
+			this.fail(e.getMessage());
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
@@ -128,13 +128,10 @@ public class BudgetController extends AbstractController {
 				return;
 			}
 
-			if (budgetLoa == null) {
-				this.fail("Orçamento Loa inválido.");
-				return;
-			}
+			BudgetBS.requireAmount(budgetLoa);
 			BudgetElement budgetElementNewName = this.bs.budgetElementExistsBySubActionAndCompany(subAction,
 					budgetElement.getCompany());
-			if (budgetElementNewName != null && budgetElementNewName.getId() != budgetElement.getId()) {
+			if (budgetElementNewName != null && !budgetElementNewName.getId().equals(budgetElement.getId())) {
 				this.fail("Nome de ação orcamentária já existente!");
 				return;
 			}
@@ -164,6 +161,8 @@ public class BudgetController extends AbstractController {
 
 			this.success(budgetElement);
 
+		} catch (IllegalArgumentException e) {
+			this.fail(e.getMessage());
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
@@ -185,6 +184,10 @@ public class BudgetController extends AbstractController {
 	public void deleteBdget(@NotNull Long id) {
 		try {
 			BudgetElement budgetElement = this.bs.budgetElementExistsById(id);
+			if (budgetElement == null) {
+				this.fail("Orçamento inválido.");
+				return;
+			}
 
 			if (budgetElement.getLinkedObjects() > 0) {
 				this.fail("Não foi possivél deletar, elemento orçamentario possui orçamento relacionado.");
