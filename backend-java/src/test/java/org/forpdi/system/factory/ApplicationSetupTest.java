@@ -15,6 +15,7 @@ import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.user.User;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.Percentage;
+import org.forpdi.planning.fields.budget.BudgetElement;
 import org.forpdi.system.Archive;
 import org.forpdi.system.SecurityFilter;
 import org.forpdi.testes.BancoDeTeste;
@@ -113,6 +114,13 @@ public class ApplicationSetupTest {
 		banco.salvar(processo);
 		AttributeInstance porcentagem = new Massa(banco, a, ana).com("Attribute.type", Percentage.class.getCanonicalName())
 				.com("AttributeInstance.value", "5%").com("AttributeInstance.valueAsNumber", 0.05).um(AttributeInstance.class);
+		BudgetElement elemento = new BudgetElement();
+		elemento.setSubAction("Bolsas");
+		elemento.setBudgetLoa(1000);
+		elemento.setBalanceAvailable(100);
+		elemento.setLinkedObjects(3L);
+		elemento.setCompany(a);
+		banco.salvar(elemento);
 		System.setProperty("store.files", pasta.newFolder("privada").getPath());
 		try {
 			SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
@@ -140,6 +148,8 @@ public class ApplicationSetupTest {
 		Assert.assertEquals(0, publica.list().length);
 		Assert.assertEquals("https://a.edu.br/plataforma-for/api/file/" + antigo.getId(),
 				banco.dao().exists(processo.getId(), Process.class).getFileLink());
+		Assert.assertEquals("Saldo preso por um PDI excluído", 1000,
+				banco.dao().exists(elemento.getId(), BudgetElement.class).getBalanceAvailable(), 0.001);
 		Assert.assertEquals(5, banco.dao().exists(porcentagem.getId(), AttributeInstance.class).getValueAsNumber(), 0.0001);
 	}
 

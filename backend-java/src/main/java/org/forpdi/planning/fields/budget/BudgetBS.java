@@ -22,6 +22,7 @@ import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
+import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
@@ -246,6 +247,13 @@ public class BudgetBS extends HibernateBusiness {
 			this.dao.findByCriteria(criteria, Long.class).stream().sorted()
 					.forEach(id -> settle(session, session.get(BudgetElement.class, id)));
 		});
+	}
+
+	/** As versões anteriores não contavam os orçamentos das cópias nem devolviam os dos PDIs excluídos. */
+	public static void settleAll(HibernateDAO dao) {
+		List<Long> ids = dao.findByCriteria(dao.newCriteria(BudgetElement.class).add(Restrictions.eq("deleted", false))
+				.addOrder(Order.asc("id")).setProjection(Projections.id()), Long.class);
+		dao.execute(session -> ids.forEach(id -> settle(session, session.get(BudgetElement.class, id))));
 	}
 
 	/** Excluir um PDI ou um plano não exclui os níveis dele, e os orçamentos deixariam de aparecer sem devolver o saldo. */

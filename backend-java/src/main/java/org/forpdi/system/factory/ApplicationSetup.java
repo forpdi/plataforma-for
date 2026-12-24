@@ -14,6 +14,7 @@ import jakarta.servlet.ServletContext;
 import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.core.tenancy.TenantWriteListener;
+import org.forpdi.planning.fields.budget.BudgetBS;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
 import org.forpdi.system.SafeLinkListener;
@@ -118,6 +119,7 @@ public class ApplicationSetup {
 		ownerless.assignCompanies();
 		ownerless.assignArchives(); // depende da instituição dos processos
 		new LegacyPercentages(dao).upgrade();
+		BudgetBS.settleAll(dao);
 
 		LOG.info("Application setup completed.");
 		mngr.closeSession();
