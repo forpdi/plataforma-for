@@ -55,7 +55,7 @@ var UserStore = Fluxbone.Store.extend({
 			dataType: 'json',
 			success(data) {
 				if(data.data){
-					me.remove(id);
+					me.remove(id, { silent: true }); // o aviso é a resposta do servidor, logo abaixo
 				}
 				me.trigger("remove", data);
 			},

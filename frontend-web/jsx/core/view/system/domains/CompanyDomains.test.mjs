@@ -39,3 +39,14 @@ test("criar um domínio volta à lista", async () => {
 	pedidos.find(({ method }) => method === "POST").success({ success: true, data: { id: 4 } });
 	assert.deepEqual(paginas, ["/system/domains"]);
 });
+
+test("excluir uma pessoa da lista mostra só o sucesso", async () => {
+	const pedidos = servidor();
+	const tela = await abrir("jsx/core/view/user/Users.jsx", { location: { pathname: "/users" }, params: {} }, ["User", "Fluxbone"]);
+	const { default: store } = tela.modulo("jsx/core/store/User.jsx");
+	store.add({ id: 5, name: "Ana" });
+	tela.instancia.refs.pagination = { state: { page: 1, pageSize: 5 } };
+	tela.instancia.removeUser(5);
+	pedidos.find(({ method }) => method === "DELETE").success({ success: true, data: { id: 5 } });
+	assert.deepEqual([tela.sucessos, tela.avisos], [["label.success.removerUser"], []]);
+});
