@@ -1,7 +1,7 @@
 package org.forpdi.core.jobs;
 
-import java.util.LinkedList;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -28,7 +28,7 @@ public class EmailSenderTask implements Task {
 	private Queue<NotificationEmail> queue;
 
 	public EmailSenderTask() {
-		this.queue = new LinkedList<>();
+		this.queue = new ConcurrentLinkedQueue<>();
 	}
 
 	/**
@@ -46,7 +46,7 @@ public class EmailSenderTask implements Task {
 	 * 
 	 * @param email
 	 */
-	public synchronized void add(NotificationEmail email) {
+	public void add(NotificationEmail email) {
 		queue.add(email);
 	}
 
@@ -57,12 +57,11 @@ public class EmailSenderTask implements Task {
 	@Override
 	public void execute() {
 		LOG.infof("Executando envio de %d emails...", this.queue.size());
-		while (!this.queue.isEmpty()) {
+		for (NotificationEmail email = this.queue.poll(); email != null; email = this.queue.poll()) {
 			try {
-				NotificationEmail email = this.queue.poll();
 				EmailUtilsPlugin.sendHtmlEmail(email.getEmail(), email.getName(), email.getSubject(), email.getBody(),
 						email.getAttachment(), email.getAttachmentName());
-			} catch (EmailException e) {
+			} catch (EmailException | RuntimeException e) {
 				LOG.error("Falha ao enviar e-mail.", e);
 			}
 		}
