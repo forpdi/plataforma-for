@@ -7,8 +7,11 @@ import { marked } from "marked";
  * elementos do React ou textContent.
  */
 
-// Formatação produzida pelo editor de texto. Formulários e estilos globais ficam de fora
-// porque permitiriam imitar telas do sistema.
+// Só passa a formatação produzida pelo editor de texto. Formulários, posicionamento e as
+// classes do sistema ficam de fora porque permitiriam imitar as telas ou cobri-las.
+const STYLES = ["color", "background-color", "text-align", "text-decoration", "font-weight", "font-style"];
+const EDITOR_CLASS = /^ql-[\w-]+$/;
+
 const OPTIONS = {
 	USE_PROFILES: { html: true },
 	FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "option", "dialog"],
@@ -17,6 +20,25 @@ const OPTIONS = {
 	// O Bootstrap 3 executa componentes a partir destes atributos (CVE-2024-6485 e CVE-2025-1647).
 	ALLOW_DATA_ATTR: false,
 };
+
+/** Mantém só as propriedades de texto. O valor não pode ter url() nem outra função que carregue conteúdo. */
+function safeStyle(style) {
+	return style.split(";").map((declaration) => declaration.split(":").map((part) => part.trim()))
+		.filter(([name, value, ...rest]) => STYLES.includes(name.toLowerCase()) && value && rest.length === 0
+			&& /^(#[\da-f]{3,8}|[a-z-]+|\d{3}|rgba?\([\d\s.,%]+\))$/i.test(value))
+		.map(([name, value]) => name + ": " + value + ";").join(" ");
+}
+
+DOMPurify.addHook("uponSanitizeAttribute", (node, attribute) => {
+	if (attribute.attrName === "style") {
+		attribute.attrValue = safeStyle(attribute.attrValue);
+	} else if (attribute.attrName === "class") {
+		attribute.attrValue = attribute.attrValue.split(/\s+/).filter((name) => EDITOR_CLASS.test(name)).join(" ");
+	} else {
+		return;
+	}
+	attribute.keepAttr = attribute.attrValue !== "";
+});
 
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 	if (node.tagName === "A" && node.getAttribute("target")) {

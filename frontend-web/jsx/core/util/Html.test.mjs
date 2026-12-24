@@ -64,6 +64,17 @@ test("não aciona componentes do Bootstrap", () => {
 	assert.equal(sanitizeHtml("<a data-toggle=\"tooltip\" data-html=\"true\" title=\"a\">b</a>"), "<a title=\"a\">b</a>");
 });
 
+test("não posiciona conteúdo sobre a tela nem usa as classes do sistema", () => {
+	assert.equal(sanitizeHtml("<div class=\"modal fade in ql-indent-1\" style=\"position: fixed; inset: 0; z-index: 9999; color: red\">a</div>"),
+		"<div class=\"ql-indent-1\" style=\"color: red;\">a</div>");
+	for (const estilo of ["position:fixed", "margin: -900px", "transform: scale(90)", "background-color: url(https://a.br/x)",
+		"background: red", "color: var(--x)", "width: 100vw", "POSITION : fixed", "color: red: fixed", "/**/position:fixed"]) {
+		assert.equal(sanitizeHtml("<p style=\"" + estilo + "\">a</p>"), "<p>a</p>", estilo);
+	}
+	const cores = "<span style=\"color: rgb(230, 0, 0); background-color: #ffff00;\">a</span>";
+	assert.equal(sanitizeHtml(cores), cores);
+});
+
 test("links em nova aba não expõem a janela de origem", () => {
 	assert.match(sanitizeHtml("<a href=\"https://a.br\" target=\"_blank\">a</a>"), /rel="noopener noreferrer"/);
 });
