@@ -7,6 +7,7 @@ import string from "forpdi/jsx/core/util/string.js";
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import currentOption from "forpdi/jsx/core/widget/form/currentOption.jsx";
 import moment from 'moment';
 import Toastr from 'toastr';
 
@@ -166,6 +167,13 @@ export default React.createClass({
 				/>
 			);
 		} else if (this.props.fieldDef.type == 'select') {
+			const { options, valueField, displayField, renderDisplay, value, currValue } = this.props.fieldDef;
+			const current = currValue === undefined ? value : currValue;
+			// As opções podem ser modelos, objetos ou textos.
+			const available = (options || []).map(option => {
+				const optionValue = option.get ? option.get(valueField) : option[valueField];
+				return optionValue === undefined ? (renderDisplay ? renderDisplay(option) : option[displayField]) : optionValue;
+			});
 			fieldEl = (
 				<select
 					className= {"form-control "+this.props.fieldDef.className}
@@ -197,6 +205,8 @@ export default React.createClass({
 									}
 							</option>);
 						}):''}
+						{/* No fim e desativada nas listas de textos, porque as telas usam a posição da opção escolhida. */}
+						{currentOption(current, available, valueField === undefined || valueField === displayField ? current : Messages.get("label.valueNotInList"), valueField === undefined)}
 				</select>
 			);
 		} else if (this.props.fieldDef.type == 'radio') {

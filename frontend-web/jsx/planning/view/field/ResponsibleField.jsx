@@ -2,6 +2,7 @@ import React from "react";
 import {Link} from 'react-router';
 import _ from 'underscore';
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import { currentResponsible } from "forpdi/jsx/core/widget/form/currentOption.jsx";
 
 export default React.createClass({
 	contextTypes: {
@@ -40,7 +41,7 @@ export default React.createClass({
 				}
 				if (!exist) {
 					return(
-						<span className="pdi-normal-text">{""}</span>
+						<span className="pdi-normal-text">{this.props.fieldDef.value ? Messages.get("label.userNotInList") : ""}</span>
 					);
 				}
 			} else {
@@ -75,6 +76,7 @@ export default React.createClass({
 						onChange={this.props.fieldDef.onChange || _.noop}
 						defaultValue={this.props.fieldDef.value}
 						>
+							{currentResponsible(this.props.fieldDef)}
 							{this.props.fieldDef.users ? this.props.fieldDef.users.map((user,idx) => {
 								return (<option key={'field-opt-'+this.props.fieldId+"-"+idx} value={user.id}
 									data-placement="right" title={user.name}>

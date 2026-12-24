@@ -603,7 +603,7 @@ public class StructureController extends AbstractController {
 				StructureLevel nextLevel = this.bs.retrieveNextLevel(existentLevelInstance.getLevel().getStructure(),
 						existentLevelInstance.getLevel().getSequence() + 1);
 				existentLevelInstance.setLevelSon(nextLevel);
-				if (changeResponsible) {
+				if (changeResponsible && !GeneralUtils.isEmpty(userId)) {
 					String url = this.notificationBS.urlOf(existentLevelInstance);
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());
@@ -625,7 +625,7 @@ public class StructureController extends AbstractController {
 					}
 				}
 
-				if (changeDate) {
+				if (changeDate && !GeneralUtils.isEmpty(userId)) {
 					String url = this.notificationBS.urlOf(existentLevelInstance);
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());

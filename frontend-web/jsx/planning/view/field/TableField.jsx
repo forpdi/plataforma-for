@@ -4,6 +4,7 @@ import {Link} from 'react-router';
 import _ from "underscore";
 import UserStore from "forpdi/jsx/core/store/User.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import currentOption from "forpdi/jsx/core/widget/form/currentOption.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
 import TableStore from "forpdi/jsx/planning/store/TableFields.jsx";
@@ -284,6 +285,8 @@ export default React.createClass({
 										ref={"edit-tabValue"+idx}
 										defaultValue={this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value}>
 											<option key={'field-opt-'}/>
+											{currentOption(this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value,
+												model.optionsField.map(option => option.label))}
 											{model.optionsField.map((opt,id) => {
 												return (
 													<option key={'field-opt-'+idx+'-'+id} value={opt.label} data-placement="right"

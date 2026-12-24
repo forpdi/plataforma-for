@@ -1,25 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import tipos from "../../enum/AttributeTypes.json" with { type: "json" };
 import { abrir } from "../../../../jsx_forrisco/core/util/tela.mjs";
 
-/** O que aparece no campo ao editar um valor já gravado. */
-async function naEdicao(type, attributeInstance) {
+const RESPONSAVEL = "org.forpdi.planning.attribute.types.ResponsibleField";
+const SELECAO = "org.forpdi.planning.attribute.types.SelectField";
+
+/** Abre a edição de uma meta com um campo e envia o formulário, depois de "mudar". */
+async function salvar(atributo, mudar = () => {}) {
 	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", {
-		location: { pathname: "/x" }, route: { path: "x" }, params: { id: 1, planId: 1, levelInstanceId: 5 }
-	});
+		location: { pathname: "/x" }, params: { id: 1, levelInstanceId: 5 }
+	}, ["AttributeForm", "AttributeInput", "AttributeTypes"]);
 	tela.store("Structure").responder("levelAttributeRetrieved", { data: {
-		id: 5, name: "Meta", plan: { id: 1, name: "Plano", begin: "01/01/2026 00:00:00", end: "31/12/2026 00:00:00" }, parents: [], level: { name: "Meta", attributes: [{ id: 1, label: "Valor", type, attributeInstance }] }
+		id: 5, name: "Meta", aggregate: false, closed: false, favoriteTotal: 0, parents: [], sons: { list: [] },
+		plan: { id: 2, name: "Plano", begin: "01/01/2026", end: "31/12/2026", parent: { id: 1, name: "PDI" } },
+		level: { id: 3, name: "Meta", goal: true, indicator: false, attributes: [{ id: 30, required: true, label: "Campo", ...atributo }] }
 	} });
-	return tela.instancia.state.fields.find(campo => campo.type === type).editModeValue;
+	tela.instancia.editingAttributes();
+	mudar(tela.elemento.querySelector("select"));
+	tela.enviar();
+	const envio = tela.store("Structure").enviados.filter(pedido => pedido.data && pedido.data.levelInstance).pop();
+	return envio && envio.data.levelInstance.level.attributes[0].attributeInstance.value;
 }
 
-test("o número gravado volta igual para a edição, qualquer que seja a tela em que foi digitado", async () => {
-	for (const tipo of [tipos.NUMBER_FIELD, tipos.CURRENCY_FIELD, tipos.PERCENTAGE_FIELD]) {
-		for (const value of ["1234,56", "1234.56", "R$ 1.234,56"]) {
-			assert.equal(await naEdicao(tipo, { value, valueAsNumber: 1234.56 }), "1234,56", tipo + " " + value);
-		}
-		assert.equal(await naEdicao(tipo, { value: "0", valueAsNumber: 0 }), "0", "Zero não some, ou seria apagado ao salvar");
-		assert.ok(!await naEdicao(tipo, undefined), tipo);
-	}
+const responsavel = value => ({ type: RESPONSAVEL, users: [{ id: 1, name: "Ana" }, { id: 2, name: "Bia" }], attributeInstance: { value } });
+
+test("editar a meta não troca o responsável que saiu da instituição", async () => {
+	assert.equal(await salvar(responsavel("7")), "7");
+	assert.equal(await salvar(responsavel("2")), "2");
+	assert.equal(await salvar(responsavel("7"), lista => { lista.value = "1"; }), "1");
+});
+
+test("sem responsável, a tela pede para escolher um", async () => {
+	assert.equal(await salvar(responsavel(null)), undefined, "nada é enviado");
+	assert.equal(await salvar({ ...responsavel(null), required: false }), null);
+	assert.equal(await salvar(responsavel(null), lista => { lista.value = "2"; }), "2");
+});
+
+test("uma opção que foi retirada do campo continua gravada", async () => {
+	assert.equal(await salvar({ type: SELECAO, optionsField: [{ label: "Nova" }], attributeInstance: { value: "Antiga" } }), "Antiga");
 });

@@ -1,6 +1,7 @@
 package org.forpdi.planning.structure;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -14,6 +15,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.DateField;
 import org.forpdi.planning.attribute.types.NumberField;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.TextField;
@@ -196,5 +198,21 @@ public class LevelAccessPolicyTest {
 		cenario.como(gerente);
 		assertEquals(400, editarMeta().status());
 		assertEquals("Nenhum atributo foi gravado", "1", valor(alcancado));
+	}
+
+	/** Pode ficar em branco depois de uma importação, se o campo não for obrigatório. */
+	@Test
+	public void metaSemResponsavelPodeSerEditada() {
+		Attribute prazo = cenario.dao().exists(descricao.getId(), Attribute.class);
+		prazo.setType(DateField.class.getCanonicalName());
+		cenario.dao().persist(prazo);
+		for (String data : new String[] { "01/02/2026", "02/02/2026" }) {
+			cenario.como(gerente);
+			String json = "{\"levelInstance\":{\"id\":" + meta.getId() + ",\"name\":\"Nome\",\"level\":{\"attributes\":[{\"id\":"
+					+ campoResponsavel.getId() + ",\"attributeInstance\":{\"value\":null}}," + campo(prazo, data) + "]}}}";
+			Resposta resposta = cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
+			assertTrue(resposta.toString(), resposta.sucesso());
+			assertNull(valor(campoResponsavel));
+		}
 	}
 }

@@ -18,6 +18,7 @@ import Responsible from "forpdi/jsx/planning/view/field/ResponsibleField.jsx";
 import StrategicObjective from "forpdi/jsx/planning/view/field/StrategicObjectiveField.jsx";
 import PlanMacroStore from "forpdi/jsx/planning/store/PlanMacro.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
+import currentOption, { currentResponsible } from "forpdi/jsx/core/widget/form/currentOption.jsx";
 
 import ReactMultiSelectCheckboxes from 'react-multiselect-checkboxes';
 
@@ -355,6 +356,7 @@ export default React.createClass({
 					onChange={this.props.fieldDef.onChange || _.noop}
 					defaultValue={this.props.fieldDef.value}
 					>
+						{currentOption(this.props.fieldDef.value, (this.props.fieldDef.optionsField || []).map(option => option.label))}
 						{this.props.fieldDef.optionsField ? this.props.fieldDef.optionsField.map((opt,idx) => {
 							return (<option key={'field-opt-'+this.state.fieldId+"-"+idx} defaultValue={opt.get ? opt.label : ""}
 								data-placement="right" title={opt.label}>
@@ -434,6 +436,7 @@ export default React.createClass({
 						disabled
 						title={Messages.get("label.haveNoPermissionToEdit")}
 						>
+							{currentResponsible(this.props.fieldDef)}
 							{this.props.fieldDef.users ? this.props.fieldDef.users.map((user,idx) => {
 								return (<option key={'field-opt-'+this.state.fieldId+"-"+idx} value={user.id}
 									data-placement="right" title={user.name}>
@@ -453,6 +456,7 @@ export default React.createClass({
 						onChange={this.props.fieldDef.onChange || _.noop}
 						defaultValue={this.props.fieldDef.value}
 						>
+							{currentResponsible(this.props.fieldDef)}
 							{this.props.fieldDef.users ? this.props.fieldDef.users.map((user,idx) => {
 								return (<option key={'field-opt-'+this.state.fieldId+"-"+idx} value={user.id}
 									data-placement="right" title={user.name}>
@@ -474,6 +478,7 @@ export default React.createClass({
 						onChange={this.props.fieldDef.onChange || _.noop}
 						defaultValue={this.props.fieldDef.value}
 						>
+							{currentOption(this.props.fieldDef.value, this.props.fieldDef.selectPlans.map(plan => plan.id), Messages.get("label.valueNotInList"))}
 							{this.props.fieldDef.selectPlans.map((opt,idx) => {
 								return (<option key={'field-opt-'+this.state.fieldId+"-"+idx} value={opt.id}
 									data-placement="right" title={opt.name}>
