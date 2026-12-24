@@ -1324,9 +1324,6 @@ public List<PdfPTable> generatePDFplanTable(Plan plan) {
 						table.addCell(cell);
 
 						// String indicadorName = "";
-						String calculo = "";
-						Long responsavel = (long) -1;
-
 						for (StructureLevelInstance indicatorSon : objSonsList.getList()) { // Indicadores
 							if (indicatorSon.getLevel().isIndicator()) {
 								List<Attribute> indicatorSonAttributeList = structureBS
@@ -1334,47 +1331,31 @@ public List<PdfPTable> generatePDFplanTable(Plan plan) {
 								indicatorSonAttributeList = structureBS.setAttributesInstances(indicatorSon,
 										indicatorSonAttributeList);
 								indicatorSon.getLevel().setAttributes(indicatorSonAttributeList);
+								String calculo = "-";
+								String responsavel = "-";
 								for (Attribute indicatorSonAttribute : indicatorSonAttributeList) {
-									if (indicatorSonAttribute.getId() == 14) { // Cálculo
-										AttributeInstance attInst = attrHelper.retrieveAttributeInstance(
-												indicatorSon, structureBS.retrieveAttribute((long) 14));
-										if (attInst != null) {
-											calculo = indicatorSonAttribute.getAttributeInstance().getValue();
-										} else {
-											calculo = "-";
-										}
+									AttributeInstance instance = indicatorSonAttribute.getAttributeInstance();
+									if (instance == null || GeneralUtils.isEmpty(instance.getValue())) {
+										continue;
 									}
-									if (indicatorSonAttribute.getId() == 7) { // responsável
-										AttributeInstance attInst = attrHelper.retrieveAttributeInstance(
-												indicatorSon, structureBS.retrieveAttribute((long) 7));
-										if (attInst != null) {
-											responsavel = Long.parseLong(
-													indicatorSonAttribute.getAttributeInstance().getValue());
-										} else {
-											responsavel = (long) -1;
-										}
-
+									if (indicatorSonAttribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
+										User responsible = this.userBS.existsByUser(Long.valueOf(instance.getValue()));
+										responsavel = responsible == null ? "-" : responsible.getName();
+									} else if ("Descrição do cálculo".equalsIgnoreCase(indicatorSonAttribute.getLabel())) {
+										calculo = instance.getValue();
 									}
 								}
-								// LOGGER.info(calculo);
-								// LOGGER.info(responsavel);
 								PaginatedList<StructureLevelInstance> levelInstances = new PaginatedList<>();
 								levelInstances
 										.setList(this.structureBS.retrieveLevelInstanceSons(indicatorSon.getId()));
 
 								// Indicador - valores
 
-								User responsible = userBS.existsByUser(responsavel);
-								// LOGGER.info(responsible.toString());
 								Phrase indicador = new Phrase(indicatorSon.getName(), texto);
 								indicador.add(new Phrase("\n\nCálculo: ", titulo));
 								indicador.add(new Phrase(calculo, texto));
 								indicador.add(new Phrase("\nResponsável: ", titulo));
-								if (responsible != null) {
-									indicador.add(new Phrase(responsible.getName(), texto));
-								} else {
-									indicador.add(new Phrase("-", texto));
-								}
+								indicador.add(new Phrase(responsavel, texto));
 
 								cell = new PdfPCell(indicador);
 								cell.setHorizontalAlignment(Element.ALIGN_CENTER);

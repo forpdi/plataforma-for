@@ -18,6 +18,8 @@ import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.Currency;
 import org.forpdi.planning.attribute.types.Percentage;
+import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.TextArea;
 import org.forpdi.planning.attribute.types.enums.FormatValue;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.structure.StructureBS;
@@ -138,6 +140,12 @@ public class PDFgenerateTest {
 			cenario.salvar(valor);
 		}
 		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = planoDeMetas(massa);
+		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("1234.56")));
+		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("7.5")));
+	}
+
+	private String planoDeMetas(Massa massa) throws Exception {
 		File pdf = pasta.newFile("plano.pdf");
 		Document documento = new Document();
 		PdfWriter.getInstance(documento, Files.newOutputStream(pdf.toPath()));
@@ -146,8 +154,48 @@ public class PDFgenerateTest {
 			documento.add(tabela);
 		}
 		documento.close();
-		String texto = texto(pdf);
-		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("1234.56")));
-		assertTrue(texto, texto.contains(FormatValue.NUMERIC.format("7.5")));
+		return texto(pdf);
+	}
+
+	/** Os campos eram procurados pelos ids 7 e 14, que só existiam na primeira estrutura importada. */
+	@Test
+	public void planoDeMetasMostraOCalculoEOResponsavelDeCadaIndicador() throws Exception {
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		chefe.setName("Ana");
+		cenario.salvar(chefe);
+		Massa massa = new Massa(cenario, a, chefe);
+		StructureLevelInstance objetivo = nivel(massa, nivel(massa, null, nivel -> { }), nivel -> nivel.setObjective(true));
+		StructureLevelInstance completo = nivel(massa, objetivo, nivel -> nivel.setIndicator(true));
+		Attribute calculo = campo(massa, completo.getLevel(), "Descrição do cálculo", TextArea.class);
+		Attribute responsavel = campo(massa, completo.getLevel(), "Responsável", ResponsibleField.class);
+		valor(massa, calculo, completo, "soma");
+		valor(massa, responsavel, completo, chefe.getId().toString());
+		StructureLevelInstance vazio = massa.novo(StructureLevelInstance.class);
+		vazio.setName("Indicador vazio");
+		vazio.setLevel(completo.getLevel());
+		vazio.setParent(objetivo.getId());
+		cenario.salvar(vazio);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		String texto = planoDeMetas(massa).replaceAll("\\s+", " ");
+		for (String trecho : new String[] { "Cálculo: soma", "Responsável: Ana", "Cálculo: - Responsável: -" }) {
+			assertTrue(trecho + " em " + texto, texto.contains(trecho));
+		}
+	}
+
+	private Attribute campo(Massa massa, StructureLevel nivel, String rotulo, Class<?> tipo) {
+		Attribute campo = massa.novo(Attribute.class);
+		campo.setLevel(nivel);
+		campo.setLabel(rotulo);
+		campo.setType(tipo.getCanonicalName());
+		return cenario.salvar(campo);
+	}
+
+	private void valor(Massa massa, Attribute campo, StructureLevelInstance nivel, String texto) {
+		AttributeInstance valor = massa.novo(AttributeInstance.class);
+		valor.setAttribute(campo);
+		valor.setLevelInstance(nivel);
+		valor.setValue(texto);
+		cenario.salvar(valor);
 	}
 }
