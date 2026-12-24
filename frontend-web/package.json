@@ -4,7 +4,7 @@
 	"description": "ForPDI web client.",
 	"scripts": {
 		"dev": "webpack serve",
-		"test": "node --test \"{jsx,conf}/**/*.test.mjs\"",
+		"test": "node --test \"{jsx,jsx_forrisco,conf}/**/*.test.mjs\"",
 		"build": "webpack --config webpack.production.config.js",
 		"build:docker": "webpack --config webpack.production.config.js",
 		"build:dev": "webpack"
