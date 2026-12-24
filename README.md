@@ -231,7 +231,7 @@ Confira também:
 - O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `LimitRequestBody` no Apache, `max-post-size` no WildFly e `fbkupload` no código.
 - Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
-- Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`.
+- Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`. Se a atualização foi interrompida, pode haver outras cópias: são os arquivos terminados em `.antigo` cujo nome não aparece nessa coluna.
 - A exportação de planos não leva os arquivos anexados. Os anexos de outra instituição ou exportados por uma versão anterior são ignorados na importação, com um aviso no log.
 - Datas de metas, indicadores e documentos salvas no fim do mês podiam ser gravadas com outro dia. Confira as que caem nos primeiros dias de um mês.
 
