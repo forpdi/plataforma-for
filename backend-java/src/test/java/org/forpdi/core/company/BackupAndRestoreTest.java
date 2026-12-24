@@ -259,6 +259,29 @@ public class BackupAndRestoreTest {
 		assertNull("Não aponta para um plano alheio", ultimo(DocumentAttribute.class).getValue());
 	}
 
+	/** As telas não criam responsáveis em documentos e cronogramas, mas a API cria, e o arquivo não traz o e-mail deles. */
+	@Test
+	public void responsavelSemEmailNoArquivoFicaEmBranco() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("ScheduleStructure.type", ResponsibleField.class.getCanonicalName())
+				.com("ScheduleValues.value", ana.getId().toString())
+				.com("DocumentAttribute.type", ResponsibleField.class.getCanonicalName())
+				.com("DocumentAttribute.value", ana.getId().toString());
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(StructureLevelInstance.class);
+		massa.um(ScheduleValues.class);
+		Long campo = massa.um(DocumentAttribute.class).getId();
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("", ultimo(ScheduleValues.class).getValue());
+		assertTrue(ultimo(DocumentAttribute.class).getId() > campo);
+		assertNull(ultimo(DocumentAttribute.class).getValue());
+	}
+
 	/** Até a versão anterior, o e-mail do responsável só ia no arquivo pelos níveis do plano. */
 	@Test
 	public void responsavelDeTabelaDeUmaVersaoAnteriorEhAchadoPelosNiveis() throws Exception {

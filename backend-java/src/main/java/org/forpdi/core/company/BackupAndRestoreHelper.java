@@ -574,6 +574,10 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					final Long oldId = documentAttribute.getId();
 					documentAttribute.setId(null);
 					documentAttribute.setSection(documentSections.get(documentAttribute.getExportDocumentSectionId()));
+					if (ResponsibleField.class.getCanonicalName().equals(documentAttribute.getType())) {
+						documentAttribute.setValue(null); // o id é do sistema de origem, e o arquivo não traz o e-mail
+						documentAttribute.setValueAsNumber(null);
+					}
 					session.persist(documentAttribute);
 					documentAttributes.put(oldId, documentAttribute);
 				});
@@ -829,6 +833,11 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					scheduleValue.setId(null);
 					scheduleValue.setScheduleInstance(scheduleInstances.get(scheduleValue.getExportScheduleInstanceId()));
 					scheduleValue.setScheduleStructure(scheduleStructures.get(scheduleValue.getExportScheduleStructureId()));
+					if (scheduleValue.getScheduleStructure() != null && ResponsibleField.class.getCanonicalName()
+							.equals(scheduleValue.getScheduleStructure().getType())) {
+						scheduleValue.setValue("");
+						scheduleValue.setValueAsNumber(null);
+					}
 					session.persist(scheduleValue);
 				});
 			}
