@@ -35,6 +35,7 @@ export default React.createClass({
 			order: undefined,
 			screenGoals: false,
 			sortingBy: [],
+			selected: [], // os ids das metas marcadas: a posição muda ao ordenar
 			sonsGeneratorGoals: undefined
 		};
 	},
@@ -51,6 +52,7 @@ export default React.createClass({
 			me.setState({
 				loading: false,
 				model: model,
+				selected: [],
 				title: model.data.sons.total>0 ? model.data.sons.list[0].level.name : ""
 			});
 		}, me);
@@ -105,13 +107,16 @@ export default React.createClass({
 			this.setState({
 				model:model
 			});
-		});
+		}, this);
 
 		StructureStore.on("levelUpdate", (model) => {
-			var aux = this.state.model.data.sons.list[this.state.editingFielIdx];
-			aux.progressStatus = model.data.progressStatus;
-			//aux.level.attributes[this.state.editingAtributeJustify].attributeInstances[this.state.editingFielIdx] = model.data.level.attributes[this.state.editingAtributeJustify].attributeInstances[0];
-			aux.level.attributes[this.state.editingAtributeReached].attributeInstances[this.state.editingFielIdx] = model.data.level.attributes[this.state.editingAtributeReached].attributeInstances[0];
+			// A lista pode ter sido ordenada ou recarregada depois do início da edição.
+			const idx = this.state.model.data.sons.list.findIndex(son => son.id == model.data.id);
+			var aux = this.state.model.data.sons.list[idx];
+			if (aux) {
+				aux.progressStatus = model.data.progressStatus;
+				aux.level.attributes[this.state.editingAtributeReached].attributeInstances[idx] = model.data.level.attributes[this.state.editingAtributeReached].attributeInstances[0];
+			}
 			this.setState({
 				loading: false
 			});
@@ -123,18 +128,8 @@ export default React.createClass({
 		}, me);
 
 		StructureStore.on('deleteLevelInstanceByTable', store => {
-			var model = this.state.model;
-			var i=0;
-			//console.log(store.data.id);
-			var sons = [];
-			sons = model.data.sons;
-			while(model.data.sons.list[i].id != store.data.id && i < model.data.sons.length){
-				i++;
-			}
-			model.data.sons.list.splice(i-1,1);
 			this.setState({
-				loading: false,
-				model: model
+				loading: false
 			});
 
 			StructureStore.dispatch({
@@ -152,7 +147,7 @@ export default React.createClass({
 		StructureStore.on('deletegoals', store => {
 			this.setState({
 				loading: false,
-				goalChecked: false
+				selected: []
 			});
 			StructureStore.dispatch({
 				action: StructureStore.ACTION_RETRIEVE_LEVELSONS,
@@ -305,7 +300,7 @@ export default React.createClass({
 		var IdAttributeJustify;
 		var IdAttributeReached;
 		return (
-			<tr  key={"son-"+idx}>
+			<tr  key={"son-"+model.id}>
 				{(this.context.roles.MANAGER || _.contains(this.context.permissions,
 	         		PermissionsTypes.MANAGE_PLAN_PERMISSION)) ? <td/> : undefined}
 				<td>{model.name}</td>
@@ -1035,52 +1030,26 @@ export default React.createClass({
 		},msg,()=>{Modal.hide()});
 	},
 
-	selectAllGoals(){
-		this.state.model.data.sons.list.map((goal, idx) => {
-			if(!goal.closed) {
-				if ( this.refs["all-goals-checkbox"] != undefined) {
-					this.refs["goal-checkbox-"+idx].checked = this.refs["all-goals-checkbox"].checked;
-				}
-			}
-		});
-
-		if (this.refs["all-goals-checkbox"] != undefined) {
-			this.setState({
-				goalChecked: this.refs["all-goals-checkbox"].checked
-			});
-		} else {
-			this.setState({
-				goalChecked: false
-			});
-		}
+	/** As metas que podem ser marcadas: a concluída e a que está em edição não podem. */
+	selectableGoals() {
+		return this.state.model.data.sons.list.filter(goal => !goal.closed && goal.id != this.state.editingFieldGoal);
 	},
 
-	checkGoal(){
-		var bool = false;
-		this.state.model.data.sons.list.map((goal, idx) => {
-			if (this.refs["goal-checkbox-"+idx].checked == false) {
-				this.refs["all-goals-checkbox"].checked = false;
-			}
-
-			if(this.refs["goal-checkbox-"+idx].checked){
-				bool = true;
-			}
-
-		});
-
+	selectAllGoals(evt) {
 		this.setState({
-			goalChecked: bool
+			selected: evt.target.checked ? this.selectableGoals().map(goal => goal.id) : []
+		});
+	},
+
+	checkGoal(id) {
+		const { selected } = this.state;
+		this.setState({
+			selected: selected.includes(id) ? selected.filter(other => other != id) : [...selected, id]
 		});
 	},
 
 	deleteSelectedGoals(){
-		var goals = [];
-
-		this.state.model.data.sons.list.map((goal, idx) => {
-			if(this.refs["goal-checkbox-"+idx].checked){
-				goals.push(goal.id);
-			}
-		});
+		const goals = this.selectableGoals().map(goal => goal.id).filter(id => this.state.selected.includes(id));
 		if(goals.length <= 0){
 			return;
 		}
@@ -1135,13 +1104,13 @@ export default React.createClass({
 			}
 
 			return (
-				<tr  key={"son-"+idx}>
+				<tr  key={"son-"+model.id}>
 				{model.level.goal && (this.context.roles.MANAGER || _.contains(this.context.permissions,
 	         		PermissionsTypes.MANAGE_PLAN_PERMISSION)) ?
 				<td>
 					<center>
-						<input type="checkbox" ref={"goal-checkbox-"+idx} onClick={this.checkGoal}
-						disabled={model.closed}/>
+						<input type="checkbox" checked={!model.closed && this.state.selected.includes(model.id)}
+						onChange={this.checkGoal.bind(this, model.id)} disabled={model.closed}/>
 					</center>
 				</td> : undefined}
 				<td>{(model.name.length>70) ?
@@ -1309,22 +1278,7 @@ export default React.createClass({
 	},
 
 	pageChange(page, pageSize){
-		var me = this;
-
-
-		if (this.refs["all-goals-checkbox"] != undefined) {
-				this.refs["all-goals-checkbox"].checked = false;
-		}
-
-		this.selectAllGoals();
 		this.getLevelSons(this.props.parentId, page, pageSize);
-
-
-		if (this.state.model.data.sons && this.state.model.data.sons.length>0 && this.state.model.data.sons[0].level.goal) {
-			this.setState({
-				goalChecked: true
-			});
-		}
 	},
 
 	renderLevelSons(sons) {
@@ -1339,7 +1293,7 @@ export default React.createClass({
 					{sons[0].level.goal ? (this.context.roles.MANAGER ||
 							_.contains(this.context.permissions,PermissionsTypes.MANAGE_PLAN_PERMISSION) ?
 							<div className = "floatLeft">
-								{this.state.goalChecked ?
+								{this.state.selected.length > 0 ?
 									<button type="button" className={"btn btn-danger delete-all-btn floatLeft "}
 									onClick={this.deleteSelectedGoals}>
 										<i className="mdi mdi-delete positionStatic"/>
@@ -1382,7 +1336,8 @@ export default React.createClass({
 										{sons[0].level.goal && (this.context.roles.MANAGER || _.contains(this.context.permissions,
 	         							PermissionsTypes.MANAGE_PLAN_PERMISSION))?
 											<th className = "column-goals-perfomance">
-												<input type="checkbox" title="Todos" onClick={this.selectAllGoals} ref="all-goals-checkbox"/>
+												<input type="checkbox" title="Todos" onChange={this.selectAllGoals}
+													checked={this.selectableGoals().length > 0 && this.selectableGoals().every(goal => this.state.selected.includes(goal.id))}/>
 											</th>
 											: undefined}
 
