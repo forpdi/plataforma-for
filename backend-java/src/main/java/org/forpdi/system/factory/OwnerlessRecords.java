@@ -1,12 +1,13 @@
 package org.forpdi.system.factory;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,6 +21,7 @@ import org.forrisco.core.item.PlanRiskItemField;
 import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
 import org.hibernate.Criteria;
+import org.hibernate.Session;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
@@ -76,31 +78,85 @@ class OwnerlessRecords {
 		if (archives.isEmpty()) {
 			return;
 		}
-		Map<Long, Set<Company>> users = this.archiveUsers();
-		int unassigned = 0;
-		for (Archive archive : archives) {
-			Set<Company> companies = users.getOrDefault(archive.getId(), Collections.emptySet());
-			if (companies.size() == 1) {
-				archive.setCompany(companies.iterator().next());
-			} else {
-				unassigned++;
-			}
-			archive.setOwnerSearched(true);
-		}
+		Map<Long, Map<Long, List<Citation>>> users = this.archiveUsers();
+		long unassigned = archives.stream().filter(archive -> !users.containsKey(archive.getId())).count();
 		// Uma transação só: isto atrasa a inicialização, e pode haver milhares de anexos.
-		this.dao.execute(session -> archives.forEach(session::update));
+		this.dao.execute(session -> {
+			for (Archive archive : archives) {
+				archive.setOwnerSearched(true);
+				this.assign(session, archive, users.getOrDefault(archive.getId(), Collections.emptyMap()));
+				session.update(archive);
+			}
+		});
 		if (unassigned > 0) {
-			LOG.warnf("%s anexos antigos ficaram sem instituição, por não serem usados por nenhuma ou por mais de"
-					+ " uma, e não serão entregues. Defina company_id em fpdi_archive para liberá-los.", unassigned);
+			LOG.warnf("%s anexos antigos ficaram sem instituição, por não serem usados por nenhuma, e não serão entregues."
+					+ " Defina company_id em fpdi_archive para liberá-los.", unassigned);
 		}
 	}
 
-	/** Instituições que usam cada anexo, em processos ou nos campos dos itens do ForRisco. */
-	private Map<Long, Set<Company>> archiveUsers() {
-		Map<Long, Set<Company>> users = new HashMap<Long, Set<Company>>();
-		for (Process process : this.dao.findByCriteria(
-				this.dao.newCriteria(Process.class).add(Restrictions.isNotNull("file")), Process.class)) {
-			this.addUser(users, process.getFile().getId(), process.getCompany());
+	/**
+	 * Quem enviava um arquivo com o nome de outro já existente recebia o registro dele, mesmo de outra instituição.
+	 * Um registro só pode ter uma dona: cada instituição fica com o seu, e continua abrindo o que já abria.
+	 */
+	private void assign(Session session, Archive archive, Map<Long, List<Citation>> companies) {
+		Long first = companies.keySet().stream().min(Comparator.naturalOrder()).orElse(null);
+		if (first == null) {
+			return;
+		}
+		archive.setCompany(session.load(Company.class, first));
+		companies.forEach((company, citations) -> {
+			if (company.equals(first)) {
+				return;
+			}
+			Archive copy = new Archive();
+			copy.setName(archive.getName());
+			copy.setStoredName(archive.getStoredName());
+			copy.setDeleted(archive.isDeleted());
+			copy.setOwnerSearched(true);
+			copy.setCompany(session.load(Company.class, company));
+			session.save(copy);
+			citations.forEach(citation -> citation.moveTo(session, archive, copy));
+		});
+		if (companies.size() > 1) {
+			LOG.warnf("O anexo %s (%s) era usado pelas instituições %s, porque a versão anterior entregava um arquivo já existente"
+					+ " a quem enviasse outro com o mesmo nome. Cada uma ficou com o próprio registro: confira em cada instituição se"
+					+ " o conteúdo é o dela e, se não for, envie o arquivo certo.", archive.getName(), archive.getId(), companies.keySet());
+		}
+	}
+
+	/** Um registro que cita um anexo. */
+	private static class Citation {
+		private final Class<?> type;
+		private final Long id;
+		private final String link;
+
+		Citation(Class<?> type, Long id, String link) {
+			this.type = type;
+			this.id = id;
+			this.link = link;
+		}
+
+		void moveTo(Session session, Archive from, Archive to) {
+			String suffix = "/file/" + from.getId();
+			String newLink = this.link != null && this.link.endsWith(suffix)
+					? this.link.substring(0, this.link.length() - suffix.length()) + "/file/" + to.getId() : this.link;
+			session.createQuery("update " + this.type.getName() + " set fileLink = :link where id = :id")
+					.setParameter("link", newLink).setParameter("id", this.id).executeUpdate();
+			if (this.type == Process.class) {
+				session.createQuery("update " + Process.class.getName() + " set file = :file where id = :id")
+						.setParameter("file", to).setParameter("id", this.id).executeUpdate();
+			}
+		}
+	}
+
+	/** Os registros que citam cada anexo, em processos ou nos campos dos itens do ForRisco, por instituição. */
+	private Map<Long, Map<Long, List<Citation>>> archiveUsers() {
+		Map<Long, Map<Long, List<Citation>>> users = new HashMap<>();
+		for (Object row : this.dao.newCriteria(Process.class).add(Restrictions.isNotNull("file")).setProjection(Projections.projectionList()
+				.add(Projections.id()).add(Projections.property("fileLink")).add(Projections.property("company.id"))
+				.add(Projections.property("file.id"))).list()) {
+			Object[] columns = (Object[]) row;
+			this.addUser(users, (Long) columns[3], (Long) columns[2], new Citation(Process.class, (Long) columns[0], (String) columns[1]));
 		}
 		this.addLinks(users, FieldItem.class, "item", "policy");
 		this.addLinks(users, FieldSubItem.class, "subitem", "item", "policy");
@@ -109,26 +165,28 @@ class OwnerlessRecords {
 		return users;
 	}
 
-	private void addLinks(Map<Long, Set<Company>> users, Class<? extends Serializable> type, String... path) {
+	private void addLinks(Map<Long, Map<Long, List<Citation>>> users, Class<? extends Serializable> type, String... path) {
 		Criteria criteria = this.dao.newCriteria(type).add(Restrictions.like("fileLink", "%/file/%"));
 		String owner = null;
 		for (String association : path) {
 			criteria.createAlias(owner == null ? association : owner + "." + association, association);
 			owner = association;
 		}
-		criteria.setProjection(Projections.projectionList().add(Projections.property("fileLink"))
-				.add(Projections.property(owner + ".company")));
+		criteria.setProjection(Projections.projectionList().add(Projections.id()).add(Projections.property("fileLink"))
+				.add(Projections.property(owner + ".company.id")));
 		for (Object row : criteria.list()) {
-			Matcher link = ARCHIVE_LINK.matcher((String) ((Object[]) row)[0]);
+			Object[] columns = (Object[]) row;
+			Matcher link = ARCHIVE_LINK.matcher((String) columns[1]);
 			if (link.find()) {
-				this.addUser(users, Long.valueOf(link.group(1)), (Company) ((Object[]) row)[1]);
+				this.addUser(users, Long.valueOf(link.group(1)), (Long) columns[2],
+						new Citation(type, (Long) columns[0], (String) columns[1]));
 			}
 		}
 	}
 
-	private void addUser(Map<Long, Set<Company>> users, Long archiveId, Company company) {
-		if (company != null) {
-			users.computeIfAbsent(archiveId, id -> new HashSet<Company>()).add(company);
+	private void addUser(Map<Long, Map<Long, List<Citation>>> users, Long archiveId, Long companyId, Citation citation) {
+		if (companyId != null) {
+			users.computeIfAbsent(archiveId, id -> new TreeMap<>()).computeIfAbsent(companyId, id -> new ArrayList<>()).add(citation);
 		}
 	}
 }

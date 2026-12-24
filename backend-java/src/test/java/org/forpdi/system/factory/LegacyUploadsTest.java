@@ -261,16 +261,25 @@ public class LegacyUploadsTest {
 	@Test
 	public void arquivoCitadoPorDuasInstituicoesNaoEhEntregue() throws Exception {
 		arquivo("levelinstance-5_0.pdf");
-		arquivo("contrato.pdf");
 		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
 		anexo(b, bia, "/upload/levelinstance-5_0.pdf");
-		Archive contratoDeA = anexoDoForRisco("contrato.pdf", a);
-		anexoDoForRisco("contrato.pdf", b);
 		mover();
-
 		assertArrayEquals(new String[0], publica.list());
 		assertNull(arquivoDe(deA).getCompany());
-		assertNull(cenario.dao().exists(contratoDeA.getId(), Archive.class).getCompany());
+	}
+
+	/** O OwnerlessRecords já deu um registro a cada uma. */
+	@Test
+	public void osRegistrosSeparadosPorInstituicaoAbremOMesmoArquivo() throws Exception {
+		arquivo("contrato.pdf");
+		Archive deA = anexoDoForRisco("contrato.pdf", a);
+		Archive deB = anexoDoForRisco("contrato.pdf", b);
+		mover();
+		assertArrayEquals(new String[0], publica.list());
+		assertEquals(200, baixar("a.edu.br", ana, deA));
+		assertEquals(200, baixar("b.edu.br", bia, deB));
+		assertEquals(404, baixar("b.edu.br", bia, deA));
+		assertEquals("contrato.pdf", conteudo(ler(deB)));
 	}
 
 	@Test

@@ -1,6 +1,7 @@
 package org.forpdi.system.factory;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -12,7 +13,6 @@ import org.forpdi.system.Archive;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forrisco.core.item.FieldItem;
-import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
 import org.hibernate.criterion.Restrictions;
 import org.hibernate.stat.Statistics;
@@ -105,13 +105,31 @@ public class OwnerlessRecordsTest {
 		assertEquals(20, cenario.dao().newCriteria(Archive.class).add(Restrictions.eq("ownerSearched", true)).list().size());
 	}
 
+	/** O envio de um arquivo com o nome de outro já existente devolvia o registro dele, mesmo de outra instituição. */
 	@Test
-	public void anexoUsadoPorDuasInstituicoesFicaSemDono() {
+	public void cadaInstituicaoFicaComOProprioRegistroDoAnexo() {
 		Archive disputado = anexo();
-		daA.com("Process.file", disputado).um(Process.class);
-		daB.com("PlanRiskSubItemField.fileLink", link(disputado)).um(PlanRiskSubItemField.class);
+		Process deA = daA.com("Process.file", disputado).com("Process.fileLink", link(disputado)).um(Process.class);
+		Process deB = daB.com("Process.file", disputado).com("Process.fileLink", link(disputado)).um(Process.class);
+		FieldItem campoDeB = daB.com("FieldItem.fileLink", link(disputado)).com("FieldItem.deleted", true).um(FieldItem.class);
+		FieldItem semRelacao = daB.com("FieldItem.fileLink", "https://a.edu.br/forpdi/api/file/1" + disputado.getId()).novo(FieldItem.class);
+		cenario.salvar(semRelacao);
 		iniciar();
-		assertNull(dono(disputado));
+
+		assertEquals("A de menor número fica com o registro original", a.getId(), dono(disputado).getId());
+		Archive deAFica = cenario.dao().exists(deA.getId(), Process.class).getFile();
+		assertEquals(disputado.getId(), deAFica.getId());
+		Process lido = cenario.dao().exists(deB.getId(), Process.class);
+		Archive copia = lido.getFile();
+		assertNotEquals(disputado.getId(), copia.getId());
+		assertEquals(daB.um(Company.class).getId(), copia.getCompany().getId());
+		assertEquals("antigo.pdf", copia.getName());
+		assertTrue("Não é buscado de novo", copia.getOwnerSearched());
+		assertEquals(link(copia), lido.getFileLink());
+		assertEquals(link(copia), cenario.dao().exists(campoDeB.getId(), FieldItem.class).getFileLink());
+		assertEquals(semRelacao.getFileLink(), cenario.dao().exists(semRelacao.getId(), FieldItem.class).getFileLink());
+		iniciar();
+		assertEquals("Só na primeira vez", 2, cenario.dao().newCriteria(Archive.class).list().size());
 	}
 
 	@Test

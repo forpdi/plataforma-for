@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
@@ -96,6 +97,8 @@ class LegacyUploads {
 		private final Set<Long> owners = new HashSet<>();
 		/** Outras versões do mesmo nome, que nenhum registro cita. Saem da pasta junto com o arquivo. */
 		private final List<String> spares = new ArrayList<>();
+		/** Não dá para saber de qual instituição é o conteúdo. */
+		private boolean disputed;
 
 		LegacyFile(String name) {
 			this.name = name;
@@ -103,6 +106,12 @@ class LegacyUploads {
 
 		private Company owner(Session session) {
 			return this.owners.size() == 1 ? session.load(Company.class, this.owners.iterator().next()) : null;
+		}
+
+		/** O registro que cada instituição recebeu do {@link OwnerlessRecords}: o nome é o mesmo, e elas já abriam o arquivo. */
+		private boolean isSeparated() {
+			return this.cited.size() == 1 && this.attachments.isEmpty()
+					&& this.archives.stream().map(archive -> archive.companyId).collect(Collectors.toSet()).containsAll(this.owners);
 		}
 	}
 
@@ -195,7 +204,8 @@ class LegacyUploads {
 		for (LegacyFile file : found.values()) {
 			file.owners.addAll(owners.get(file.name));
 			file.owners.remove(null);
-			if (file.owners.size() > 1) {
+			if (file.owners.size() > 1 && !file.isSeparated()) {
+				file.disputed = true;
 				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
 						file.owners.size());
 			} else if (file.cited.size() > 1) {
@@ -401,7 +411,7 @@ class LegacyUploads {
 			String storedName = this.copy(file.name);
 			add(copies, file.name, archive.id, storedName);
 			session.createQuery("update " + Archive.class.getName() + " set storedName = :storedName, publishedName = :publishedName"
-					+ (file.owners.size() > 1 ? ", company = null" : "") + " where id = :id")
+					+ (file.disputed ? ", company = null" : "") + " where id = :id")
 					.setParameter("storedName", storedName).setParameter("publishedName", file.name)
 					.setParameter("id", archive.id).executeUpdate();
 		}
