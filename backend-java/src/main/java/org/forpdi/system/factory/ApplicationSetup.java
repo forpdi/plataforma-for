@@ -2,6 +2,7 @@ package org.forpdi.system.factory;
 
 import jakarta.ejb.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.inject.Inject;
@@ -49,12 +50,12 @@ public class ApplicationSetup {
 		SafeLinkListener.register(factory);
 	}
 
-	public void initializeAtStartup(@Observes ServletContext context) {
+	public void initializeAtStartup(@Observes @Initialized(ApplicationScoped.class) ServletContext context) {
 		SessionManager mngr = new SessionManager(this.sessionFactory);
 		try {
-			new LegacyUploads(new HibernateDAO(mngr),
-					new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage())
-							.move();
+			LegacyUploads uploads = new LegacyUploads(new HibernateDAO(mngr),
+					new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage());
+			uploads.move();
 		} catch (RuntimeException ex) {
 			LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);
 		} finally {
