@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.RequestScoped;
 
@@ -297,13 +298,17 @@ public class BudgetBS extends HibernateBusiness {
 		return value;
 	}
 
+	/** Milhares separados por ponto, com ou sem centavos: 1.000 ou 9.876,54. */
+	private static final Pattern THOUSANDS = Pattern.compile("[1-9]\\d{0,2}(\\.\\d{3})+(,\\d*)?");
+
 	/** Converte um valor digitado com vírgula ou ponto decimal. Vazio equivale a zero. */
 	public static double parseAmount(String text) {
 		if (GeneralUtils.isEmpty(text)) {
 			return 0;
 		}
 		try {
-			return requireAmount(Double.valueOf(text.trim().replace(',', '.')));
+			String digits = THOUSANDS.matcher(text.trim()).matches() ? text.trim().replace(".", "") : text.trim();
+			return requireAmount(Double.valueOf(digits.replace(',', '.')));
 		} catch (NumberFormatException ex) {
 			throw new BusinessRuleException("Informe um valor válido, maior ou igual a zero.");
 		}

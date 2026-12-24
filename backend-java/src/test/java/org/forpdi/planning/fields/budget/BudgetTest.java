@@ -29,6 +29,7 @@ import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.hibernate.Session;
 import org.hibernate.criterion.Projections;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -118,6 +119,19 @@ public class BudgetTest {
 			return;
 		}
 		fail("Usou dados que outra requisição já tinha alterado");
+	}
+
+	@Test
+	public void aceitaValoresComSeparadorDeMilhar() {
+		assertEquals(9876.54, BudgetBS.parseAmount(" 9.876,54 "), 0);
+		assertEquals(1000, BudgetBS.parseAmount("1.000"), 0);
+		assertEquals(1234567, BudgetBS.parseAmount("1.234.567"), 0);
+		assertEquals(9876.54, BudgetBS.parseAmount("9876,54"), 0);
+		assertEquals(10.5, BudgetBS.parseAmount("10.5"), 0);
+		assertEquals(0.125, BudgetBS.parseAmount("0.125"), 0);
+		for (String invalido : new String[] { "1.00,5", "1,000.5", "1.0000" + ",1", "12.34.567" }) {
+			Assert.assertThrows(invalido, BusinessRuleException.class, () -> BudgetBS.parseAmount(invalido));
+		}
 	}
 
 	@Test
