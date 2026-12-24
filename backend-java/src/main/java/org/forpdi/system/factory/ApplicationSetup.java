@@ -118,6 +118,7 @@ public class ApplicationSetup {
 		OwnerlessRecords ownerless = new OwnerlessRecords(dao);
 		ownerless.assignCompanies();
 		ownerless.assignArchives(); // depende da instituição dos processos
+		new SharedStructures(dao).separate(); // depende da instituição das estruturas
 		new LegacyPercentages(dao).upgrade();
 		BudgetBS.settleAll(dao);
 		new BorrowedIndicators(dao).report();

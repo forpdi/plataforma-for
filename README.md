@@ -195,7 +195,7 @@ docker compose build
 # comando termina com erro: veja o motivo em "docker compose logs forpdi-backend" e rode de novo.
 docker compose up -d --wait forpdi-backend
 
-docker compose logs forpdi-backend | grep -iE "anexo|arquivo|agregado"
+docker compose logs forpdi-backend | grep -iE "anexo|arquivo|agregado|estrutura"
 ```
 
 Confira o log **antes de liberar o acesso**. A última linha precisa ser "Nenhum anexo antigo continua na pasta pública". Se não for, as imagens que restaram lá abririam sem login: corrija a causa, rode `docker compose restart forpdi-backend` e confira de novo.
@@ -228,6 +228,7 @@ Na primeira inicialização:
 - Os anexos antigos saem da pasta pública, onde abriam sem login e com nomes previsíveis. Enquanto eles são movidos, o sistema responde com o erro 503. O log mostra quantos foram movidos e quais falharam. O que for interrompido ou falhar é refeito na próxima inicialização. Se os arquivos forem copiados depois, reinicie o sistema.
 - Com o painel da comunidade desabilitado, o servidor também deixa de responder a quem não entrou. Antes, só a tela sumia.
 - Os anexos com acento no nome são encontrados mesmo que o servidor antigo não usasse UTF-8, como na imagem Docker antiga, que gravava `?` no lugar de cada acento. Se o log disser que um arquivo **pode ser** um anexo, confira o conteúdo, renomeie-o com o nome do anexo ou retire-o da pasta, e reinicie. Se disser que há mais de um arquivo com o mesmo nome, um deles foi entregue ao anexo e o outro foi para a pasta privada, sem abrir pelo sistema: compare o conteúdo dos dois. Se disser que não dá para saber qual é a foto ou o logotipo, nada foi movido e **os dois arquivos continuam públicos**: troque a imagem no sistema, retire da pasta só a antiga e reinicie.
+- Se uma instituição usava a estrutura de outra nos planos de metas, ela recebe a própria cópia. Isso é comum quando há mais de uma instituição, porque a tela antiga escolhia a estrutura de número 1 se só houvesse uma na lista. O log diz quais foram copiadas. Se a estrutura tiver cronogramas ou tabelas com linhas, elas eram compartilhadas e ficam nas duas: confira e exclua as que não forem da instituição.
 - Processos, estruturas e anexos sem instituição são associados à única instituição que os utiliza. O log avisa quando não é possível definir. **Um anexo sem instituição deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 
 Confira também:

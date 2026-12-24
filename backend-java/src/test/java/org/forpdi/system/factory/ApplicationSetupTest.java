@@ -16,6 +16,8 @@ import org.forpdi.core.user.User;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.Percentage;
 import org.forpdi.planning.fields.budget.BudgetElement;
+import org.forpdi.planning.plan.Plan;
+import org.forpdi.planning.structure.Structure;
 import org.forpdi.system.Archive;
 import org.forpdi.system.SecurityFilter;
 import org.forpdi.testes.BancoDeTeste;
@@ -112,6 +114,8 @@ public class ApplicationSetupTest {
 		processo.setCompany(a);
 		processo.setFileLink("https://a.edu.br/forpdi/api/file/" + antigo.getId());
 		banco.salvar(processo);
+		Structure deOutra = new Massa(banco, banco.salvar(instituicao()), ana).um(Structure.class);
+		Plan plano = new Massa(banco, a, ana).com("Plan.structure", deOutra).um(Plan.class);
 		AttributeInstance porcentagem = new Massa(banco, a, ana).com("Attribute.type", Percentage.class.getCanonicalName())
 				.com("AttributeInstance.value", "5%").com("AttributeInstance.valueAsNumber", 0.05).um(AttributeInstance.class);
 		BudgetElement elemento = new BudgetElement();
@@ -151,6 +155,8 @@ public class ApplicationSetupTest {
 		Assert.assertEquals("Saldo preso por um PDI excluído", 1000,
 				banco.dao().exists(elemento.getId(), BudgetElement.class).getBalanceAvailable(), 0.001);
 		Assert.assertEquals(5, banco.dao().exists(porcentagem.getId(), AttributeInstance.class).getValueAsNumber(), 0.0001);
+		Assert.assertEquals("Plano com a estrutura de outra instituição", a.getId(),
+				banco.dao().exists(plano.getId(), Plan.class).getStructure().getCompany().getId());
 	}
 
 	@Test
