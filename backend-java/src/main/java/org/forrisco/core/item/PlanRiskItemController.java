@@ -371,7 +371,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(existent, () -> {
 				for (PlanRiskItemField field : this.planRiskItemBS.listFieldsByPlanRiskItem(existent).getList()) {
 					this.planRiskItemBS.delete(field);
 				}
@@ -415,7 +415,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(existent, () -> {
 				for (PlanRiskSubItemField field : this.planRiskItemBS.listSubFieldsBySubItem(existent).getList()) {
 					this.planRiskItemBS.delete(field);
 				}

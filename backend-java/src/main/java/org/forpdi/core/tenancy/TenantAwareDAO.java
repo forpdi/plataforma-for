@@ -26,6 +26,7 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.hibernate.LockOptions;
 import org.hibernate.FlushMode;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
@@ -273,6 +274,12 @@ public class TenantAwareDAO extends HibernateDAO {
 			});
 			return null;
 		});
+	}
+
+	/** Bloqueia o registro até o fim da transação e relê os dados, que podem ter mudado durante a espera. */
+	void lock(Serializable record) {
+		this.getSession().buildLockRequest(LockOptions.UPGRADE).lock(record);
+		this.getSession().refresh(record);
 	}
 
 	/** O DAO base só desfaz a transação em falhas de conexão. Aqui, qualquer erro desfaz tudo. */

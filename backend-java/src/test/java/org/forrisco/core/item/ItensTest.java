@@ -15,12 +15,15 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.policy.Policy;
+import org.hibernate.LockOptions;
+import org.hibernate.Session;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 
 public class ItensTest {
 
@@ -133,5 +136,68 @@ public class ItensTest {
 		meu.setPolicy(dao.exists(massa.um(Policy.class).getId(), Policy.class));
 		transacoes.run(() -> dao.persist(meu));
 		assertEquals(1, ativos(Item.class));
+	}
+
+	/** Outra pessoa salva o mesmo item: enquanto a gravação dela não termina, esta espera. */
+	private void salvarDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
+			Class<?> controller, String metodo, Object pedido) throws Exception {
+		cenario.novaRequisicao();
+		Session outra = cenario.factory().openSession();
+		outra.beginTransaction();
+		outra.get(dono.getClass(), dono.getId(), LockOptions.UPGRADE);
+		outra.persist(campoDaOutra);
+		outra.flush();
+		Thread gravacao = new Thread(() -> {
+			try {
+				Thread.sleep(300);
+			} catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
+			}
+			outra.getTransaction().commit();
+			outra.close();
+		});
+		gravacao.start();
+		assertTrue(cenario.executar(controller, metodo, pedido).sucesso());
+		gravacao.join();
+		assertEquals("Só ficam os campos de quem salvou por último", 1, ativos(campoDaOutra.getClass()));
+	}
+
+	@Test
+	public void salvarAoMesmoTempoNaoDuplicaOsCampos() throws Exception {
+		Item item = massa.um(Item.class);
+		Item novoItem = new Item();
+		novoItem.setId(item.getId());
+		novoItem.setName("novo");
+		novoItem.setFieldItem(new ArrayList<>(Arrays.asList(campo("meu"))));
+		salvarDuranteOutraAlteracao(item, massa.novo(FieldItem.class), ItemController.class, "updateItem", novoItem);
+
+		SubItem subitem = massa.um(SubItem.class);
+		SubItem novoSubitem = new SubItem();
+		novoSubitem.setId(subitem.getId());
+		novoSubitem.setName("novo");
+		FieldSubItem meu = new FieldSubItem();
+		meu.setValue("meu");
+		meu.setText(true);
+		novoSubitem.setFieldSubItem(new ArrayList<>(Arrays.asList(meu)));
+		salvarDuranteOutraAlteracao(subitem, massa.novo(FieldSubItem.class), ItemController.class, "updateSubitem", novoSubitem);
+
+		PlanRiskItem doPlano = massa.um(PlanRiskItem.class);
+		PlanRiskItem novoDoPlano = new PlanRiskItem();
+		novoDoPlano.setId(doPlano.getId());
+		novoDoPlano.setName("novo");
+		novoDoPlano.setPlanRiskItemField(new ArrayList<>(Arrays.asList(campoDoPlano("meu"))));
+		salvarDuranteOutraAlteracao(doPlano, massa.novo(PlanRiskItemField.class), PlanRiskItemController.class,
+				"updatePlanRiskItem", novoDoPlano);
+
+		PlanRiskSubItem subitemDoPlano = massa.um(PlanRiskSubItem.class);
+		PlanRiskSubItem novoSubitemDoPlano = new PlanRiskSubItem();
+		novoSubitemDoPlano.setId(subitemDoPlano.getId());
+		novoSubitemDoPlano.setName("novo");
+		PlanRiskSubItemField meuDoPlano = new PlanRiskSubItemField();
+		meuDoPlano.setName("meu");
+		meuDoPlano.setText(true);
+		novoSubitemDoPlano.setPlanRiskSubItemField(new ArrayList<>(Arrays.asList(meuDoPlano)));
+		salvarDuranteOutraAlteracao(subitemDoPlano, massa.novo(PlanRiskSubItemField.class), PlanRiskItemController.class,
+				"updatePlanRiskSubItem", novoSubitemDoPlano);
 	}
 }

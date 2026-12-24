@@ -1,5 +1,7 @@
 package org.forpdi.core.tenancy;
 
+import java.io.Serializable;
+
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 
@@ -17,6 +19,17 @@ public class Transactions {
 	}
 
 	@Inject private TenantAwareDAO dao;
+
+	/**
+	 * Como {@link #run(Operation)}, mas antes espera terminar outra alteração do mesmo registro. Use
+	 * quando a operação troca os filhos dele: duas ao mesmo tempo deixariam os filhos das duas.
+	 */
+	public void runExclusively(Serializable record, Operation operation) {
+		this.run(() -> {
+			this.dao.lock(record);
+			operation.run();
+		});
+	}
 
 	/** Executa a operação e desfaz tudo o que ela gravou se houver uma exceção. */
 	public void run(Operation operation) {
