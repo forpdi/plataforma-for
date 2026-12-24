@@ -97,7 +97,7 @@ export default React.createClass({
 					<a
 						data-placement="bottom"
 						onClick={this.unarchivePolicy}>
-						<span className="mdi mdi-folder-upload mdi-18" title={"label.unarchivePolicy"} >
+						<span className="mdi mdi-folder-upload mdi-18" title={Messages.get("label.unarchivePolicy")} >
 							<span id = "menu-levels">
 								{Messages.getEditable("label.unarchivePolicy","fpdi-nav-label")}
 							</span>

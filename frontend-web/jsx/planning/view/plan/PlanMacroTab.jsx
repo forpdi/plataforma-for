@@ -274,7 +274,7 @@ export default React.createClass({
 					<a
 						data-placement="bottom"
 						onClick={this.unarchivePlan}>
-						<span className="mdi mdi-folder-upload mdi-18" title={"label.unarchivePlan"} >
+						<span className="mdi mdi-folder-upload mdi-18" title={Messages.get("label.unarchivePlan")} >
 							<span id = "menu-levels">
 								{Messages.getEditable("label.unarchivePlan","fpdi-nav-label")}
 							</span>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const arquivos = globSync("{jsx,jsx_forrisco}/**/*.{js,jsx}").filter((arquivo) => !arquivo.includes("vendor"));
@@ -114,4 +114,16 @@ test("as telas de item da política deixam de ouvir a store ao serem fechadas", 
 		const texto = readFileSync("jsx_forrisco/planning/view/policy/item/" + tela + ".jsx", "utf8");
 		assert.equal(texto.match(/Store\.on\(/g).length, texto.match(/^\t+\}, (me|this)\);$/gm).length, tela);
 	}
+});
+
+// A construção da imagem só tem a pasta frontend-web. O comando do CLAUDE.md traz também os arquivos do backend.
+const TEXTOS = "../backend-java/src/main/resources/properties/messages.properties";
+
+test("todo texto usado na interface existe no backend", { skip: !existsSync(TEXTOS) && "sem o backend" }, () => {
+	const existentes = new Set([...readFileSync(TEXTOS, "utf8").matchAll(/^\s*([\w.-]+)\s*[=:]/gm)].map(([, chave]) => chave));
+	const usados = arquivos.flatMap((arquivo) =>
+		[...readFileSync(arquivo, "utf8").matchAll(/Messages\.get(?:Editable)?\(\s*["'`]([^"'`$]+)["'`]\s*[,)]/g)].map(([, chave]) => chave));
+	assert.ok(usados.length > 1000, usados.length + " textos");
+	assert.deepEqual([...new Set(usados)].filter((chave) => !existentes.has(chave)), []);
+	assert.deepEqual(linhas(/\b\w+=\{?["']label\./), [], "O nome do texto apareceria na tela");
 });

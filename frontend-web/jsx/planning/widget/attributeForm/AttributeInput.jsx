@@ -469,8 +469,8 @@ export default React.createClass({
 						ref={this.state.fieldId}
 						type={this.props.fieldDef.type}
 					>
-						<option key='field-opt-' data-placement="right" title={Messages.get("label.NoGoalPlanRegistered")}>
-							{Messages.getEditable("label.NoGoalPlanRegistered", "fpdi-nav-label")}
+						<option key='field-opt-' data-placement="right" title={Messages.get("label.noGoalPlanRegistered")}>
+							{Messages.getEditable("label.noGoalPlanRegistered", "fpdi-nav-label")}
 						</option>
 					</select>
 				);

@@ -76,7 +76,7 @@ export default React.createClass({
 		if(this.refs[this.ref].value.length >= this.refs[this.ref].maxLength){
 			//Toastr.remove();
 			//Toastr.error("Limite de "+this.refs[this.ref].maxLength+" caracteres atingido!");
-			this.context.toastr.addAlertError(Messages.get("label.limit") +this.refs[this.ref].maxLength+ " " + Messages.get("label.error.limitCaracteres"));
+			this.context.toastr.addAlertError(Messages.get("label.limit") + " " + this.refs[this.ref].maxLength+ " " + Messages.get("label.error.limitCaracteres"));
 		}
 	},
 

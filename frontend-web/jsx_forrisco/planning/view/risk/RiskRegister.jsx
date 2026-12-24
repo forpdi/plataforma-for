@@ -663,7 +663,7 @@ export default React.createClass({
 
 			if (i > 0) {
 				pa.push(<span><Link onClick={this.deleteActivity.bind(this, i)}>
-					<span className="mdi mdi-delete cursorPointer" title={Messages.get("label.deleteActicity")}></span>
+					<span className="mdi mdi-delete cursorPointer" title={Messages.get("label.deleteActivity")}></span>
 				</Link></span>)
 			}
 			grau.push(<div style={{"display": "inline-flex"}}>{pa} <br/></div>)

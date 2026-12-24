@@ -33,7 +33,8 @@ NODE="$(sed -n 's/^FROM \(node[^ ]*\).*/\1/p' frontend-web/Dockerfile)"
 mvnfor() { docker run --rm -u "$(id -u):$(id -g)" -v "$M2:/var/maven/.m2" -e MAVEN_CONFIG=/var/maven/.m2 \
   -v "$PWD/backend-java:/app" -w /app "$MAVEN" mvn -B -ntp -C -Duser.home=/var/maven "$@"; }
 yarnfor() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend-web:/app" \
-  -v "$PWD/docker-compose.yml:/docker-compose.yml:ro" -w /app "$NODE" yarn "$@"; }
+  -v "$PWD/docker-compose.yml:/docker-compose.yml:ro" -v "$PWD/README.md:/README.md:ro" \
+  -v "$PWD/backend-java/src:/backend-java/src:ro" -w /app "$NODE" yarn "$@"; }
 
 mvnfor -f libs/pom.xml clean install          # bibliotecas adaptadas: só na primeira vez ou se libs/ mudar
 mvnfor clean package                          # testes e WAR em backend-java/target/plataforma-for.war
