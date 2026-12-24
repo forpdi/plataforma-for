@@ -1,5 +1,8 @@
 package org.forpdi.system.factory;
 
+import java.util.concurrent.TimeUnit;
+
+import jakarta.annotation.PreDestroy;
 import jakarta.ejb.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Initialized;
@@ -30,10 +33,12 @@ import br.com.caelum.vraptor.boilerplate.util.CryptManager;
 public class ApplicationSetup {
 
 	private static final Logger LOG = Logger.getLogger(ApplicationSetup.class);
+	private static final long SHUTDOWN_WAIT = TimeUnit.SECONDS.toMillis(30);
 
 	private SessionFactory sessionFactory;
+	private LegacyUploads legacyUploads;
 	/** Visível para os testes. */
-	Thread legacyUploads;
+	Thread mover;
 
 	protected ApplicationSetup() {
 	}
@@ -58,29 +63,36 @@ public class ApplicationSetup {
 	 * o fim, o SecurityFilter recusa as requisições: ninguém altera um anexo que está sendo movido.
 	 */
 	public void initializeAtStartup(@Observes @Initialized(ApplicationScoped.class) ServletContext context) {
-		FileStorage published = new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE));
+		SessionManager mngr = new SessionManager(this.sessionFactory);
+		this.legacyUploads = new LegacyUploads(new HibernateDAO(mngr),
+				new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage());
 		context.setAttribute(SecurityFilter.UPDATING, true);
-		this.legacyUploads = new Thread(() -> {
+		this.mover = new Thread(() -> {
 			try {
-				this.moveLegacyUploads(published);
+				this.legacyUploads.renewLinks();
+				this.legacyUploads.move();
+			} catch (RuntimeException ex) {
+				LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);
 			} finally {
+				mngr.closeSession();
 				context.removeAttribute(SecurityFilter.UPDATING);
 			}
 		}, "anexos-antigos");
-		this.legacyUploads.setDaemon(true);
-		this.legacyUploads.start();
+		this.mover.setDaemon(true);
+		this.mover.start();
 	}
 
-	private void moveLegacyUploads(FileStorage published) {
-		SessionManager mngr = new SessionManager(this.sessionFactory);
+	/** Sem isto, uma nova implantação começaria com a mudança anterior ainda em andamento. */
+	@PreDestroy
+	public void stopAtShutdown() {
+		if (this.mover == null) {
+			return;
+		}
+		this.legacyUploads.stop();
 		try {
-			LegacyUploads uploads = new LegacyUploads(new HibernateDAO(mngr), published, ArchiveBS.privateStorage());
-			uploads.renewLinks();
-			uploads.move();
-		} catch (RuntimeException ex) {
-			LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);
-		} finally {
-			mngr.closeSession();
+			this.mover.join(SHUTDOWN_WAIT);
+		} catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
 		}
 	}
 

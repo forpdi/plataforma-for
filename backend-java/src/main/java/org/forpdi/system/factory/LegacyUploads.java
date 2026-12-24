@@ -38,6 +38,7 @@ class LegacyUploads {
 	private final HibernateDAO dao;
 	private final FileStorage published;
 	private final FileStorage restricted;
+	private volatile boolean stopped;
 
 	LegacyUploads(HibernateDAO dao, FileStorage published, FileStorage restricted) {
 		this.dao = dao;
@@ -91,6 +92,11 @@ class LegacyUploads {
 		}
 	}
 
+	/** Para depois do lote atual. O que faltar é movido na próxima inicialização. */
+	void stop() {
+		this.stopped = true;
+	}
+
 	void move() {
 		Map<String, LegacyFile> cited = this.citedFiles();
 		Map<String, List<Long>> pending = this.pendingDeletions();
@@ -131,13 +137,16 @@ class LegacyUploads {
 	private void moveAll(List<LegacyFile> files, Set<String> pictures) {
 		LOG.infof("Movendo %s anexos antigos para a pasta privada. O sistema só atende depois do fim.", files.size());
 		int moved = 0;
-		for (int start = 0; start < files.size(); start += BATCH_SIZE) {
+		for (int start = 0; start < files.size() && !this.stopped; start += BATCH_SIZE) {
 			List<LegacyFile> batch = files.subList(start, Math.min(start + BATCH_SIZE, files.size()));
 			if (this.moveBatch(batch, pictures)) {
 				moved += batch.size();
 				continue;
 			}
 			for (LegacyFile file : batch) { // um registro com problema não pode prender os demais
+				if (this.stopped) {
+					break;
+				}
 				moved += this.moveBatch(List.of(file), pictures) ? 1 : 0;
 			}
 		}

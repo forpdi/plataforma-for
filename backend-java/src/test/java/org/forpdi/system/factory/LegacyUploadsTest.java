@@ -242,6 +242,25 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void desligamentoInterrompeEntreDoisLotes() throws Exception {
+		for (int i = 0; i < 205; i++) {
+			arquivo("levelinstance-5_" + i + ".pdf");
+			anexo(a, ana, "/upload/levelinstance-5_" + i + ".pdf");
+		}
+		cenario.novaRequisicao();
+		FileStorage publicados = Mockito.spy(new FileStorage(publica.getPath()));
+		LegacyUploads mudanca = new LegacyUploads(cenario.dao(), publicados, new FileStorage(privada.getPath()));
+		Mockito.doAnswer(chamada -> {
+			mudanca.stop();
+			return chamada.callRealMethod();
+		}).when(publicados).delete(Mockito.anyString());
+		mudanca.move();
+		assertEquals("O segundo lote fica para a próxima inicialização", 5, publica.list().length);
+		mover();
+		assertEquals(0, publica.list().length);
+	}
+
+	@Test
 	public void arquivoIlegivelNaoPrendeOsDemais() throws Exception {
 		List<Attachment> anexos = new ArrayList<>();
 		for (int i = 0; i < 205; i++) { // mais de um lote

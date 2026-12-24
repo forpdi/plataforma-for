@@ -34,6 +34,7 @@ import org.w3c.dom.Element;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.inject.spi.Bean;
@@ -118,8 +119,8 @@ public class ApplicationSetupTest {
 			Mockito.when(contexto.getInitParameter("ARQUIVO_UPLOAD_FORPDI")).thenReturn(publica.getPath());
 			ApplicationSetup setup = new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
 			setup.initializeAtStartup(contexto);
-			setup.legacyUploads.join();
-			Assert.assertEquals("Não pode atrasar a inicialização", Thread.State.TERMINATED, setup.legacyUploads.getState());
+			setup.mover.join();
+			Assert.assertEquals("Não pode atrasar a inicialização", Thread.State.TERMINATED, setup.mover.getState());
 			InOrder ordem = Mockito.inOrder(contexto);
 			ordem.verify(contexto).setAttribute(SecurityFilter.UPDATING, true);
 			ordem.verify(contexto).removeAttribute(SecurityFilter.UPDATING);
@@ -134,6 +135,40 @@ public class ApplicationSetupTest {
 		Assert.assertEquals(0, publica.list().length);
 		Assert.assertEquals("https://a.edu.br/plataforma-for/api/file/" + antigo.getId(),
 				banco.dao().exists(processo.getId(), Process.class).getFileLink());
+	}
+
+	@Test
+	public void desligamentoEsperaSoOLoteAtual() throws Exception {
+		File publica = pasta.newFolder("publica");
+		for (int i = 0; i < 401; i++) { // três lotes
+			Archive antigo = new Archive();
+			antigo.setName(i + ".pdf");
+			banco.salvar(antigo);
+			Files.write(new File(publica, antigo.getName()).toPath(), new byte[] { 1 });
+		}
+		System.setProperty("store.files", pasta.newFolder("privada").getPath());
+		try {
+			SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
+			SessionFactoryImplementor factory = Mockito.mock(SessionFactoryImplementor.class,
+					AdditionalAnswers.delegatesTo(banco.factory()));
+			Mockito.doReturn(servicosCom(Mockito.mock(EventListenerRegistry.class))).when(factory).getServiceRegistry();
+			Mockito.when(factories.getInstance()).thenReturn(factory);
+			ServletContext contexto = Mockito.mock(ServletContext.class);
+			Mockito.when(contexto.getInitParameter("ARQUIVO_UPLOAD_FORPDI")).thenReturn(publica.getPath());
+			Mockito.doAnswer(chamada -> {
+				Thread.sleep(300);
+				return null;
+			}).when(contexto).removeAttribute(SecurityFilter.UPDATING);
+			ApplicationSetup setup = new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
+			setup.stopAtShutdown(); // antes de iniciar, não há o que esperar
+			setup.initializeAtStartup(contexto);
+			setup.stopAtShutdown();
+			Assert.assertFalse(setup.mover.isAlive());
+			Assert.assertTrue("O resto fica para a próxima inicialização", publica.list().length > 0);
+		} finally {
+			System.clearProperty("store.files");
+		}
+		Assert.assertNotNull(ApplicationSetup.class.getMethod("stopAtShutdown").getAnnotation(PreDestroy.class));
 	}
 
 	/** Sem o qualificador, o método também rodaria no desligamento. */
