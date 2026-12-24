@@ -19,6 +19,13 @@ public final class CompanyThemeFactory extends ComponentFactory<CompanyTheme> {
 		this.register(new ThemeRed());
 	}
 	
+	/** Um tema desconhecido não pode impedir a abertura do sistema: usa o padrão. */
+	@Override
+	public CompanyTheme get(String id) {
+		CompanyTheme theme = super.get(id);
+		return theme == null ? getDefaultTheme() : theme;
+	}
+
 	@Override
 	public String toJSON() {
 		StringBuilder json = new StringBuilder();
