@@ -1,4 +1,5 @@
 import React from "react";
+import { changeDate, discardDates } from "forpdi/jsx/core/util/dateField.js";
 import { Link } from 'react-router';
 
 import TreeView from "forpdi/jsx/core/widget/treeview/TreeView.jsx";
@@ -602,6 +603,7 @@ export default React.createClass({
 		});
 	},
 	onCancel() {
+		discardDates(this.state.fields);
 		if (this.state.aggregate == true) {
 			this.setState({
 				vizualization: !this.state.vizualization,
@@ -638,21 +640,21 @@ export default React.createClass({
 		this.setState({
 			model: model,
 		});
-		this.refs['levelForm'].refs["attribute" + this.state.beginIdx].props.fieldDef.value = data.format('DD/MM/YYYY');
+		changeDate(this.refs['levelForm'].refs["attribute" + this.state.beginIdx].props.fieldDef, data.format('DD/MM/YYYY'));
 	},
 	onChangeEnd(data) {
 		var model = this.state.model;
 		this.setState({
 			model: model,
 		});
-		this.refs['levelForm'].refs["attribute" + this.state.endIdx].props.fieldDef.value = data.format('DD/MM/YYYY');
+		changeDate(this.refs['levelForm'].refs["attribute" + this.state.endIdx].props.fieldDef, data.format('DD/MM/YYYY'));
 	},
 	onChangeFinish(data) {
 		var model = this.state.model;
 		this.setState({
 			model: model,
 		});
-		this.refs['levelForm'].refs["attribute" + this.state.finishIdx].props.fieldDef.value = data.format('DD/MM/YYYY');
+		changeDate(this.refs['levelForm'].refs["attribute" + this.state.finishIdx].props.fieldDef, data.format('DD/MM/YYYY'));
 	},
 
 	onlyNumber(evt) {

@@ -1,4 +1,5 @@
 import React from "react";
+import { changeDate, discardDates } from "forpdi/jsx/core/util/dateField.js";
 import { Link } from 'react-router';
 import string from "forpdi/jsx/core/util/string.js";
 import UserStore from "forpdi/jsx/core/store/User.jsx";
@@ -326,7 +327,7 @@ export default React.createClass({
 		this.setState({
 			model: model,
 		});
-		this.refs.editUser.refs.birthdate.props.fieldDef.value = data.format('DD/MM/YYYY');
+		changeDate(this.refs.editUser.refs.birthdate.props.fieldDef, data.format('DD/MM/YYYY'));
 	},
 
 	updateLoadingState() {
@@ -430,6 +431,7 @@ export default React.createClass({
 
 	refreshAccept() {
 		Modal.hide();
+		discardDates(this.state.fields);
 		this.setState({
 			isEditUser: false
 		});

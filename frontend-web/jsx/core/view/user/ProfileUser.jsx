@@ -1,4 +1,5 @@
 import React from "react";
+import { changeDate, discardDates } from "forpdi/jsx/core/util/dateField.js";
 import string from "forpdi/jsx/core/util/string.js";
 import _ from "underscore";
 
@@ -238,7 +239,7 @@ export default React.createClass({
 		});
 
 		if (data != null) {
-			this.refs.profileEditUser.refs.birthdate.props.fieldDef.value = data.format('DD/MM/YYYY')
+			changeDate(this.refs.profileEditUser.refs.birthdate.props.fieldDef, data.format('DD/MM/YYYY'));
 		}
 
 	},
@@ -332,6 +333,7 @@ export default React.createClass({
 
 	refreshAccept () {
 		Modal.hide();
+		discardDates(this.state.fields);
 		this.context.router.push("/users/profilerUser/"+(this.state.model.id));
 		this.setState({
 			editUser: false

@@ -110,3 +110,12 @@ test("os avisos de limites aparecem nos campos certos, mesmo depois de um orçam
 	const campos = tela.instancia.refs.levelForm.refs;
 	assert.deepEqual([1, 2, 3].map(posicao => campos["attribute" + posicao].refs.formAlertError.textContent), ["label.expectedCantBeLessThanMin", "", ""]);
 });
+
+test("uma data escolhida e cancelada não volta no próximo salvar", async () => {
+	const tela = await editar({ id: 30, label: "Início", type: TIPO + "DateField", beginField: true, attributeInstance: { value: "01/02/2026" } });
+	tela.instancia.onChangeBegin({ format: () => "05/02/2026" });
+	assert.deepEqual(tela.salvo(), [[30, "05/02/2026"]]);
+	tela.instancia.onCancel();
+	tela.instancia.editingAttributes();
+	assert.deepEqual(tela.salvo(), [[30, "01/02/2026"]]);
+});
