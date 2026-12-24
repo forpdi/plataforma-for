@@ -1,7 +1,7 @@
 import _ from 'underscore';
 import React from "react";
 import { safeUrl } from "forpdi/jsx/core/util/Html.js";
-import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
+import { fieldKey, saveError } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import { Link, hashHistory } from "react-router";
 
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
@@ -192,34 +192,12 @@ export default React.createClass({
 
 
 		ItemStore.on("newSubItem", (itemModel) => {
-			if (!itemModel || !itemModel.data) {
-				me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
+			const error = saveError(itemModel, Messages.get("label.errorNewItem"));
+			if (error) {
+				me.context.toastr.addAlertError(error);
 				return;
 			}
-			if (this.state.fields.length === 0) {
-				this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
-			} else {
-				this.state.fields.map((fieldsubitem, index) => {
-					ItemStore.dispatch({
-						action: ItemStore.ACTION_CREATE_SUBFIELD,
-						data:{
-							subitem: itemModel.data,
-							name: fieldsubitem.value,
-							isText: fieldsubitem.type == AttributeTypes.TEXT_AREA_FIELD ? true : false,
-							description: fieldsubitem.description,
-							fileLink: fieldsubitem.fileLink
-						}
-					})
-				});
-
-				ItemStore.on("itemField", fieldModel => {
-					if (!fieldModel || !fieldModel.data) {
-						me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
-						return;
-					}
-					this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
-				}, me);
-			}
+			this.context.router.push("/forrisco/policy/"+this.props.params.policyId+"/item/"+this.state.itemModel.attributes.id+"/subitem/"+itemModel.data.id);
 		}, me);
 
 		ItemStore.on("subitemDeleted", (model) => {
@@ -523,8 +501,9 @@ export default React.createClass({
 					data: {
 						name: validation.titulo.s,
 						description: "",
-						item: this.state.itemModel
-						}
+						item: this.state.itemModel,
+						fieldSubItem: this.state.fields
+					}
 				});
 			}
 		}

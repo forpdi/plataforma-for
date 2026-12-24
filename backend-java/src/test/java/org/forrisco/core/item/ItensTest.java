@@ -207,6 +207,32 @@ public class ItensTest {
 	}
 
 	@Test
+	public void itemESubitemDaPoliticaSaoCriadosComOsCamposOuNaoSaoCriados() {
+		Item item = new Item();
+		item.setName("Item");
+		item.setPolicy(massa.um(Policy.class));
+		item.setFieldItem(Arrays.asList(campo("um"), campo(null)));
+		assertEquals(400, cenario.executar(ItemController.class, "saveItem", item).status());
+		assertEquals(0, ativos(Item.class));
+		item.setFieldItem(Arrays.asList(campo("um"), campo("dois")));
+		assertTrue(cenario.executar(ItemController.class, "saveItem", item).sucesso());
+		assertEquals(1, ativos(Item.class));
+		assertEquals(2, ativos(FieldItem.class));
+
+		SubItem subitem = new SubItem();
+		subitem.setName("Subitem");
+		subitem.setItem(cenario.dao().exists(item.getId(), Item.class));
+		FieldSubItem bom = new FieldSubItem();
+		bom.setValue("um");
+		subitem.setFieldSubItem(Arrays.asList(bom, new FieldSubItem()));
+		assertEquals(400, cenario.executar(ItemController.class, "saveSubitem", subitem).status());
+		assertEquals(0, ativos(SubItem.class));
+		subitem.setFieldSubItem(Arrays.asList(bom));
+		assertTrue(cenario.executar(ItemController.class, "saveSubitem", subitem).sucesso());
+		assertEquals(1, ativos(FieldSubItem.class));
+	}
+
+	@Test
 	public void salvarAoMesmoTempoNaoDuplicaOsCampos() throws Exception {
 		Item item = massa.um(Item.class);
 		Item novoItem = new Item();

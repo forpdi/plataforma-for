@@ -229,14 +229,14 @@ async function cadastroDaPolitica(arquivo, params, evento) {
 	if (arquivo === "ItemRegister") { // no cadastro, não há item carregado
 		tela.instancia.setState({ itemModel: null, vizualization: false });
 	}
-	tela.recusar = () => store.responder(evento, { responseJSON: { message: "recusado" } });
 	tela.novoCampo = () => tela.instancia.tweakNewField();
+	tela.recusar = () => store.responder(evento, { responseJSON: { message: "recusado" } });
+	tela.enviados = store.enviados;
 	tela.salvar = () => {
 		tela.elemento.querySelector("#field-description").value = "Novo";
 		tela.instancia.onSubmit();
-		store.enviados.splice(0);
-		store.responder(evento, { data: { id: 9 } });
-		return store.enviados.map(pedido => pedido.data);
+		const { fieldItem, fieldSubItem } = store.enviados.at(-1).data;
+		return (fieldItem || fieldSubItem).map(campo => ({ ...campo, name: campo.value }));
 	};
 	return tela;
 }
@@ -246,10 +246,11 @@ async function cadastroDoPlano(arquivo, evento, lista) {
 	tela.recusar = () => tela.store("PlanRiskItem").responder(evento, { responseJSON: { message: "recusado" } });
 	tela.aceitar = () => tela.store("PlanRiskItem").responder(evento, { data: { id: 9 } });
 	tela.novoCampo = () => tela.instancia.toggleFields();
+	tela.enviados = tela.store("PlanRiskItem").enviados;
 	tela.salvar = () => {
 		tela.elemento.querySelector("#field-description").value = "Novo";
 		tela.enviar();
-		return tela.store("PlanRiskItem").enviados.pop().data[lista];
+		return tela.enviados.at(-1).data[lista];
 	};
 	return tela;
 }
@@ -300,7 +301,6 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 		assert.equal(tela.sucessos.length, enviados);
 		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
 		if (tela.aceitar) {
-			tela.salvar();
 			tela.aceitar();
 			assert.equal(tela.sucessos.length, enviados + 1);
 		}

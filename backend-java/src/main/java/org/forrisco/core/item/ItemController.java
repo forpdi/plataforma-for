@@ -56,8 +56,17 @@ public class ItemController extends AbstractController {
 				this.fail("Política não encontrada");
 				return;
 			}
-			item.setId(null);
-			this.itemBS.save(item);
+			this.transactions.run(() -> {
+				item.setId(null);
+				this.itemBS.save(item);
+				if (item.getFieldItem() != null) {
+					for (FieldItem field : item.getFieldItem()) {
+						field.setName(field.getValue());
+						field.setItem(item);
+						this.itemBS.save(field);
+					}
+				}
+			});
 			this.success(item);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -83,8 +92,17 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			subitem.setId(null);
-			this.itemBS.save(subitem);
+			this.transactions.run(() -> {
+				subitem.setId(null);
+				this.itemBS.save(subitem);
+				if (subitem.getFieldSubItem() != null) {
+					for (FieldSubItem field : subitem.getFieldSubItem()) {
+						field.setName(field.getValue());
+						field.setSubitem(subitem);
+						this.itemBS.save(field);
+					}
+				}
+			});
 			this.success(subitem);
 			
 		} catch (Throwable ex) {

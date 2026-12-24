@@ -28,6 +28,7 @@ function criarStore() {
 		on: (evento, funcao, dono) => ouvintes.push({ evento, funcao, dono }),
 		off: (evento, funcao, dono) => ouvintes.splice(0, ouvintes.length, ...ouvintes.filter(o => o.dono !== dono)),
 		dispatch: pedido => store.enviados.push(pedido),
+		quantosOuvem: () => ouvintes.length,
 		responder: (evento, dados) => ouvintes.filter(o => o.evento === evento).forEach(o => o.funcao.call(o.dono, dados))
 	};
 	return new Proxy(store, { get: (alvo, nome) => alvo[nome] || (/^ACTION_/.test(String(nome)) ? nome : undefined) });
@@ -111,6 +112,8 @@ export async function abrir(arquivo, propriedades = {}) {
 	const clicar = (titulo, seletor) => Simulate.click(campo(titulo).querySelector(seletor));
 	return {
 		instancia, avisos, sucessos, elemento,
+		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
+		stores: () => [...stores.values()],
 		store: nome => [...stores].find(([caminho]) => caminho.endsWith("/" + nome + ".jsx"))[1],
 		editar: titulo => clicar(titulo, ".mdi-pencil"),
 		excluir: titulo => clicar(titulo, ".mdi-delete"),

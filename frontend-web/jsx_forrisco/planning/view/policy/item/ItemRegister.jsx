@@ -1,7 +1,7 @@
 import _ from 'underscore';
 import React from "react";
 import { safeUrl } from "forpdi/jsx/core/util/Html.js";
-import { fieldKey } from "forpdi/jsx_forrisco/core/util/itemField.js";
+import { fieldKey, saveError } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import { Link } from "react-router";
 
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
@@ -182,36 +182,13 @@ export default React.createClass({
 		}, me);
 
 		ItemStore.on("newItem", (itemModel) => {
-			if (itemModel && itemModel.data) {
-				if (this.state.fields.length === 0) {
-					me.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
-					this.context.router.push(`/forrisco/policy/${this.context.policy.id}/item/${itemModel.data.id}`);
-				} else {
-					this.state.fields.map((fielditem, index) => {
-						ItemStore.dispatch({
-							action: ItemStore.ACTION_CREATE_FIELD,
-							data:{
-								item: itemModel.data,
-								name: fielditem.value,
-								isText: fielditem.type == AttributeTypes.TEXT_AREA_FIELD ? true : false,
-								description: fielditem.description,
-								fileLink:  fielditem.fileLink
-							}
-						})
-					});
-
-					ItemStore.on("itemField", fieldModel => {
-						if (!fieldModel || !fieldModel.data) {
-							me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
-							return;
-						}
-						me.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
-						this.context.router.push(`/forrisco/policy/${this.context.policy.id}/item/${itemModel.data.id}`);
-					}, me);
-				}
-			} else {
-				me.context.toastr.addAlertError(Messages.get("label.errorNewItem"));
+			const error = saveError(itemModel, Messages.get("label.errorNewItem"));
+			if (error) {
+				me.context.toastr.addAlertError(error);
+				return;
 			}
+			me.context.toastr.addAlertSuccess(Messages.get("label.successNewItem"));
+			this.context.router.push(`/forrisco/policy/${this.context.policy.id}/item/${itemModel.data.id}`);
 		}, me);
 
 		ItemStore.on("itemDeleted", (response) => {
@@ -542,7 +519,8 @@ export default React.createClass({
 					data: {
 						name: validation.titulo.s,
 						description: "",
-						policy: this.context.policy
+						policy: this.context.policy,
+						fieldItem: this.state.fields
 					}
 				});
 			}

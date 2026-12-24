@@ -76,10 +76,6 @@ test("falhas de envio e de gravação são avisadas", () => {
 	assert.equal(janela.match(/onFailure\.call\(/g).length, 2);
 	assert.equal(janela.match(/onFailure\.call\(me, opts\.jqXHR\.responseJSON \|\| \{message: "[^"]+"\}\)/g).length, 2);
 	assert.match(readFileSync("jsx/vendor/FPDIRichText.jsx", "utf8"), /onFailure = resp => \{\s*Modal\.hide\(\);\s*this\.context\.toastr\.addAlertError\(resp\.message\);/);
-	for (const tela of ["ItemRegister", "SubItemRegister"]) {
-		assert.match(readFileSync("jsx_forrisco/planning/view/policy/item/" + tela + ".jsx", "utf8"),
-			/on\("itemField", fieldModel => \{\s*if \(!fieldModel \|\| !fieldModel\.data\) \{\s*me\.context\.toastr\.addAlertError/);
-	}
 });
 
 test("os anexos usam o nome devolvido pelo servidor, que pode ter perdido caracteres", () => {

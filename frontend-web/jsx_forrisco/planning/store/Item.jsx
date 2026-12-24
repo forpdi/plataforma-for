@@ -24,7 +24,6 @@ var ItemModel = Fluxbone.Model.extend({
 
 var ItemStore = Fluxbone.Store.extend({
 	ACTION_CREATE: 'item-create',
-	ACTION_CREATE_FIELD: 'item-createField',
 	ACTION_NEW_ITEM: 'item-newItem',
 	ACTION_DESTROY: 'item-destroy',
 	ACTION_FIND: 'item-find',
@@ -41,7 +40,6 @@ var ItemStore = Fluxbone.Store.extend({
 	ACTION_RETRIEVE_SUBITENS: "item-retrieveSubitens",
 	ACTION_RETRIEVE_ALLSUBITENS: "item-retrieveAllSubitens",
 	ACTION_NEW_SUBITEM: 'item-newSubItem',
-	ACTION_CREATE_SUBFIELD: 'item-createSubfield',
 	ACTION_RETRIEVE_SUBFIELD: 'item-retrieveSubField',
 	ACTION_DELETE_SUB: 'item-deleteSubitem',
 	ACTION_CUSTOM_UPDATE_SUB: 'item-customUpdateSub',
@@ -157,44 +155,6 @@ var ItemStore = Fluxbone.Store.extend({
 			error(model, response, options) {
 				me.handleRequestErrors([], options.xhr);
 				me.trigger("retrieveAllSubitens", model,pigback);
-			}
-		});
-	},
-
-	createField(data) {
-		var me = this;
-		$.ajax({
-			url: me.url+"/field",
-			method: 'POST',
-			dataType: 'json',
-			contentType: 'application/json',
-			data: JSON.stringify({
-				fieldItem: data
-			}),
-			success(model) {
-				me.trigger("itemField", model);
-			},
-			error(opts, status, errorMsg) {
-				me.trigger("itemField", opts);
-			}
-		});
-	},
-
-	createSubfield(data) {
-		var me = this;
-		$.ajax({
-			url: me.url+"/subfield",
-			method: 'POST',
-			dataType: 'json',
-			contentType: 'application/json',
-			data: JSON.stringify({
-				fieldSubItem: data
-			}),
-			success(model) {
-				me.trigger("itemField", model);
-			},
-			error(opts, status, errorMsg) {
-				me.trigger("itemField", null);
 			}
 		});
 	},
