@@ -720,9 +720,11 @@ public class UserController extends AbstractController {
 	public void resetUserPassword(String password, String token) {
 		try {
 			String passwordError = PasswordPolicy.validate(password);
+			UserRecoverRequest recovery = this.bs.retrieveRecoverRequest(token);
 			if (passwordError != null) {
 				this.fail(passwordError);
 			} else if (this.bs.resetPassword(password, token)) {
+				this.attempts.passwordReset(recovery.getUser());
 				this.success();
 			} else {
 				this.fail("Token de recuperação inválida ou expirada.");

@@ -63,6 +63,13 @@ public class AccessAttempts {
 		this.limiter.release("login-conta:" + account);
 	}
 
+	/** Quem abriu o link enviado ao próprio e-mail e trocou a senha não precisa esperar para entrar com ela. */
+	public void passwordReset(User user) {
+		String account = accountKey(user, user.getEmail());
+		this.limiter.reset("login:" + this.request.getRemoteAddr() + ":" + account);
+		this.limiter.reset("login-conta:" + account);
+	}
+
 	/**
 	 * A recusa de um e-mail, CPF ou celular repetido revela que ele está cadastrado.
 	 *

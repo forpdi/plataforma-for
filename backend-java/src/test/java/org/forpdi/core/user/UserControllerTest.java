@@ -522,6 +522,24 @@ public class UserControllerTest {
 		Mockito.verify(fila, Mockito.times(2)).add(Mockito.any());
 	}
 
+	/** Quem errou a senha até ser bloqueado e a redefiniu pelo e-mail entra na hora. */
+	@Test
+	public void redefinirASenhaLiberaOLogin() throws Exception {
+		cenario.fixar(RateLimiter.class, new RateLimiter());
+		definirSenha(colaborador, "senha-antiga");
+		cenario.em(dominioA).anonimo();
+		for (int i = 0; i < 6; i++) {
+			cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "errada");
+		}
+		cenario.anonimo();
+		assertFalse(cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "senha-antiga").sucesso());
+		cenario.anonimo();
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(colaborador)).getRawToken();
+		assertTrue(cenario.executar(CONTROLLER, "resetUserPassword", "senha-nova-1", pedido).sucesso());
+		cenario.anonimo();
+		assertTrue(cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "senha-nova-1").sucesso());
+	}
+
 	@Test
 	public void emailsSoSaoIguaisComAsMesmasLetras() {
 		assertTrue(UserBS.isSameEmail(" ANA@a.edu.br", "ana@a.edu.br"));
