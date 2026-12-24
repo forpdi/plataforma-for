@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { abrir } from "../../../../jsx_forrisco/core/util/tela.mjs";
 
 const RESPONSAVEL = "org.forpdi.planning.attribute.types.ResponsibleField";
+const DATA = "org.forpdi.planning.attribute.types.DateField";
 const SELECAO = "org.forpdi.planning.attribute.types.SelectField";
 
 /** Abre a edição de uma meta com um campo e envia o formulário, depois de "mudar". */
@@ -33,9 +34,21 @@ test("editar a meta não troca o responsável que saiu da instituição", async 
 test("sem responsável, a tela pede para escolher um", async () => {
 	assert.equal(await salvar(responsavel(null)), undefined, "nada é enviado");
 	assert.equal(await salvar({ ...responsavel(null), required: false }), null);
+	assert.equal(await salvar({ ...responsavel(undefined), required: false }), null, "o servidor omite os valores nulos");
+	assert.equal(await salvar(responsavel(undefined)), undefined);
 	assert.equal(await salvar(responsavel(null), lista => { lista.value = "2"; }), "2");
 });
 
 test("uma opção que foi retirada do campo continua gravada", async () => {
 	assert.equal(await salvar({ type: SELECAO, optionsField: [{ label: "Nova" }], attributeInstance: { value: "Antiga" } }), "Antiga");
+});
+
+test("uma data que nunca foi preenchida abre em branco", async () => {
+	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", {
+		location: { pathname: "/x" }, params: { id: 1, levelInstanceId: 5 }
+	}, ["AttributeTypes"]);
+	const campo = value => tela.instancia.getFields({ data: { name: "Meta", level: { attributes: [
+		{ id: 30, type: DATA, label: "Início", beginField: true, attributeInstance: { value } }] } } })[1].value;
+	assert.equal(campo(undefined), "");
+	assert.equal(campo("01/02/2026"), "01/02/2026");
 });

@@ -104,7 +104,8 @@ export default React.createClass({
 			model.data.level.attributes.map((model, idx) => {
 
 				var formattedValue = (model.attributeInstance ? model.attributeInstance.formattedValue : "");
-				var value = (model.attributeInstance ? model.attributeInstance.value : "");
+				// O servidor omite os valores nulos.
+				var value = (model.attributeInstance && model.attributeInstance.value !== undefined ? model.attributeInstance.value : "");
 				var editModeValue = null;
 				if (model.type == AttributeTypes.NUMBER_FIELD && value != undefined) {
 					if (model.attributeInstance) {  //&& model.attributeInstance.valueAsNumber) {
