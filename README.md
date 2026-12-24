@@ -165,9 +165,12 @@ docker compose stop
 Atualize o código, crie o `.env` como em [Instalação com Docker](#instalação-com-docker) e restaure:
 
 ```shell
+# As tabelas antigas eram latin1, que não aceita símbolos como ≥ e →.
+sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' ../banco.sql > ../banco-utf8.sql
+
 docker compose up -d --wait forpdi-database
 docker compose exec -T forpdi-database sh -c \
-  'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco.sql
+  'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco-utf8.sql
 
 docker compose up -d --build
 docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
@@ -179,7 +182,7 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 ### Instalação sem Docker
 
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
-2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Não reaproveite a pasta de dados do 5.7.
+2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima e feche as portas 8009, 8080, 9990 e 3306 para a rede.
 5. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
