@@ -42,7 +42,9 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 **Em produção:**
 
 - Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. O cookie de sessão não funciona sem HTTPS, exceto em `localhost`.
-- Mantenha o cabeçalho `Host` original no proxy: é por ele que o sistema identifica a instituição.
+- Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
+- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
+- Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
 - Nunca publique as portas do banco nem do WildFly.
 - Faça backup dos volumes `banco`, `arquivos` e `imagens`.
 
@@ -128,6 +130,7 @@ Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. C
 	# O navegador não pode informar outro IP de origem.
 	RequestHeader unset X-Forwarded-For early
 	RequestHeader unset X-Forwarded-Host early
+	RequestHeader unset X-Forwarded-Port early
 	RequestHeader unset Forwarded early
 	RequestHeader set X-Forwarded-Proto https
 
