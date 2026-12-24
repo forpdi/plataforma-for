@@ -6,10 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Plataforma FOR: um único sistema com dois módulos que compartilham login, usuários e instituições. **ForPDI** cuida dos planos de desenvolvimento institucional e **ForRisco** da gestão de riscos. São dois projetos independentes, sem build na raiz:
 
-- `backend-java/`: API REST em Java 8, com VRaptor 4, Hibernate e MySQL 5.7. Gera um WAR para WildFly 9.
-- `frontend-web/`: SPA em React 15, Backbone e Flux, com webpack 4. Os dois módulos saem no mesmo bundle.
+- `backend-java/`: API REST em Java, com VRaptor 4, Hibernate 5.6 (API `Criteria` legada) e MySQL 8.4. Gera um WAR para WildFly 42 (Jakarta EE 10, Java 25).
+- `frontend-web/`: SPA em React 15, Backbone e Flux, com webpack 5. Os dois módulos saem no mesmo bundle.
 
-O frontend **não** é empacotado no WAR. Em desenvolvimento, o webpack-dev-server faz proxy de `/plataforma-for/**` para o WildFly.
+O frontend **não** é empacotado no WAR. O Apache serve os arquivos estáticos e encaminha `/plataforma-for/**` para o WildFly. Em desenvolvimento, quem faz isso é o webpack-dev-server.
 
 `doc/` tem os diagramas ER e os dicionários de dados.
 
@@ -21,70 +21,72 @@ Commits seguem o Conventional Commits, com tipo em inglês e descrição curta e
 
 ## Comandos
 
-O toolchain é antigo (JDK 8, Node 10, WildFly 9) e roda em containers sobre a cópia de trabalho. Execute tudo a partir da raiz do repositório.
+Tudo roda em containers sobre a cópia de trabalho. Execute a partir da raiz do repositório.
 
-### Build
+### Testes e build
 
 ```bash
-# Backend: gera backend-java/target/plataforma-for.war
-mkdir -p "$HOME/.m2"
-docker run --rm -u "$(id -u):$(id -g)" -v "$HOME/.m2:/var/maven/.m2" -e MAVEN_CONFIG=/var/maven/.m2 \
-  -v "$PWD/backend-java:/app" -w /app maven:3.6.0-jdk-8 \
-  mvn -B -Duser.home=/var/maven clean package
+M2="$HOME/.m2"; mkdir -p "$M2"
+mvnfor() { docker run --rm -u "$(id -u):$(id -g)" -v "$M2:/var/maven/.m2" -e MAVEN_CONFIG=/var/maven/.m2 \
+  -v "$PWD/backend-java:/app" -w /app maven:3.9.16-eclipse-temurin-17 mvn -B -ntp -C -Duser.home=/var/maven "$@"; }
+yarnfor() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend-web:/app" -w /app \
+  node:24.24.0-slim yarn "$@"; }
 
-# Frontend: instala as dependências (use yarn; o package-lock.json é ignorado pelo git)
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend-web:/app" -w /app \
-  node:10.24.1-stretch yarn --frozen-lockfile
+mvnfor -f libs/pom.xml clean install          # bibliotecas adaptadas: só na primeira vez ou se libs/ mudar
+mvnfor clean package                          # testes e WAR em backend-java/target/plataforma-for.war
+mvnfor test -Dtest=UserControllerTest         # uma classe
+mvnfor test -Dtest='UserControllerTest#emailDeOutraContaEhRecusado'
 
-# Frontend: build de produção em frontend-web/dist (dispensável para desenvolver)
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend-web:/app" -w /app \
-  node:10.24.1-stretch yarn build
+yarnfor install --frozen-lockfile --ignore-scripts
+yarnfor test                                  # node --test em jsx/**/*.test.mjs
+yarnfor build                                 # frontend-web/dist
 ```
+
+Não há linter. **Toda correção leva teste.**
 
 ### Subir o ambiente
 
-Os containers compartilham a rede do `forpdi-db`. Assim o `db.host=localhost` do `dev.properties` e o proxy do webpack funcionam sem alteração.
-
 ```bash
-docker run -d --name forpdi-db \
-  -p 127.0.0.1:3306:3306 -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
-  -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=forpdi_db -e MYSQL_USER=forpdi \
-  -e MYSQL_PASSWORD="$(sed -n 's/^db.password=//p' backend-java/dev.properties)" \
-  mysql:5.7.44 --character-set-server=utf8 --collation-server=utf8_general_ci
-until docker exec forpdi-db mysqladmin ping -h127.0.0.1 --silent; do sleep 2; done
+cp .env.exemplo .env                          # defina DB_PASSWORD e ADMIN_INITIAL_PASSWORD
+docker compose up -d --build                  # http://localhost
 
-docker create --name forpdi-app --network container:forpdi-db jboss/wildfly:9.0.2.Final
-docker cp backend-java/conf/standalone.conf forpdi-app:/opt/jboss/wildfly/bin/
-docker cp backend-java/conf/standalone.xml forpdi-app:/opt/jboss/wildfly/standalone/configuration/
-docker cp backend-java/target/plataforma-for.war forpdi-app:/opt/jboss/wildfly/standalone/deployments/
-docker start forpdi-app
-
-docker run -d --name forpdi-web --network container:forpdi-db -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$PWD/frontend-web:/app" -w /app node:10.24.1-stretch yarn dev --host 0.0.0.0
+# Frontend com recarga automática, em http://localhost:8081
+docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8081 -u "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e BACKEND=http://forpdi-backend:8080 -v "$PWD/frontend-web:/app" -w /app \
+  node:24.24.0-slim yarn dev --host 0.0.0.0
 ```
 
-A aplicação fica em http://localhost:8081. O primeiro deploy leva cerca de um minuto, porque o Hibernate cria o schema. Se reiniciar o `forpdi-db`, reinicie os outros dois depois dele.
+- **Mudou o backend:** `docker compose up -d --build forpdi-backend`.
+- **Banco novo:** entre com `admin@forpdi.org`, cadastre uma instituição em `#/system/companies` e um domínio em `#/system/domains` com o host do navegador (`localhost`, ou `localhost:8081` no servidor de desenvolvimento). Sem isso não há tenant, e só o administrador de sistema consegue entrar.
+- **Sem `localhost` nem HTTPS**, o login não persiste, porque os cookies são `Secure`. Em rede de testes, use `SESSION_COOKIE_SECURE=false`.
 
-- **Mudou o backend:** refaça o build e repita o `docker cp` do WAR. O WildFly faz o redeploy sozinho.
-- **Mudou o frontend:** o webpack recompila sozinho.
-- **Banco novo:** entre com o administrador inicial (credenciais no `README.md`). Cadastre uma instituição em `#/system/companies` e um domínio com host `localhost:8081` em `#/system/domains`. Sem isso não há tenant, e só o administrador de sistema consegue entrar.
-- **Upload de arquivos:** `/var/www/html/forpdi/upload` (`web.xml`) e `/var/forpdi/files` (`store.files`) não existem na imagem do WildFly. Crie-os no container, com dono `jboss`, se precisar testar uploads.
+### Testes do backend
 
-### Testes e lint
+- `Cenario` executa os controllers e os `BS` reais contra um H2 em memória, com permissões, sessão e isolamento entre instituições. Cada `executar` equivale a uma requisição.
+- `Massa` cria registros válidos de qualquer entidade: `massa.um(Risk.class)`, `massa.com("Unit.user", ana)`.
+- `IsolamentoTest` chama **todas** as rotas com ids de outra instituição, `RotasTest` exige que toda rota declare quem pode acessá-la e `RespostasTest` confere o código dos controllers. Uma rota nova já entra nesses testes.
+- O H2 não prova o CDI, os filtros nem o Apache. Mudanças neles precisam ser conferidas com o ambiente no ar.
 
-Não há testes utilizáveis nem linter. `yarn test` é um stub que falha. No backend, o Surefire está com `<skip>true</skip>` fixo no `pom.xml`, o que `-Dtest` e `-DskipTests=false` não revertem. O único teste, `StructureImporterTest`, lê um caminho absoluto de um arquivo que não está no repositório. `BUILD SUCCESS` só prova que compilou: valide as mudanças com a aplicação no ar.
+### Dependências
+
+- Fixe versões exatas, publicadas há mais de duas semanas. No Docker, fixe também o digest.
+- `libs/` recompila VRaptor, vraptor-tasks, vraptor-boilerplate e commons-fileupload a partir dos fontes do Maven Central, trocando `javax` por `jakarta`. Ajustes nessas bibliotecas são feitos nos `pom.xml` de lá.
+- O WAR leva o próprio Hibernate, porque o do WildFly não tem mais a API `Criteria`. Veja `jboss-deployment-structure.xml`.
+- Não regenere o `yarn.lock` sem necessidade: há versões seguradas de propósito em `resolutions`.
 
 ### Configuração
 
-- O Maven injeta o `dev.properties` nos `.xml` e `.properties` de `src/main/resources` **durante o build**. Mudar os dados do banco exige novo build.
-- O que é lido por `SystemConfigs` (chaves de `properties/system.properties`: SMTP, `crypt.key`, `store.*`) aceita variável de ambiente ou propriedade da JVM em tempo de execução. A conexão com o banco não aceita.
-- Os perfis `-P prd`, `-P test` e `-P mirror` usam `prd.properties`, `test.properties` e `mirror.properties`, que não são versionados. Crie-os a partir do `dev.properties`.
+- `SystemConfigs` lê, nesta ordem: variável de ambiente (`db.password` ou `DB_PASSWORD`), propriedade da JVM e `properties/system.properties`, que o Maven preenche no build com o `dev.properties`.
+- **Nenhuma senha vai para o repositório nem para o WAR.** Um teste confere os arquivos `.properties`.
+- Os perfis `-P prd`, `-P test` e `-P mirror` usam arquivos `.properties` que não são versionados.
 
 ## Backend
 
 Os pacotes são por funcionalidade, em `org.forpdi.*` (core, planning, dashboard, system) e `org.forrisco.*` (core, risk). Cada uma tem a entidade `X`, a regra de negócio `XBS` e o `XController`. Não há camada DAO: os `XBS` montam `Criteria` do Hibernate direto no `dao` genérico. O ForRisco depende do core do ForPDI.
 
-As classes base vêm da biblioteca externa `vraptor-boilerplate` (pacote `br.com.caelum.vraptor.boilerplate`), cujo código não está aqui: `HibernateBusiness`, `SimpleLogicalDeletableEntity`, `PaginatedList` e o `AbstractController` que o `org.forpdi.core.abstractions.AbstractController` estende.
+As classes base vêm do `vraptor-boilerplate` (pacote `br.com.caelum.vraptor.boilerplate`): `HibernateBusiness`, `SimpleLogicalDeletableEntity`, `PaginatedList` e o `AbstractController` que o `org.forpdi.core.abstractions.AbstractController` estende. Os fontes aparecem em `libs/boilerplate/target/upstream` depois do build de `libs/`.
+
+Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternative` com `@Priority` se ele próprio for `@Alternative`. Confira no WildFly: uma substituição ignorada não gera erro.
 
 ### Requisições
 
@@ -92,28 +94,48 @@ As classes base vêm da biblioteca externa `vraptor-boilerplate` (pacote `br.com
 - As chaves do JSON enviado precisam ter **o mesmo nome dos parâmetros do método**: `{"policy": {...}}` para `savePolicy(Policy policy)`. Renomear um parâmetro quebra o frontend.
 - A resposta é `{success, message, error, data}`, mais `total` em listas. `fail(msg)` responde 400 e erro de validação responde 409.
 - `fail()` não interrompe o método: use `return` em seguida. `success("texto")` põe a string em `message`, não em `data`.
-- A base da paginação varia por endpoint (alguns começam em 0, outros em 1). Confira o `XBS`.
+- **Mensagem de exceção não chega ao cliente**, exceto a de `BusinessRuleException`. Lance-a para regras de negócio e use `fail(ex)` no `catch`.
+- A base da paginação varia por endpoint (alguns começam em 0, outros em 1). Confira o `XBS`. O `SecurityFilter` recusa `page`, `pageSize` e `limit` fora do limite.
+- O `SecurityFilter` também recusa requisições de outros sites e corpos que não sejam JSON ou formulário.
+- PDFs são enviados com `sendPdf`.
 
 ### Autorização
 
-- Endpoint sem `@Permissioned` é **público**. `@Permissioned` sem argumentos exige apenas login.
+- **Toda rota declara quem pode acessá-la:** `@Permissioned` (sem argumentos, exige apenas login), `@PublicAccess` ou `@InternalTask` (tarefas agendadas, com chave gerada na inicialização). Sem anotação, o acesso é negado.
 - O acesso é liberado se o nível do usuário for suficiente **ou** se ele tiver qualquer uma das permissões listadas. A recusa responde 401, não 403.
-- Nível e permissões ficam em cache na sessão. Uma mudança só vale após novo login.
+- Nível e permissões são lidos a cada requisição e valem só para a instituição atual.
+- O que o usuário pode fazer com um nível, meta ou anexo do ForPDI é decidido por `LevelAccessPolicy`. Quem é responsável por uma meta só informa o resultado dela.
+- Dados pessoais de usuários só saem para quem administra usuários ou para a própria pessoa.
 - Uma permissão nova precisa ser registrada em `PermissionFactory` e espelhada em `frontend-web/jsx/planning/enum/PermissionsTypes.json`.
 - Permissões e tipos de atributo são gravados no banco pelo **nome canônico da classe**. Mover ou renomear essas classes quebra dados existentes.
+
+### Autenticação
+
+- O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
+- Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
+- `RateLimiter` limita as tentativas em memória, por processo.
 
 ### Multi-tenancy
 
 O tenant é a `Company`, resolvida pela correspondência exata entre o header `Host` (com a porta) e `CompanyDomain.host`. Injete com `@Inject @Current CompanyDomain domain`, que é `null` quando nenhum domínio corresponde.
 
-**O isolamento é manual**, sem filtro global. Em listagens, filtre por `company` com `Restrictions` ou `CriteriaCompanyFilter`. `exists(id, X.class)` busca só pelo ID, então confira a que instituição o registro pertence. Só as entidades raiz têm `company` (`PlanMacro`, `Structure`, `Policy`, `Process`...); as demais chegam a ela por join.
+**O `TenantAwareDAO` é a rede de segurança.** Ele substitui o `HibernateDAO` injetado e impede ler ou gravar registros de outra instituição:
+
+- `exists(id, X.class)` devolve `null` se o registro for de outra instituição.
+- Uma consulta que carrega um registro alheio lança `TenantViolationException`, e a requisição falha. **Continue filtrando** por `company` com `Restrictions` ou `CriteriaCompanyFilter`.
+- Uma gravação falha se o registro ou alguma associação dele for de outra instituição.
+- Projeções, `count` e SQL direto **não** passam por essa conferência.
+- As tarefas agendadas criam o próprio `HibernateDAO` e não têm a proteção.
+
+**Entidade nova:** registre em `TenantOwnership` como chegar à instituição dona. Só as entidades raiz têm `company` (`PlanMacro`, `Structure`, `Policy`, `Process`...); as demais chegam a ela por associação.
 
 ### Persistência
 
 - Toda entidade nova precisa de um `<mapping>` em `hibernate.cfg.xml`.
 - O schema evolui por `hbm2ddl.auto=update`, sem migrations. Renomear ou remover colunas exige SQL manual.
 - A exclusão é lógica: `setDeleted(true)` e `persist`. Toda consulta precisa filtrar `deleted = false`, e `exists()` também devolve registros excluídos.
-- Cada `persist` é uma transação própria. Para operações atômicas, use `dao.execute(session -> ...)`.
+- Cada `persist` é uma transação própria. Para operações atômicas, use `this.transactions.run(() -> { ... })`: um erro desfaz tudo. Envie e-mails e respostas depois dela.
+- Saldos de orçamento são sempre calculados por `BudgetBS`, nunca com valores do cliente.
 - Campos `@Transient` **são** serializados no JSON e servem para devolver dados calculados. Para omitir um campo da resposta, use `@SkipSerialization`.
 
 ### Domínio do ForPDI
@@ -139,10 +161,12 @@ Company ─< Policy ─< PlanRisk ─< Unit (subunidades via parent) ─< Risk �
 
 A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco vem de probabilidade × impacto nessa matriz, e salvar um `Monitor` atualiza o risco. `RiskStrategy` liga um risco a um objetivo do ForPDI.
 
-### Backup e PDF
+### Arquivos, backup e PDF
 
+- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. Imagens públicas ficam em `/upload`. Anexos ficam em `store.files` e saem por `/api/file/{id}`, com permissão.
+- `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
 - `BackupAndRestoreHelper` exporta e importa **somente dados do ForPDI**, entidade por entidade. Uma entidade nova ligada a `PlanMacro` precisa ser incluída à mão na exportação e na importação.
-- `PDFgenerate` gera os PDFs dos dois módulos.
+- `PDFgenerate` gera os PDFs dos dois módulos. As imagens passam por `PdfImages`, que não acessa endereços externos.
 
 ## Frontend
 
@@ -163,6 +187,11 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 - Muitas stores disparam o evento de sucesso também em caso de erro, com `{msg, data: {id: null}}` ou o jqXHR. Teste `data.id`, não só `data`.
 - Um 401 só dispara `"unauthorized"`, que ninguém escuta: falta de permissão falha em silêncio na tela.
 
+### Segurança na tela
+
+- HTML vindo da API só entra na página por `sanitizeHtml` ou `markdownToHtml`, e links digitados por `safeUrl` (`jsx/core/util/Html.js`). Um teste procura `dangerouslySetInnerHTML`, `innerHTML` e `eval` sem tratamento.
+- A CSP (`conf/plataforma-for.conf`) só permite scripts do próprio domínio e do `www.gstatic.com`, usado pelos gráficos. Não coloque scripts no `index.html` nem recursos de outros sites.
+
 ### Mensagens e estilos
 
 - Os textos da interface ficam **no backend**, em `src/main/resources/properties/messages.properties` (acentos como `\uXXXX`), e podem ser sobrescritos por instituição. Use `Messages.get(chave)` para string e `Messages.getEditable(...)` para elemento editável.
@@ -170,10 +199,6 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 
 ## Problemas conhecidos
 
-O contexto da aplicação mudou de `/forpdi` para `/plataforma-for` (commits `2931d1c3` e `923cd178`), mas parte do repositório não acompanhou:
-
-- `frontend-web/conf/apache-forpdi.conf` e os exemplos de Apache do `README.md` ainda fazem proxy de `/forpdi`. Por isso, o frontend do `docker-compose.yml` não alcança a API.
-- O `README.md` cita `forpdi.war`; o arquivo gerado é `plataforma-for.war`.
-- O link de recuperação de senha é montado substituindo `forpdi/api/user/recover` na URL (`UserController`), trecho que não existe mais no caminho atual.
-
-Além disso, os Dockerfiles do `docker-compose.yml` clonam o `master` do GitHub: **alterações locais não entram nessas imagens.**
+- O histórico de monitoramento gravado por versões antigas tem os meses contados a partir de 0. Os registros novos usam 1 a 12.
+- Colaboradores podem registrar monitoramentos, incidentes e contingências de qualquer risco da instituição. É o comportamento previsto na tela.
+- Bootstrap 3 e Quill 1 têm alertas sem correção disponível. A `sanitizeHtml` e a CSP reduzem o risco.

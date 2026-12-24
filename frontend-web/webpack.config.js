@@ -33,7 +33,7 @@ module.exports = {
     },
     proxy: [{
       context: ['/plataforma-for'],
-      target: 'http://localhost:8080',
+      target: process.env.BACKEND || 'http://localhost:8080',
       secure: false,
     }],
   },
