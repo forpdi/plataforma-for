@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.forpdi.core.company.Company;
@@ -184,7 +185,7 @@ public class PolicyControllerTest {
 	}
 
 	@Test
-	public void historicoZeraOGrauSemRiscosEUsaOMesmoMes() {
+	public void historicoZeraOGrauSemRiscosEUsaOMesDeCadaGrafico() {
 		UnitBS bs = cenario.executarBS(UnitBS.class);
 		PlanRisk plano = bs.exists(massa.um(PlanRisk.class).getId(), PlanRisk.class);
 		bs.updateHistory(plano, true);
@@ -203,6 +204,7 @@ public class PolicyControllerTest {
 		assertEquals(0, mes.getQuantity());
 		MonitorHistory monitoramento = (MonitorHistory) cenario.dao().newCriteria(MonitorHistory.class).setMaxResults(1)
 				.uniqueResult();
-		assertEquals(mes.getMonth(), monitoramento.getMonth());
+		assertEquals("O gráfico de riscos conta de 1 a 12", LocalDate.now().getMonthValue(), mes.getMonth());
+		assertEquals("O de monitoramento, de 0 a 11", LocalDate.now().getMonthValue() - 1, monitoramento.getMonth());
 	}
 }

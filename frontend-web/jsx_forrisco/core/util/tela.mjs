@@ -41,6 +41,7 @@ const Modal = {
 	enviado: null,
 	hide() {},
 	alert(fechar) { fechar(); },
+	GraphHistory: () => null,
 	confirmCustom(confirmar) { confirmar(); },
 	uploadFile(...argumentos) { argumentos[6]({ data: Modal.enviado }); }
 };

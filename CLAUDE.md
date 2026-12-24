@@ -212,6 +212,6 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 
 ## Problemas conhecidos
 
-- O histórico de monitoramento gravado por versões antigas tem os meses contados a partir de 0. Os registros novos usam 1 a 12.
+- O histórico de monitoramento (`MonitorHistory`) conta os meses de 0 a 11, e o de riscos (`RiskHistory`), de 1 a 12. Cada gráfico espera o formato do seu.
 - Colaboradores podem registrar monitoramentos, incidentes e contingências de qualquer risco da instituição. É o comportamento previsto na tela.
 - Bootstrap 3 e Quill 1 têm alertas sem correção disponível. A `sanitizeHtml` e a CSP reduzem o risco.

@@ -297,6 +297,7 @@ public class UnitBS extends HibernateBusiness {
 		}
 		String[] states = { "em dia", "próximo a vencer", "atrasado" };
 		LocalDate today = LocalDate.now();
+		int month = today.getMonthValue() - 1; // o gráfico de monitoramento conta de 0 a 11, e o de riscos, de 1 a 12
 		for (Unit unit : this.listUnitsbyPlanRisk(plan).getList()) {
 			int[] quantities = new int[states.length];
 			Criteria criteria = this.dao.newCriteria(Risk.class)
@@ -311,7 +312,7 @@ public class UnitBS extends HibernateBusiness {
 			for (int i = 0; i < states.length; i++) {
 				criteria = this.dao.newCriteria(MonitorHistory.class)
 						.add(Restrictions.eq("deleted", false))
-						.add(Restrictions.eq("month", today.getMonthValue()))
+						.add(Restrictions.eq("month", month))
 						.add(Restrictions.eq("year", today.getYear()))
 						.add(Restrictions.eq("estado", states[i]))
 						.add(Restrictions.eq("unit", unit));
@@ -321,7 +322,7 @@ public class UnitBS extends HibernateBusiness {
 					history = new MonitorHistory();
 				}
 				history.setUnit(unit);
-				history.setMonth(today.getMonthValue());
+				history.setMonth(month);
 				history.setYear(today.getYear());
 				history.setQuantity(quantities[i]);
 				history.setEstado(states[i]);
