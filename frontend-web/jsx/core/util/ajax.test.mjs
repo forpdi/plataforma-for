@@ -12,7 +12,10 @@ explainErrors(jQuery);
 function mensagem(status, texto) {
 	jQuery.ajaxTransport("+*", () => ({ send: (cabecalhos, concluir) => concluir(status, "erro", { text: texto }), abort() {} }));
 	return new Promise((resolver, rejeitar) => jQuery.ajax({
-		url: "/", dataType: "json", success: rejeitar, error: xhr => resolver(xhr.responseJSON.message)
+		url: "/", dataType: "json", success: rejeitar, error: xhr => {
+			assert.deepEqual(JSON.parse(xhr.responseText), xhr.responseJSON);
+			resolver(xhr.responseJSON.message);
+		}
 	}));
 }
 
