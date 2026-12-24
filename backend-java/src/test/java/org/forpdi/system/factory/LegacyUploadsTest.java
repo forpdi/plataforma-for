@@ -30,6 +30,7 @@ import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
@@ -261,11 +262,28 @@ public class LegacyUploadsTest {
 	@Test
 	public void arquivoCitadoPorDuasInstituicoesNaoEhEntregue() throws Exception {
 		arquivo("levelinstance-5_0.pdf");
-		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf"); // o nível 5 não existe
 		anexo(b, bia, "/upload/levelinstance-5_0.pdf");
 		mover();
 		assertArrayEquals(new String[0], publica.list());
 		assertNull(arquivoDe(deA).getCompany());
+	}
+
+	/** A importação de um plano em outra instituição mantinha o endereço dos anexos do original. */
+	@Test
+	public void anexoDoPlanoFicaComAInstituicaoDoNivelEmQueFoiEnviado() throws Exception {
+		StructureLevelInstance nivel = new Massa(cenario, a, ana).um(StructureLevelInstance.class);
+		String nome = "levelinstance-" + nivel.getId() + "_0.pdf";
+		arquivo(nome);
+		Attachment deA = anexo(a, ana, "/upload/" + nome);
+		Attachment importado = anexo(b, bia, "/upload/" + nome, "ata.pdf", true);
+		List<String> avisos = avisos(this::mover);
+		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.contains(nome + " é da instituição " + a.getId())));
+		assertEquals(200, baixar("a.edu.br", ana, arquivoDe(deA)));
+		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(deA)));
+		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(importado)));
+		assertNull(arquivoDe(importado).getCompany());
+		assertFalse("O de A continua em uso", arquivoDe(deA).isDeleted());
 	}
 
 	/** O OwnerlessRecords já deu um registro a cada uma. */

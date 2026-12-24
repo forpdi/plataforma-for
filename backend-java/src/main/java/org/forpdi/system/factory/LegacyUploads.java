@@ -23,10 +23,13 @@ import java.util.stream.Collectors;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
 import org.forpdi.system.FileStorage;
 import org.hibernate.Session;
+import org.hibernate.criterion.Projections;
+import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
@@ -41,6 +44,8 @@ class LegacyUploads {
 
 	private static final Logger LOG = Logger.getLogger(LegacyUploads.class);
 	private static final Pattern LAST_SEGMENT = Pattern.compile("/([^/]+)$");
+	/** O nome que a tela dava ao anexo de um plano: o nível em que ele foi enviado e a posição. */
+	private static final Pattern LEVEL_FILE = Pattern.compile("^levelinstance-(\\d{1,18})_");
 	/** Arquivos por transação: uma para cada arquivo levaria minutos em instalações grandes. */
 	private static final int BATCH_SIZE = 200;
 	/** Como um servidor antigo podia gravar o nome no disco. Em US_ASCII, cada acento virava "?". */
@@ -204,7 +209,12 @@ class LegacyUploads {
 		for (LegacyFile file : found.values()) {
 			file.owners.addAll(owners.get(file.name));
 			file.owners.remove(null);
-			if (file.owners.size() > 1 && !file.isSeparated()) {
+			Long uploader = file.owners.size() > 1 ? this.uploaderOf(file.name) : null;
+			if (file.owners.contains(uploader)) {
+				LOG.warnf("O anexo antigo %s é da instituição %s. Ele não abrirá nas outras que o citam, %s, por importação de um"
+						+ " plano: envie o arquivo de novo nelas.", this.display(file.name), uploader, file.owners);
+				file.owners.retainAll(Set.of(uploader));
+			} else if (file.owners.size() > 1 && !file.isSeparated()) {
 				file.disputed = true;
 				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
 						file.owners.size());
@@ -239,6 +249,14 @@ class LegacyUploads {
 					+ " reinicie o sistema.", absent);
 		}
 		return doubtful.size();
+	}
+
+	/** @return a instituição do nível em que o anexo foi enviado, ou null se o nome não disser */
+	private Long uploaderOf(String name) {
+		Matcher level = LEVEL_FILE.matcher(name);
+		return level.find() ? (Long) this.dao.newCriteria(StructureLevelInstance.class).add(Restrictions.eq("id", Long.valueOf(level.group(1))))
+				.createAlias("plan", "plan").createAlias("plan.parent", "macro").setProjection(Projections.property("macro.company.id"))
+				.uniqueResult() : null;
 	}
 
 	/** Os nomes que o arquivo pode ter no disco e que existem na pasta, do mais novo ao mais antigo. */
@@ -422,18 +440,20 @@ class LegacyUploads {
 	 * nomes diferentes, inclusive excluídos, podem citar o mesmo arquivo: cada nome recebe uma cópia.
 	 */
 	private void link(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
-		Map<String, List<LegacyAttachment>> byName = new LinkedHashMap<>();
+		Company owner = file.owner(session);
+		Map<List<Object>, List<LegacyAttachment>> records = new LinkedHashMap<>();
 		for (LegacyAttachment attachment : file.attachments) {
-			byName.computeIfAbsent(attachment.name, name -> new ArrayList<>()).add(attachment);
+			boolean own = owner != null && owner.getId().equals(attachment.companyId);
+			records.computeIfAbsent(List.of(attachment.name, own), key -> new ArrayList<>()).add(attachment);
 		}
-		byName.forEach((name, attachments) -> {
+		records.forEach((key, attachments) -> {
 			Archive archive = new Archive();
-			archive.setName(name);
+			archive.setName((String) key.get(0));
 			archive.setStoredName(this.copy(file.name));
 			archive.setPublishedName(file.name);
 			archive.setOwnerSearched(true);
 			archive.setDeleted(attachments.stream().allMatch(attachment -> attachment.deleted));
-			archive.setCompany(file.owner(session));
+			archive.setCompany((Boolean) key.get(1) ? owner : null);
 			session.save(archive);
 			add(copies, file.name, archive.getId(), archive.getStoredName());
 			List<Long> ids = new ArrayList<>();

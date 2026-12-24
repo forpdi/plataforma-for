@@ -231,6 +231,7 @@ Na primeira inicialização:
 - Se uma instituição usava a estrutura de outra nos planos de metas, ela recebe a própria cópia. Isso é comum quando há mais de uma instituição, porque a tela antiga escolhia a estrutura de número 1 se só houvesse uma na lista. O log diz quais foram copiadas. Se a estrutura tiver cronogramas ou tabelas com linhas, elas eram compartilhadas e ficam nas duas: confira e exclua as que não forem da instituição.
 - Processos, estruturas e anexos sem instituição são associados à que os utiliza. **Um anexo que ninguém utiliza deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
 - Na versão antiga, quem enviava um anexo no ForRisco com o nome de um já existente recebia o existente, mesmo que fosse de outra instituição, e o próprio arquivo não era gravado. Cada instituição continua abrindo o que já abria, e o log diz quais são esses anexos: **confira o conteúdo em cada uma** e envie o arquivo certo se for preciso.
+- Os anexos de um plano importado de outra instituição só abrem na original. O log diz quais são.
 
 Confira também:
 
