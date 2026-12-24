@@ -17,6 +17,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import org.forpdi.planning.attribute.types.SelectPlan;
+import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.AttributeInstance;
@@ -36,6 +38,7 @@ import org.forpdi.system.ArchiveBS;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
@@ -217,6 +220,49 @@ public class BackupAndRestoreTest {
 		Resposta resposta = restaurar();
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertTrue(cenario.dao().newCriteria(ScheduleValues.class).add(Restrictions.eq("value", "de A")).list().isEmpty());
+	}
+
+	/** Os ids do arquivo são do sistema de origem. Aqui, eles podem ser de outra pessoa e de outro plano. */
+	@Test
+	public void idsGuardadosComoTextoSaoConvertidos() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("TableStructure.type", ResponsibleField.class.getCanonicalName())
+				.com("TableValues.value", ana.getId().toString());
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(StructureLevelInstance.class);
+		massa.um(TableValues.class);
+		Long plano = massa.um(Plan.class).getId();
+		massa.com("DocumentAttribute.type", SelectPlan.class.getCanonicalName()).com("DocumentAttribute.value", plano.toString())
+				.um(DocumentAttribute.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		byte[] backup = alterar(saida.toByteArray(), "TableValues.json",
+				json -> json.replaceAll("\"value\":\\s*\"" + ana.getId() + "\"", "\"value\":\"" + bia.getId() + "\""));
+
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(backup).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertNull("Ana não participa de B, e o id do arquivo é de outra pessoa", ultimo(TableValues.class).getValue());
+		Plan importado = ultimo(Plan.class);
+		assertTrue(importado.getId() > plano);
+		assertEquals(importado.getId().toString(), ultimo(DocumentAttribute.class).getValue());
+
+		cenario.vincular(ana, b, AccessLevels.COLABORATOR);
+		cenario.como(bia);
+		assertTrue(enviar(backup).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(ana.getId().toString(), ultimo(TableValues.class).getValue());
+
+		byte[] semPlano = alterar(backup, "DocumentAttribute.json",
+				json -> json.replaceAll("\"value\":\\s*\"" + plano + "\"", "\"value\":\"999\""));
+		assertTrue(enviar(semPlano).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertNull("Não aponta para um plano alheio", ultimo(DocumentAttribute.class).getValue());
+	}
+
+	private <E extends java.io.Serializable> E ultimo(Class<E> tipo) {
+		cenario.novaRequisicao();
+		return cenario.dao().findByCriteria(cenario.dao().newCriteria(tipo).addOrder(Order.desc("id")).setMaxResults(1), tipo)
+				.get(0);
 	}
 
 	private static byte[] alterar(byte[] backup, String nome, UnaryOperator<String> alteracao) throws IOException {

@@ -25,6 +25,7 @@ import org.forpdi.planning.attribute.AggregateIndicator;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.SelectPlan;
 import org.forpdi.planning.document.Document;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.document.DocumentBS;
@@ -448,6 +449,10 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 				for (final TableValues tableValue : tableValues) {
 					tableValue.setExportTableInstanceId(tableValue.getTableInstance().getId());
 					tableValue.setExportTableStructureId(tableValue.getTableStructure().getId());
+					if (isResponsible(tableValue.getTableStructure()) && isId(tableValue.getValue())) {
+						final User user = this.userBS.existsByUser(Long.valueOf(tableValue.getValue()));
+						tableValue.setExportResponsibleMail(user == null ? null : user.getEmail());
+					}
 					tableValue.setTableInstance(null);
 					tableValue.setTableStructure(null);
 				}
@@ -625,6 +630,13 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					session.persist(plan);
 					plans.put(oldId, plan);
 				});
+			}
+			// O campo "plano de metas" guarda o id do plano, que aqui é outro.
+			for (final DocumentAttribute attribute : documentAttributes.values()) {
+				if (SelectPlan.class.getCanonicalName().equals(attribute.getType())) {
+					final Plan plan = isId(attribute.getValue()) ? plans.get(Long.valueOf(attribute.getValue())) : null;
+					attribute.setValue(plan == null ? null : plan.getId().toString());
+				}
 			}
 
 			// Importando os detalhes dos planos
@@ -892,6 +904,11 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					tableValue.setId(null);
 					tableValue.setTableInstance(tableInstances.get(tableValue.getExportTableInstanceId()));
 					tableValue.setTableStructure(tableStructures.get(tableValue.getExportTableStructureId()));
+					if (isResponsible(tableValue.getTableStructure())) {
+						final User user = this.memberByEmail(tableValue.getExportResponsibleMail());
+						tableValue.setValue(user == null ? null : user.getId().toString());
+						tableValue.setValueAsNumber(null);
+					}
 					session.persist(tableValue);
 				});
 			}
@@ -947,6 +964,14 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	}
 
 	/** Os registros importados só podem apontar para quem participa da instituição de destino. */
+	private static boolean isId(String value) {
+		return value != null && value.matches("\\d{1,18}");
+	}
+
+	private static boolean isResponsible(TableStructure column) {
+		return column != null && ResponsibleField.class.getCanonicalName().equals(column.getType());
+	}
+
 	private User memberByEmail(String email) {
 		User user = email == null ? null : this.userBS.existsByEmail(email);
 		return user == null ? null : this.userBS.existsByUser(user.getId());

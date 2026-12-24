@@ -39,6 +39,10 @@ public class TableValues extends SimpleLogicalDeletableEntity{
 
 	@Transient
 	private Long exportTableInstanceId;
+
+	/** E-mail da pessoa indicada em uma coluna de responsável: o id só vale no sistema de origem. */
+	@Transient
+	private String exportResponsibleMail;
 	
 	
 	public String getValue() {
@@ -95,5 +99,12 @@ public class TableValues extends SimpleLogicalDeletableEntity{
 	public void setExportTableInstanceId(Long exportTableInstanceId) {
 		this.exportTableInstanceId = exportTableInstanceId;
 	}
-	
+
+	public String getExportResponsibleMail() {
+		return exportResponsibleMail;
+	}
+
+	public void setExportResponsibleMail(String exportResponsibleMail) {
+		this.exportResponsibleMail = exportResponsibleMail;
+	}
 }
