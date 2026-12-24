@@ -515,7 +515,7 @@ export default React.createClass({
 							} else {
 								if (this.state.risklevelModel) {
 									if (this.state.risklevelModel.data[k]) {
-										if (valor == this.state.risklevelModel.data[k]['level']) {
+										if (valor == this.state.risklevelModel.data[k]['level'].trim()) {
 											switch (this.state.risklevelModel.data[k]['color']) {
 												case 0: classe = "Vermelho"; break;
 												case 1: classe = "Marron"; break;

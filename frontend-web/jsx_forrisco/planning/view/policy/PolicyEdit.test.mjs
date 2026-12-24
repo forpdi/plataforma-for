@@ -54,6 +54,16 @@ test("espaços em volta dos nomes não chegam à matriz", async () => {
 	assert.deepEqual(enviado.risk_level[0], ["Baixo", "Moderado", "Alto"]);
 });
 
+test("a matriz de uma política antiga, com espaços nos nomes, abre com a cor de cada grau", async () => {
+	const tela = await abrir("jsx_forrisco/planning/view/policy/PolicyEdit.jsx", {
+		location: { pathname: "/x" }, params: { policyId: 1 }, route: {}
+	}, ["VerticalInput", "HorizontalInput"]);
+	tela.store("Policy").responder("findpolicy", { data: { ...POLITICA, matrix: POLITICA.matrix.replaceAll("]", "] ") } });
+	tela.store("Policy").responder("retrieverisklevel", { data: GRAUS.map(grau => ({ ...grau, level: grau.level + " " })) });
+	assert.deepEqual([...tela.elemento.querySelectorAll(".Quadro")].map(celula => celula.className.split(" ")[0]),
+		["Verde", "Vermelho", "Amarelo", "Vermelho"]);
+});
+
 test("excluir um grau esconde a matriz, para que as células dele sejam escolhidas de novo", async () => {
 	const { campo, tela } = await editar();
 	assert.ok(campo("[0,1]"));
