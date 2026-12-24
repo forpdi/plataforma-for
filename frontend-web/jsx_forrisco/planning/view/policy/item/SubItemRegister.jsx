@@ -115,6 +115,7 @@ export default React.createClass({
 								description:subitem.description,
 								isText:  subitem.isText,
 								type: subitem.isText ? AttributeTypes.TEXT_AREA_FIELD : AttributeTypes.ATTACHMENT_FIELD,
+								fileLink: subitem.fileLink,
 								edit: false
 							});
 						}
@@ -149,6 +150,7 @@ export default React.createClass({
 							description: model.data[i].description,
 							isText:  model.data[i].isText,
 							type: model.data[i].isText? AttributeTypes.TEXT_AREA_FIELD : AttributeTypes.ATTACHMENT_FIELD,
+							fileLink: model.data[i].fileLink,
 							value: model.data[i].description,
 							label: model.data[i].name,
 							edit: false
@@ -373,6 +375,7 @@ export default React.createClass({
 				fieldsubitem.value= item.value,
 				fieldsubitem.description= item.description,
 				fieldsubitem.isText= item.isText,
+				fieldsubitem.fileLink= item.fileLink,
 				fieldsubitem.edit=false
 			}
 		})

@@ -96,3 +96,19 @@ test("a edição de conta de outra instituição só mostra o e-mail e o nível 
 	assert.match(tela, /model && model\.restricted \? fields\.filter\(\(\{ name \}\) => name == "email" \|\| name == "accessLevel"\) : fields/);
 	assert.match(tela, /if \(!this\.state\.model\.restricted\) \{/);
 });
+
+test("editar um item ou subitem reenvia o link do anexo, que o servidor apagaria", () => {
+	for (const tela of ["ItemRegister", "SubItemRegister"]) {
+		const texto = readFileSync("jsx_forrisco/planning/view/policy/item/" + tela + ".jsx", "utf8");
+		const carregados = texto.match(/fields\.push\(\{[^}]*\}\)/g).filter(campo => /isText:/.test(campo));
+		assert.equal(carregados.length, 2, tela);
+		for (const campo of carregados) {
+			assert.match(campo, /fileLink: .*\.fileLink/, tela);
+		}
+		assert.match(texto, /setItem\(index,\s*item\)\s*\{[^}]*\.fileLink\s*=\s*item\.fileLink/, tela);
+	}
+	for (const tela of ["EditPlanRiskItem", "subitem/EditPlanRiskSubItem"]) {
+		assert.match(readFileSync("jsx_forrisco/planning/view/plan/item/" + tela + ".jsx", "utf8"),
+			/submitFields\.push\(\{[^}]*fileLink: field\.fileLink/, tela);
+	}
+});
