@@ -1,0 +1,71 @@
+/* Open Sans 5.2.7 (@fontsource/open-sans), licença SIL OFL 1.1. Servida daqui para não depender do Google. */
+@font-face {
+	font-family: "Open Sans";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 300;
+	src: url("../fonts/open-sans/open-sans-latin-300-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: italic;
+	font-display: swap;
+	font-weight: 300;
+	src: url("../fonts/open-sans/open-sans-latin-300-italic.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 400;
+	src: url("../fonts/open-sans/open-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: italic;
+	font-display: swap;
+	font-weight: 400;
+	src: url("../fonts/open-sans/open-sans-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 600;
+	src: url("../fonts/open-sans/open-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: italic;
+	font-display: swap;
+	font-weight: 600;
+	src: url("../fonts/open-sans/open-sans-latin-600-italic.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 700;
+	src: url("../fonts/open-sans/open-sans-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: italic;
+	font-display: swap;
+	font-weight: 700;
+	src: url("../fonts/open-sans/open-sans-latin-700-italic.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: normal;
+	font-display: swap;
+	font-weight: 800;
+	src: url("../fonts/open-sans/open-sans-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Open Sans";
+	font-style: italic;
+	font-display: swap;
+	font-weight: 800;
+	src: url("../fonts/open-sans/open-sans-latin-800-italic.woff2") format("woff2");
+}

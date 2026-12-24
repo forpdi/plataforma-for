@@ -1,4 +1,6 @@
 
+import "forpdi/jsx/core/globals.js";
+import "forpdi/css/open-sans.css";
 import "forpdi/css/animate.css";
 import "forpdi/css/html5-boilerplate/normalize.css";
 require("forpdi/css/html5-boilerplate/main.css");
