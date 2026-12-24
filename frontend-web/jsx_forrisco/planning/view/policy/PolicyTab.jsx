@@ -1,5 +1,6 @@
+
 import React from 'react';
-import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.js";
 import {Link} from 'react-router';
 import _ from 'underscore';
 import moment from 'moment';

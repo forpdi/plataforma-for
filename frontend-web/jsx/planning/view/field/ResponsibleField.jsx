@@ -45,7 +45,7 @@ export default React.createClass({
 				}
 			} else {
 				return(
-					<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html:Messages.get("label.userNoRegistered")}}/></div>
+					<div><span className="pdi-normal-text">{Messages.get("label.userNoRegistered")}</span></div>
 				);
 			}
 		} else {

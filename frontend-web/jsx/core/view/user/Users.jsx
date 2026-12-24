@@ -527,12 +527,12 @@ export default React.createClass({
 					  		);
 					  	}else{
 					  		var errorTag = document.getElementById("upload-error-span");
-		      				errorTag.innerHTML = Messages.get("label.fileNoCsv");
+		      				errorTag.textContent = Messages.get("label.fileNoCsv");
 					  	}
 			      	};
 		      	}else{
 		      		var errorTag = document.getElementById("upload-error-span");
-		      		errorTag.innerHTML = Messages.get("label.fileExtCsv");
+		      		errorTag.textContent = Messages.get("label.fileExtCsv");
 		      	}
 			}
 		);
@@ -548,8 +548,8 @@ export default React.createClass({
 
 			if(document.getElementById("checkbox-"+i).checked && !document.getElementById("checkbox-"+i).disabled){
 
-				var name = document.getElementById("user-name-"+i).innerHTML;
-				var email = document.getElementById("user-email-"+i).innerHTML;
+				var name = document.getElementById("user-name-"+i).textContent;
+				var email = document.getElementById("user-email-"+i).textContent;
 				var accessLevel = document.getElementById("user-accesLevel-"+i).value;
 
 				nameList.push(name.trim());
@@ -599,7 +599,7 @@ export default React.createClass({
 		this.setState({
 			countSelectedUsers: countSelected
 		});
-		document.getElementById("qntdSelectedUsers").innerHTML = countSelected;
+		document.getElementById("qntdSelectedUsers").textContent = countSelected;
 	},
 
 	onCheck(idy){
@@ -614,7 +614,7 @@ export default React.createClass({
 		this.setState({
 			countSelectedUsers: countSelected
 		});
-		document.getElementById("qntdSelectedUsers").innerHTML = countSelected;
+		document.getElementById("qntdSelectedUsers").textContent = countSelected;
 		//console.log(countSelected);
 
 		for(i=0; i<this.state.usersToImport.length; i++){

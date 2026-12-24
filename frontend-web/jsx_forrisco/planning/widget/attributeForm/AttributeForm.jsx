@@ -47,7 +47,7 @@ var VerticalForm =  React.createClass({
 	cancelWrapper(evt) {
 		for (var i = 0; i < this.props.fields.length; i++) {
 			if (this.refs[this.props.fields[i].name])
-				this.refs[this.props.fields[i].name].refs.formAlertError.innerHTML = "";
+				this.refs[this.props.fields[i].name].refs.formAlertError.textContent = "";
 		}
 		evt.preventDefault();
 		if (typeof this.props.onCancel === 'function') {
@@ -114,7 +114,7 @@ var VerticalForm =  React.createClass({
 			this.props.fields.map((field,idx) => {
 				fieldName = field.name;
 				if (me.refs[fieldName] != undefined)
-					me.refs[fieldName].refs.formAlertError.innerHTML = "";
+					me.refs[fieldName].refs.formAlertError.textContent = "";
 			})
 		}
 	},

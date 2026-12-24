@@ -682,7 +682,7 @@ var Modal = {
 		ReactDOM.render((
 			<FileUploadModal title={title} message={msg} type={fileType}/>
 		),this.$el);
-		document.getElementById('upload-error-span').innerHTML = "";
+		document.getElementById('upload-error-span').textContent = "";
 		this.show();
 
 		var uploadOptions = {
@@ -721,10 +721,10 @@ var Modal = {
 			},
 			fail: function (evt,opts) {
 				if(typeViolation){
-					document.getElementById('upload-error-span').innerHTML =
-					"O formato "+format+" não é válido.<br>"+(validSamples ? Messages.get("label.examplesValidFormats") + ": "+validSamples : "");
+					document.getElementById('upload-error-span').textContent =
+					"O formato "+format+" não é válido. "+(validSamples ? Messages.get("label.examplesValidFormats") + ": "+validSamples : "");
 				} else if (sizeExceeded){
-					document.getElementById('upload-error-span').innerHTML =
+					document.getElementById('upload-error-span').textContent =
 					"Tamanho máximo excedido, o tamanho máximo é "+maxSize/10e5 +"MB";
 				} else if (typeof onFailure == 'function') {
 	            	onFailure.call(me,opts.jqXHR.responseJSON);

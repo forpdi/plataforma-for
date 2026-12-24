@@ -1,5 +1,6 @@
+
 import React from 'react';
-import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.js";
 import {Link} from 'react-router';
 import _ from 'underscore';
 import moment from 'moment';
@@ -180,7 +181,7 @@ export default React.createClass({
 		var begin = this.refs.planMacroEditForm.refs["begin"].props.fieldDef.value.split(" ");
 		begin = moment(begin,"DD/MM/YYYY").toDate();
 		if(begin== null){
-			this.refs.planMacroEditForm.refs.begin.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.planMacroEditForm.refs.begin.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.planMacroEditForm.refs.begin.refs["field-begin"].refs.input.refs.input.className += " borderError";
 			dataError = true;
 			boolMsg = true;
@@ -188,7 +189,7 @@ export default React.createClass({
 			data.begin = begin.getDate()+"/"+(begin.getMonth()+1)+"/"+begin.getFullYear();
 			if(this.refs.planMacroEditForm.refs.begin.refs["field-begin"].refs.input.refs.input.className && this.refs.planMacroEditForm.refs.begin.refs["field-begin"].refs.input.refs.input.className.indexOf('borderError')){
 				this.refs.planMacroEditForm.refs.begin.refs["field-begin"].refs.input.refs.input.className = "form-control";
-				this.refs.planMacroEditForm.refs.begin.refs.formAlertError.innerHTML = "";
+				this.refs.planMacroEditForm.refs.begin.refs.formAlertError.textContent = "";
 			}
 
 		}
@@ -196,14 +197,14 @@ export default React.createClass({
 		var end = this.refs.planMacroEditForm.refs["end"].props.fieldDef.value.split(" ");
 		end = moment(end,"DD/MM/YYYY").toDate();
 		if(end== null){
-			this.refs.planMacroEditForm.refs.end.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.planMacroEditForm.refs.end.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className += " borderError";
 			dataError = true;
 			boolMsg = true;
 		}else{
 			if(this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className && this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className.indexOf('borderError')){
 				this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className = "form-control";
-				this.refs.planMacroEditForm.refs.end.refs.formAlertError.innerHTML = "";
+				this.refs.planMacroEditForm.refs.end.refs.formAlertError.textContent = "";
 			}
 			data.end = end.getDate()+"/"+(end.getMonth()+1)+"/"+end.getFullYear();
 
@@ -215,22 +216,22 @@ export default React.createClass({
 			difference = valDateFinal - valDateBegin;
 		}
 		if (!dataError && begin.getTime() == end.getTime()) {
-			this.refs.planMacroEditForm.refs.end.refs.formAlertError.innerHTML = Messages.get("label.endDateMustBeAfterBeginDate");
+			this.refs.planMacroEditForm.refs.end.refs.formAlertError.textContent = Messages.get("label.endDateMustBeAfterBeginDate");
 			this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className += " borderError";
 			boolMsg = true;
 		} else if (!dataError && difference < 86400000) {
-			this.refs.planMacroEditForm.refs.end.refs.formAlertError.innerHTML = Message.get("label.endDateMustBeAfterBeginDate");
+			this.refs.planMacroEditForm.refs.end.refs.formAlertError.textContent = Message.get("label.endDateMustBeAfterBeginDate");
 			this.refs.planMacroEditForm.refs.end.refs["field-end"].refs.input.refs.input.className += " borderError";
 			boolMsg = true;
 		}
 		if(data.name == "" ||  !!data.name.match(/^(\s)+$/) ){
 			boolMsg = true;
-			this.refs.planMacroEditForm.refs.name.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.planMacroEditForm.refs.name.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.planMacroEditForm.refs.name.refs["field-name"].className += " borderError";
 		}else{
 			if(this.refs.planMacroEditForm.refs.name.refs["field-name"].className && this.refs.planMacroEditForm.refs.name.refs["field-name"].className.indexOf('borderError')){
 				this.refs.planMacroEditForm.refs.name.refs["field-name"].className = "form-control";
-				this.refs.planMacroEditForm.refs.name.refs.formAlertError.innerHTML = "";
+				this.refs.planMacroEditForm.refs.name.refs.formAlertError.textContent = "";
 			}
 		}
 

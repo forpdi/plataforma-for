@@ -1,4 +1,5 @@
 import React from "react";
+import { safeUrl } from "forpdi/jsx/core/util/Html.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText';
@@ -204,7 +205,7 @@ export default React.createClass({
 							{this.props.field.isText ?
 								$(this.props.field.description).text()
 								:
-								<a target="_blank" rel="noopener noreferrer" href={this.props.field.fileLink}>
+								<a target="_blank" rel="noopener noreferrer" href={safeUrl(this.props.field.fileLink)}>
 									{this.props.field.description}
 								</a>
 							}

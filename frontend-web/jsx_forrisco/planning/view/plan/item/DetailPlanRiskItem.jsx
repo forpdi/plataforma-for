@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml, safeUrl } from "forpdi/jsx/core/util/Html.js";
 import {Link} from "react-router";
 import _ from "underscore";
 
@@ -239,7 +240,7 @@ export default React.createClass({
 											<label className="fpdi-text-label"> {field.fieldName} </label>
 
 											<div key={key}>
-												<span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: field.fieldContent}}/>
+												<span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: sanitizeHtml(field.fieldContent)}}/>
 											</div>
 										</div>
 									)
@@ -254,7 +255,7 @@ export default React.createClass({
 													<tr>
 														<td className="fdpi-table-cell">
 															<a target="_blank" rel="noopener noreferrer"
-															   href={field.fileLink}>
+															   href={safeUrl(field.fileLink)}>
 																{field.fieldContent}
 															</a>
 														</td>

@@ -84,6 +84,8 @@ Numeral.language('pt-br', require("numeral/languages/pt-br.js"));
 Numeral.language("pt-br");
 
 Toastr.options.positionClass = "toast-top-full-width";
+// As mensagens podem trazer nomes digitados pelos usuários.
+Toastr.options.escapeHtml = true;
 Toastr.options.timeOut = 4000;
 Toastr.options.extendedTimeOut = 8000;
 

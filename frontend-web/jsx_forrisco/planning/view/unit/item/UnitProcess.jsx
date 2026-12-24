@@ -1,4 +1,5 @@
 import React from "react";
+import { safeUrl } from "forpdi/jsx/core/util/Html.js";
 import _ from "underscore";
 import ReactTable from 'react-table';
 import { Button } from 'react-bootstrap';
@@ -514,7 +515,7 @@ export default React.createClass({
 			Cell: props => {
 				return props.value.fileName !== undefined
 					?
-					<a target="_blank" rel="noopener noreferrer" href={props.value.fileLink}>
+					<a target="_blank" rel="noopener noreferrer" href={safeUrl(props.value.fileLink)}>
 						{props.value.fileName}
 					</a>
 					: props.value

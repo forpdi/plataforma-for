@@ -82,12 +82,11 @@ export default React.createClass({
 
 	emptyValidation(isDate, formAlertError){
 		if(isDate){
-			eval("this.refs." + formAlertError + ".innerHTML = ''");
+			this.refs[formAlertError].textContent = "";
 		}else{
 			if(this.refs[this.ref].value != ""){
 				this.refs[this.ref].className = "budget-field-table";
-				//Faz com que a string concatenada se torne código javascript
-				eval("this.refs." + formAlertError + ".innerHTML = ''");
+				this.refs[formAlertError].textContent = "";
 			}
 		}
 	},

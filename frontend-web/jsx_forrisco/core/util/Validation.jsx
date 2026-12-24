@@ -8,11 +8,11 @@ var Validate = {
 		if (data.refs['edit-input'] != undefined) {
 			if (data.refs['edit-input'].value.trim() != "") {
 				data.refs['edit-input'].className = "form-control";
-				data.refs['formAlertError-edit-input'].innerHTML = "";
+				data.refs['formAlertError-edit-input'].textContent = "";
 				editFunc(data.refs['edit-input'].value, idx);
 				return true;
 			} else {
-				data.refs['formAlertError-edit-input'].innerHTML = Messages.get("label.thisFieldMustBeFilled");
+				data.refs['formAlertError-edit-input'].textContent = Messages.get("label.thisFieldMustBeFilled");
 				data.refs['edit-input'].className = "form-control borderError";
 				return false;
 			}
@@ -25,7 +25,7 @@ var Validate = {
 
 	validateSectionTitle: function (data, dataTitle) {
 		if (data.value.trim() == "") {
-			dataTitle.innerHTML = Messages.get("label.thisFieldMustBeFilled");
+			dataTitle.textContent = Messages.get("label.thisFieldMustBeFilled");
 			data.className = "form-control borderError";
 			return true
 
@@ -40,13 +40,13 @@ var Validate = {
 
 		//nome em branco
 		if (data.name == "" || !!data.name.match(/^(\s)+$/)) {
-			refs['ref-0'].refs['formAlertError'].innerHTML = Messages.get("label.error.fieldEmpty");
+			refs['ref-0'].refs['formAlertError'].textContent = Messages.get("label.error.fieldEmpty");
 			refs['ref-0'].refs['field-name'].className += " borderError";
 			msg = Messages.get("label.form.error");
 		} else {
 			if (refs['ref-0'].refs['field-name'].className) {
 				refs['ref-0'].refs['field-name'].className = "form-control";
-				refs['ref-0'].refs['formAlertError'].innerHTML = "";
+				refs['ref-0'].refs['formAlertError'].textContent = "";
 			}
 		}
 
@@ -66,7 +66,7 @@ var Validate = {
 				validityBeginInput.className += ' borderError';
 				validityEndInput.className += ' borderError';
 				var errorElement = refs['risk-vigencia-begin'].refs['formAlertError'];
-				errorElement.innerHTML = 'Data de início superior à data de término';
+				errorElement.textContent = 'Data de início superior à data de término';
 				msg = "A data de início do prazo de vigência não deve ser superior à data de término";
 			} else {
 				refs['risk-vigencia-begin']
@@ -85,7 +85,7 @@ var Validate = {
 				.refs['input'];
 			validityInputEmpty.className += ' borderError';
 			var errorElementEmpty = refs[nameRefValidityEmpty].refs['formAlertError'];
-			errorElementEmpty.innerHTML = 'A data deve ser preenchida';
+			errorElementEmpty.textContent = 'A data deve ser preenchida';
 			msg = "Não é permitido preencher somente uma das datas do prazo de vigência";
 		}
 
@@ -96,13 +96,13 @@ var Validate = {
 			var color = refs[grau + '-1'];
 
 			if (data.risk_level[1][i] == -1) {
-				color.refs['formAlertError'].innerHTML = Messages.get("label.error.fieldEmpty");
+				color.refs['formAlertError'].textContent = Messages.get("label.error.fieldEmpty");
 				color.refs['field-risk_cor_' + (i + 1)].className += " borderError";
 				msg = Messages.get("label.form.error");
 			} else {
 				if (color) {
 					color.refs['field-risk_cor_' + (i + 1)].className = "form-control-h"
-					color.refs['formAlertError'].innerHTML = ""
+					color.refs['formAlertError'].textContent = ""
 					if (data.risk_level[0][i] == "" || (data.risk_level[0][i] && !!data.risk_level[0][i].match(/^(\s)+$/))) {
 						color.refs['formAlertError'].innerHTML = "<br/>"
 					}
@@ -110,13 +110,13 @@ var Validate = {
 			}
 
 			if (data.risk_level[0][i] == "" || (data.risk_level[0][i] && !!data.risk_level[0][i].match(/^(\s)+$/))) {
-				risklevel.refs['formAlertError'].innerHTML = Messages.get("label.error.fieldEmpty");
+				risklevel.refs['formAlertError'].textContent = Messages.get("label.error.fieldEmpty");
 				risklevel.refs['field-risk_level_' + (i + 1)].className += " borderError";
 				msg = Messages.get("label.form.error");
 			} else {
 				if (risklevel) {
 					risklevel.refs['field-risk_level_' + (i + 1)].className = "form-control-h"
-					risklevel.refs['formAlertError'].innerHTML = ""
+					risklevel.refs['formAlertError'].textContent = ""
 					if (data.risk_level[1][i] == -1) {
 						risklevel.refs['formAlertError'].innerHTML = "<br/>"
 					}
@@ -149,7 +149,7 @@ var Validate = {
 
 		//linha e coluna em branco
 		if (data.nline == "") {
-			refs['numero-linha'].refs['formAlertError'].innerHTML = Messages.get("label.error.fieldEmpty");
+			refs['numero-linha'].refs['formAlertError'].textContent = Messages.get("label.error.fieldEmpty");
 			refs['numero-linha'].refs['field-nline'].className += " borderError";
 			msg = Messages.get("label.form.error");
 		} else {
@@ -159,7 +159,7 @@ var Validate = {
 
 
 		if (data.ncolumn == "") {
-			refs['numero-coluna'].refs['formAlertError'].innerHTML = Messages.get("label.error.fieldEmpty");
+			refs['numero-coluna'].refs['formAlertError'].textContent = Messages.get("label.error.fieldEmpty");
 			refs['numero-coluna'].refs['field-ncolumn'].className += " borderError";
 			msg = Messages.get("label.form.error");
 		} else {
@@ -268,28 +268,28 @@ var Validate = {
 		var errorField = false;
 
 		newfield['newfield-name'].className = "form-control";
-		newfield['formAlertErrorName'].innerHTML = "";
+		newfield['formAlertErrorName'].textContent = "";
 
 		newfield['newfield-type'].className = "form-control";
-		newfield['formAlertErrorType'].innerHTML = "";
+		newfield['formAlertErrorType'].textContent = "";
 
 		if (name.isEmpty() || type.isEmpty()) {
 			if (newfield['newfield-name'].value.trim() == "") {
 				newfield['newfield-name'].className += " borderError";
-				newfield['formAlertErrorName'].innerHTML = Messages.get("label.alert.fieldEmpty");
+				newfield['formAlertErrorName'].textContent = Messages.get("label.alert.fieldEmpty");
 				errorField = true;
 			} else {
 				//newfield['newfield-name'].className = "form-control";
-				//newfield['formAlertErrorName'].innerHTML = "";
+				//newfield['formAlertErrorName'].textContent = "";
 			}
 
 			if (newfield['newfield-type'].value.trim() == "") {
 				newfield['newfield-type'].className += " borderError";
-				newfield['formAlertErrorType'].innerHTML = Messages.get("label.alert.fieldEmpty");
+				newfield['formAlertErrorType'].textContent = Messages.get("label.alert.fieldEmpty");
 				errorField = true;
 			} else {
 				//newfield['newfield-type'].className = "form-control";
-				//newfield['formAlertErrorType'].innerHTML = "";
+				//newfield['formAlertErrorType'].textContent = "";
 			}
 		}
 
@@ -311,12 +311,12 @@ var Validate = {
 		var errorField = false;
 
 		newfield['newfield-type'].className = "form-control";
-		newfield['formAlertErrorType'].innerHTML = "";
+		newfield['formAlertErrorType'].textContent = "";
 
 		if (type.isEmpty()) {
 			if (newfield['newfield-type'].value.trim() == "") {
 				newfield['newfield-type'].className += " borderError";
-				newfield['formAlertErrorType'].innerHTML = Messages.get("label.alert.fieldEmpty");
+				newfield['formAlertErrorType'].textContent = Messages.get("label.alert.fieldEmpty");
 				errorField = true;
 			}
 		}
@@ -338,11 +338,11 @@ var Validate = {
 		if (titulo.isEmpty()) {
 			if (newfield['field-description'].value.trim() == "") {
 				newfield['field-description'].className = "form-control borderError";
-				//newfield['field-description'].innerHTML = Messages.get("label.alert.fieldEmpty");
+				//newfield['field-description'].textContent = Messages.get("label.alert.fieldEmpty");
 				errorField = true;
 			} else {
 				newfield['field-description'].className = "form-control";
-				//newfield['formAlertErrorTitulo'].innerHTML = "";
+				//newfield['formAlertErrorTitulo'].textContent = "";
 			}
 		}
 
@@ -368,29 +368,29 @@ var Validate = {
 		if (name.refs["field-name"].value != null) {
 			if (name.refs["field-name"].value == "") {
 				name.refs["field-name"].className += " borderError"
-				name.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldEmpty");
+				name.refs["formAlertError"].textContent = Messages.get("label.alert.fieldEmpty");
 				if (msg == "") { msg = "Nome precisa estar preenchido." }
 			} else {
 				name.refs["field-name"].className = "form-control"
-				name.refs["formAlertError"].innerHTML = ""
+				name.refs["formAlertError"].textContent = ""
 			}
 		}
 
 		//if(user.refs["field-user"].value != null){
 		if (user.refs["field-user"].state.value == null || user.refs["field-user"].state.value == "") {
 			user.refs["field-user"].className += " borderError"
-			user.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+			user.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 			if (msg == "") { msg = "Usuário precisa estar preenchido." }
 		} else {
 			user.refs["field-user"].className = "form-control"
-			user.refs["formAlertError"].innerHTML = ""
+			user.refs["formAlertError"].textContent = ""
 		}
 		//}
 
 		if (probability.refs["field-probability"] != null) {
 			if (probability.refs["field-probability"].value == "") {
 				probability.refs["field-probability"].className += " borderError"
-				probability.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldEmpty");
+				probability.refs["formAlertError"].textContent = Messages.get("label.alert.fieldEmpty");
 				if (msg == "") { msg = "A probabilidade precisa estar selecionada." }
 			} else {
 				probability.refs["field-probability"].className = "form-control"
@@ -401,7 +401,7 @@ var Validate = {
 		if (impact.refs["field-impact"] != null) {
 			if (impact.refs["field-impact"].value == "") {
 				impact.refs["field-impact"].className += " borderError"
-				impact.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+				impact.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 				if (msg == "") { msg = "O impacto precisa estar selecionado." }
 			} else {
 				impact.refs["field-impact"].className = "form-control"
@@ -412,7 +412,7 @@ var Validate = {
 		if (periodicity.refs["field-periodicity"] != null) {
 			if (periodicity.refs["field-periodicity"].value == "") {
 				periodicity.refs["field-periodicity"].className += " borderError"
-				periodicity.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+				periodicity.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 				if (msg == "") { msg = "A periodicidade precisa estar selecionada." }
 			} else {
 				periodicity.refs["field-periodicity"].className = "form-control"
@@ -423,7 +423,7 @@ var Validate = {
 		if (tipology.refs["field-tipology"] != null) {
 			if (tipology.refs["field-tipology"].value == "") {
 				tipology.refs["field-tipology"].className += " borderError"
-				tipology.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+				tipology.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 				if (msg == "") { msg = "A tipologia precisa estar selecionada." }
 			} else {
 				tipology.refs["field-tipology"].className = "form-control"
@@ -434,7 +434,7 @@ var Validate = {
 		if (type.refs["field-type"] != null) {
 			if (type.refs["field-type"].value == "") {
 				type.refs["field-type"].className += " borderError"
-				type.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+				type.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 				if (msg == "") { msg = "O tipo precisa estar selecionado." }
 			} else {
 				type.refs["field-type"].className = "form-control"
@@ -445,11 +445,11 @@ var Validate = {
 		// if(tipology.refs["field-tipology"] != null){
 		// 	if(tipology.refs["field-tipology"].value==""){
 		// 		tipology.refs["field-tipology"].className +=" borderError"
-		// 		tipology.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+		// 		tipology.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 		// 		if(msg==""){msg="A tipologia precisa estar selecionada."}
 		// 	}else{
 		// 		tipology.refs["field-tipology"].className="form-control"
-		// 		tipology.refs["formAlertError"].innerHTML = ""
+		// 		tipology.refs["formAlertError"].textContent = ""
 		// 	}
 		// }
 
@@ -462,7 +462,7 @@ var Validate = {
 			if (process != null) {
 				if (process.refs["field-process_" + (i)].value == "") {
 					process.refs["field-process_" + (i)].className += " borderError"
-					process.refs["formAlertError"].innerHTML = Messages.get("label.alert.fieldNotselected");
+					process.refs["formAlertError"].textContent = Messages.get("label.alert.fieldNotselected");
 					if (msg == "") { msg = "O processo precisa estar selecionado." }
 				} else {
 					process.refs["field-process_" + (i)].className = "form-control-h"
@@ -470,23 +470,23 @@ var Validate = {
 					if (activity.refs["field-activity_" + (i)].value == "") {
 						process.refs["formAlertError"].innerHTML = "</br>"
 					} else {
-						process.refs["formAlertError"].innerHTML = ""
+						process.refs["formAlertError"].textContent = ""
 					}
 				}
 			}
 			if (activity != null) {
 				if (activity.refs["field-activity_" + (i)].value == "") {
 					activity.refs["field-activity_" + (i)].className += " borderError"
-					activity.refs["formAlertError"].innerHTML = Messages.get("label.error.fieldEmpty");
+					activity.refs["formAlertError"].textContent = Messages.get("label.error.fieldEmpty");
 					if (msg == "") { msg = "Aa tividade precisa estar preenchida." }
 				} else {
 					activity.refs["field-activity_" + (i)].className = "form-control-h"
-					activity.refs["formAlertError"].innerHTML = ""
+					activity.refs["formAlertError"].textContent = ""
 
 					if (process.refs["field-process_" + (i)].value == "") {
 						activity.refs["formAlertError"].innerHTML = "</br>"
 					} else {
-						activity.refs["formAlertError"].innerHTML = ""
+						activity.refs["formAlertError"].textContent = ""
 					}
 				}
 			}

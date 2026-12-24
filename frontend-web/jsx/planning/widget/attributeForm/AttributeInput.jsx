@@ -1,5 +1,6 @@
 import _ from "underscore";
 import React from "react";
+import { sanitizeHtml } from "forpdi/jsx/core/util/Html.js";
 import MaskedInput from 'react-maskedinput';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText.jsx';
 import { Link } from 'react-router';
@@ -248,7 +249,7 @@ export default React.createClass({
 					? this.props.fieldDef.description
 					: this.props.fieldDef.value;
 				var element = this.props.fieldDef.type === AttributeTypes.TEXT_AREA_FIELD
-					? <pre className="pre-info" dangerouslySetInnerHTML={{ __html: text }} />
+					? <pre className="pre-info" dangerouslySetInnerHTML={{ __html: sanitizeHtml(text) }} />
 					: <span>{text}</span>;
 				fieldEl = (
 					<span className="pdi-normal-text">{element}</span>

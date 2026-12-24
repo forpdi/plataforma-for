@@ -1,3 +1,4 @@
+
 import React from "react";
 import StructureStore from "forpdi/jsx/planning/store/Structure.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";

@@ -80,32 +80,32 @@ export default React.createClass({
 		var msg = "";
 		if (S(data.name).trim().isEmpty()) {
 			msg = Messages.get("label.alert.fieldEmpty");
-			this.refs.userInviteForm.refs.name.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.userInviteForm.refs.name.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.userInviteForm.refs.name.refs["field-name"].className += " borderError";
 		} else {
 			if(this.refs.userInviteForm.refs.name.refs["field-name"].className && this.refs.userInviteForm.refs.name.refs["field-name"].className.indexOf('borderError')){
 				this.refs.userInviteForm.refs.name.refs["field-name"].className = "form-control";
-				this.refs.userInviteForm.refs.name.refs.formAlertError.innerHTML = "";
+				this.refs.userInviteForm.refs.name.refs.formAlertError.textContent = "";
 			}
 		}
 		if (S(data.email).trim().isEmpty()) {
 			msg =  Messages.get("label.alert.fieldEmpty");
-			this.refs.userInviteForm.refs.email.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.userInviteForm.refs.email.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.userInviteForm.refs.email.refs["field-email"].className += " borderError";
 		} else {
 			if(this.refs.userInviteForm.refs.email.refs["field-email"].className && this.refs.userInviteForm.refs.email.refs["field-email"].className.indexOf('borderError')){
 				this.refs.userInviteForm.refs.email.refs["field-email"].className = "form-control";
-				this.refs.userInviteForm.refs.email.refs.formAlertError.innerHTML = "";
+				this.refs.userInviteForm.refs.email.refs.formAlertError.textContent = "";
 			}
 		}
 		if(S(data.accessLevel).trim().isEmpty()) {
 			msg =  Messages.get("label.alert.fieldEmpty");
-			this.refs.userInviteForm.refs.accessLevel.refs.formAlertError.innerHTML = Messages.get("label.alert.fieldEmpty");
+			this.refs.userInviteForm.refs.accessLevel.refs.formAlertError.textContent = Messages.get("label.alert.fieldEmpty");
 			this.refs.userInviteForm.refs.accessLevel.refs["field-accessLevel"].className += " borderError";
 		} else {
 			if(this.refs.userInviteForm.refs.accessLevel.refs["field-accessLevel"].className && this.refs.userInviteForm.refs.accessLevel.refs["field-accessLevel"].className.indexOf('borderError')){
 				this.refs.userInviteForm.refs.accessLevel.refs["field-accessLevel"].className = "form-control";
-				this.refs.userInviteForm.refs.accessLevel.refs.formAlertError.innerHTML = "";
+				this.refs.userInviteForm.refs.accessLevel.refs.formAlertError.textContent = "";
 			}
 		}
 		if (msg != ""){

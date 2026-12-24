@@ -4,6 +4,7 @@ import 'react-quill/dist/quill.snow.css';
 import React from 'react';
 import ReactQuill from 'react-quill';
 import Modal from 'forpdi/jsx/core/widget/Modal.jsx';
+import { sanitizeHtml } from 'forpdi/jsx/core/util/Html.js';
 import FileStore from "forpdi/jsx/core/store/File.jsx";
 
 export default React.createClass({
@@ -14,7 +15,7 @@ export default React.createClass({
         return {
             selectedTxt: "",
 			newLink: false,
-			value: this.props.defaultValue,
+			value: sanitizeHtml(this.props.defaultValue),
         }
     },
 

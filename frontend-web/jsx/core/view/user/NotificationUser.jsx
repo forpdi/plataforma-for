@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "forpdi/jsx/core/util/Html.js";
 import {Link} from 'react-router';
 import _ from 'underscore';
 
@@ -68,7 +69,7 @@ export default React.createClass({
 											<img alt="" src={DefaultIcon}/>
 										</div>
 										<div className="col-md-8">
-											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html:item.description}}/>
+											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html: sanitizeHtml(item.description)}}/>
 										</div>
 										<div className="col-md-3">
 											<p id = "p-notificationUser">
@@ -86,7 +87,7 @@ export default React.createClass({
 											<img alt="" src={DefaultIcon}/>
 										</div>
 										<div className="col-md-8">
-											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html:item.description}}/>
+											<p id = "p-notificationUser" dangerouslySetInnerHTML={{__html: sanitizeHtml(item.description)}}/>
 										</div>
 										<div className="col-md-3">
 											<p id = "p-notificationUser">

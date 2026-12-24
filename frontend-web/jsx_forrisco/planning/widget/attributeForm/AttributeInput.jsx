@@ -1,5 +1,6 @@
 import _ from "underscore";
 import React from "react";
+import { sanitizeHtml } from "forpdi/jsx/core/util/Html.js";
 import MaskedInput from 'react-maskedinput';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText.jsx';
 import {Link} from 'react-router';
@@ -231,7 +232,7 @@ export default React.createClass({
 				);
 			} else {
  				fieldEl = (
- 					<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: this.props.fieldDef.value}}/></div>
+ 					<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: sanitizeHtml(this.props.fieldDef.value)}}/></div>
  				);
  			}
 		} else if (this.props.fieldDef.type == AttributeTypes.STRATEGIC_OBJECTIVE_FIELD) {

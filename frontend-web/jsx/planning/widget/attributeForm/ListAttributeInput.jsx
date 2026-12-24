@@ -1,5 +1,6 @@
 import _ from "underscore";
 import React from "react";
+import { sanitizeHtml, safeUrl } from "forpdi/jsx/core/util/Html.js";
 import MaskedInput from 'react-maskedinput';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText.jsx';
 import {Link} from 'react-router';
@@ -244,9 +245,9 @@ export default React.createClass({
 					fieldEl.push(
 						<div>
 							<span className="pdi-normal-text"
-								  dangerouslySetInnerHTML={{__html: this.props.fieldDef[i].value.name ? this.props.fieldDef[i].value.name : this.props.fieldDef[i].value}}
+								  dangerouslySetInnerHTML={{__html: sanitizeHtml(this.props.fieldDef[i].value.name ? this.props.fieldDef[i].value.name : this.props.fieldDef[i].value)}}
 								  style={{"display": "unset"}}/>
-							{this.props.fieldDef[i].link? <a href={this.props.fieldDef[i].link}>{this.props.fieldDef[i].linkName}</a> : ""}
+							{this.props.fieldDef[i].link? <a href={safeUrl(this.props.fieldDef[i].link)}>{this.props.fieldDef[i].linkName}</a> : ""}
 						</div>
 					)
 				}
@@ -254,14 +255,14 @@ export default React.createClass({
 
 				if(this.props.fieldDef.description != null){
 					fieldEl = (
-						<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: this.props.fieldDef.description}} style={{"display": "unset"}}/>
-						{this.props.fieldDef.link? <a href={this.props.fieldDef.link}  >{this.props.fieldDef.linkName}</a>:""}
+						<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: sanitizeHtml(this.props.fieldDef.description)}} style={{"display": "unset"}}/>
+						{this.props.fieldDef.link? <a href={safeUrl(this.props.fieldDef.link)}  >{this.props.fieldDef.linkName}</a>:""}
 						</div>
 					);
 				}else{
 					fieldEl = (
-						<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: this.props.fieldDef.value}} style={{"display": "unset"}}/>
-						{this.props.fieldDef.link? <a href={this.props.fieldDef.link}  >{this.props.fieldDef.linkName}</a>:""}
+						<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: sanitizeHtml(this.props.fieldDef.value)}} style={{"display": "unset"}}/>
+						{this.props.fieldDef.link? <a href={safeUrl(this.props.fieldDef.link)}  >{this.props.fieldDef.linkName}</a>:""}
 						</div>
 					);
 				}

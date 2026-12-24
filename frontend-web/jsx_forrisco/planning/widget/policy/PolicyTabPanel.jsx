@@ -148,22 +148,6 @@ export default React.createClass({
 		}
 	},
 	componentDidMount() {
-		/*var me = this;
-		StructureStore.on('levelAttributeSaved', (model) => {
-			var tabActive = document.getElementsByClassName("fpdi-mainTabs active");
-			//Consulta para encontrar qual aba está ativo
-			if(tabActive.length>0){// Caso encontre um valor, o texto dele será alterado pelo nome atual do nó
-				if(model.data.name.length>14){
-					tabActive[0].innerHTML = (model.data.name.substring(0, 14)+"...")+"<span class='mdi mdi-close-circle'/>";
-					tabActive[0].title = (model.data.name.substring(0, 14)+"...");
-				}else{
-					tabActive[0].innerHTML = model.data.name +"<span class='mdi mdi-close-circle'/>";
-					tabActive[0].title = model.data.name;
-				}
-				tabActive[0].getElementsByClassName("mdi mdi-close-circle")[0].onclick =
-				this.removeTabByPath.bind(this, tabActive[0].hash.replace("#",""));
-			}
-		});*/
 	},
 	componentWillUnmount() {
 

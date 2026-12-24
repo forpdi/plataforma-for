@@ -34,18 +34,18 @@ export default React.createClass({
 					if (this.props.fieldDef.selectPlans[i].id == this.props.fieldDef.value) {
 						exist = true;
 						return(
-							<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: this.props.fieldDef.selectPlans[i].name}}/></div>
+							<div><span className="pdi-normal-text">{this.props.fieldDef.selectPlans[i].name}</span></div>
 						);
 					}
 				}
 				if (!exist) {
 					return (
-						<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html: ""}}/></div>
+						<div><span className="pdi-normal-text"/></div>
 					);
 				}
 			} else {
 				return(
-					<div><span className="pdi-normal-text" dangerouslySetInnerHTML={{__html:Messages.get("label.title.goalPlanNotRegistered")}}/></div>
+					<div><span className="pdi-normal-text">{Messages.get("label.title.goalPlanNotRegistered")}</span></div>
 				);
 			}
 		} else {

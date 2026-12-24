@@ -1,5 +1,6 @@
 import _ from 'underscore';
 import React from "react";
+import { safeUrl } from "forpdi/jsx/core/util/Html.js";
 import { Link } from "react-router";
 
 import ItemStore from "forpdi/jsx_forrisco/planning/store/Item.jsx";
@@ -396,7 +397,7 @@ export default React.createClass({
 
 		for (var i = 0; i < this.getField().length; i++) {
 			if (this.refs[this.getField().name])
-				this.refs[this.getField().name].refs.formAlertError.innerHTML = "";
+				this.refs[this.getField().name].refs.formAlertError.textContent = "";
 		}
 
 
@@ -604,7 +605,7 @@ export default React.createClass({
 													<tbody>
 														<tr>
 															<td className="fdpi-table-cell">
-																<a target="_blank" rel="noopener noreferrer" href={fielditem.fileLink}>
+																<a target="_blank" rel="noopener noreferrer" href={safeUrl(fielditem.fileLink)}>
 																	{fielditem.description}</a>
 															</td>
 														</tr>

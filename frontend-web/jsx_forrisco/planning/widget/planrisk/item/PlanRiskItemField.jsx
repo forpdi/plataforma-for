@@ -1,4 +1,5 @@
 import React from "react";
+import { safeUrl } from "forpdi/jsx/core/util/Html.js";
 import $ from "jquery";
 import Messages from "forpdi/jsx/core/util/Messages";
 import AttributeTypes from "@/planning/enum/AttributeTypes";
@@ -367,7 +368,7 @@ export default React.createClass({
 													<span className="card-field-content pdi-normal-text">
 														<div id={this.props.field.fieldName}>
 															{this.props.field.fileLink ?
-																<a target="_blank" rel="noopener noreferrer" href={this.props.field.fileLink}>
+																<a target="_blank" rel="noopener noreferrer" href={safeUrl(this.props.field.fileLink)}>
 																	{this.props.field.fieldContent}
 																</a>
 																:

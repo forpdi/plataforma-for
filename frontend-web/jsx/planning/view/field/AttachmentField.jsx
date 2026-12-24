@@ -1,4 +1,5 @@
 import React from "react";
+import { safeUrl } from "forpdi/jsx/core/util/Html.js";
 import AttachmentStore from "forpdi/jsx/planning/store/Attachment.jsx"
 import FileStore from "forpdi/jsx/core/store/File.jsx"
 import UserSession from "forpdi/jsx/core/store/UserSession.jsx";
@@ -314,7 +315,7 @@ export default React.createClass({
 												<input ref={"attach-checkbox-"+idx} type="checkbox" onClick={this.checkAttachment}/>
 											</td>
 											<td>
-												<a href={attachment.fileLink} download>{attachment.name}</a>
+												<a href={safeUrl(attachment.fileLink)} download>{attachment.name}</a>
 											</td>
 											<td>
 												{attachment.id == this.state.editId ?

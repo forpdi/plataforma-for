@@ -334,7 +334,7 @@ export default React.createClass({
 	},
 
 	validarCPF(cpf) {
-		if (cpf.length != 11 || cpf.replace(eval('/' + cpf.charAt(1) + '/g'), '') == '') {
+		if (cpf.length != 11 || /^(\d)\1+$/.test(cpf)) {
 			return false;
 		} else {
 			var d;
@@ -691,3 +691,8 @@ export default React.createClass({
 	}
 
 });
+
+
+
+
+

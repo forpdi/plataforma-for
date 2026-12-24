@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const arquivos = globSync("{jsx,jsx_forrisco}/**/*.{js,jsx}").filter((arquivo) => !arquivo.includes("vendor"));
+
+/** Linhas que têm o padrão e não são aceitas. */
+function linhas(padrao, aceita = () => false) {
+	const achadas = [];
+	for (const arquivo of arquivos) {
+		readFileSync(arquivo, "utf8").split("\n").forEach((linha, indice) => {
+			if (padrao.test(linha) && !aceita(linha)) {
+				achadas.push(arquivo + ":" + (indice + 1) + " " + linha.trim());
+			}
+		});
+	}
+	return achadas;
+}
+
+test("há arquivos para conferir", () => assert.ok(arquivos.length > 100));
+
+test("todo HTML dinâmico é tratado", () => {
+	assert.deepEqual(linhas(/dangerouslySetInnerHTML=/, (linha) => /__html: (sanitizeHtml|markdownToHtml)\(/.test(linha)), []);
+	assert.deepEqual(linhas(/\b(innerHTML|outerHTML)\b\s*\+?=|insertAdjacentHTML|document\.write/,
+		(linha) => /innerHTML = "<\/?br\/?>"/.test(linha)), []);
+	assert.deepEqual(linhas(/\.html\([^)]/), []);
+});
+
+test("não executa texto como código", () => {
+	assert.deepEqual(linhas(/\beval\(|new Function\(/), []);
+});
+
+test("links gravados pelos usuários são conferidos", () => {
+	assert.deepEqual(linhas(/href=\{[^}]*(fileLink|linkFPDI|fieldDef[^}]*\.link)\b/, (linha) => /href=\{safeUrl\(/.test(linha)), []);
+});
+
+test("não carrega conteúdo de outros servidores", () => {
+	const pagina = readFileSync("index.html", "utf8");
+	assert.doesNotMatch(pagina, /(src|href)=["'](https?:)?\/\//);
+	assert.doesNotMatch(pagina, /<script(?![^>]*\ssrc=)/, "Scripts embutidos impedem a política de segurança de conteúdo");
+	assert.deepEqual(linhas(/progolden\.com|forrisco\.org/), []);
+	assert.deepEqual(linhas(/target="_blan(?!.*noopener)/), []);
+});

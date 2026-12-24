@@ -595,7 +595,7 @@ export default React.createClass({
 				title: Messages.get("label.exportConfirmation")
 			})
 		);
-		document.getElementById("paramError").innerHTML = "";
+		document.getElementById("paramError").textContent = "";
 		document.getElementById("documentAuthor").className = "";
 		document.getElementById("documentTitle").className = "";
 	},
@@ -626,7 +626,7 @@ export default React.createClass({
 		var subitem = subsections.substring(0, subsections.length - 3);
 		var elemError = document.getElementById("paramError");
 		if (sections == '' || author.trim() == '' || title.trim() == '') {
-			elemError.innerHTML = Messages.get("label.exportError");
+			elemError.textContent = Messages.get("label.exportError");
 			if (author.trim() == '') {
 				document.getElementById("documentAuthor").className = "borderError";
 			} else {

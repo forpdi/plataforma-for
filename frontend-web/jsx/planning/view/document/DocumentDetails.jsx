@@ -1,5 +1,6 @@
+
 import React from 'react';
-import { markdownToHtml } from "forpdi/jsx/core/util/Html.jsx";
+import { markdownToHtml } from "forpdi/jsx/core/util/Html.js";
 import DocumentStore from "forpdi/jsx/planning/store/Document.jsx";
 import LoadingGauge from "forpdi/jsx/core/widget/LoadingGauge.jsx";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";

@@ -205,7 +205,7 @@ export default React.createClass({
 		var selecao = sections.substring(0, sections.length - 3);
 		var elemError = document.getElementById("paramError");
 		if (sections == '' || author.trim() == '' || title.trim() == '') {
-			elemError.innerHTML = Messages.get("label.exportError");
+			elemError.textContent = Messages.get("label.exportError");
 			if (author.trim() == '') {
 				document.getElementById("documentAuthor").className = "borderError";
 			}
@@ -269,7 +269,7 @@ export default React.createClass({
 			})
 		);
 
-		document.getElementById("paramError").innerHTML = "";
+		document.getElementById("paramError").textContent = "";
 		document.getElementById("documentAuthor").className = "";
 		document.getElementById("documentTitle").className = "";
 	},
