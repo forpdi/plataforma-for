@@ -249,6 +249,15 @@ for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
 		tela.confirmar("B");
 		assert.deepEqual(resumo(tela.salvar()), [TEXTO, B]);
 	});
+
+	test("cadastro de " + nome + ": campo de anexo sem arquivo é recusado", async () => {
+		const tela = await abrirTela();
+		tela.novoCampo();
+		tela.renomear("", "Novo");
+		tela.mudarTipo("", tipos.ATTACHMENT_FIELD);
+		tela.confirmar("");
+		assert.deepEqual(tela.avisos, ["label.error.file"]);
+	});
 }
 
 test("um anexo antigo sem descrição usa o título do campo", () => {

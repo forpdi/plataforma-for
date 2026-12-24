@@ -126,6 +126,10 @@ export default React.createClass({
 			}
 
 			if (validation.type.s === this.state.types[1].id) {
+				if (!this.state.fileData) {
+					this.context.toastr.addAlertError(Messages.get("label.error.file"));
+					return false;
+				}
 				this.props.fields.push({
 					fieldName: validation.name.s,
 					type: validation.type.s,
