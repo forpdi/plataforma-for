@@ -30,7 +30,7 @@ public class IndexController extends AbstractController {
 	@NoCache
 	@PublicAccess
 	public void index() {
-		
+		this.result.notFound(); // a interface é servida pelo Apache
 	}
 	
 	@Path(value="/validationerrors",priority=Path.LOWEST)
