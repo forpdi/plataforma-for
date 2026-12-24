@@ -6,6 +6,10 @@ import static org.junit.Assert.fail;
 
 import java.util.function.Consumer;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.forpdi.planning.plan.Plan;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
@@ -300,5 +304,25 @@ public class BudgetTest {
 		assertSaldo(500, 0, elemento);
 		cenario.como(administrador);
 		assertTrue(cenario.executar(BudgetController.class, "deleteBdget", elemento).sucesso());
+	}
+
+	@Test
+	public void orcamentosDeNiveisEPlanosExcluidosNaoContam() {
+		Long elemento = elemento("Bolsas", "1000");
+		criado(elemento, "300");
+		Map<Class<? extends SimpleLogicalDeletableEntity>, Long> donos = new LinkedHashMap<>();
+		donos.put(StructureLevelInstance.class, nivel.getId());
+		donos.put(Plan.class, nivel.getPlan().getId());
+		donos.put(PlanMacro.class, massa.um(PlanMacro.class).getId());
+		donos.forEach((tipo, id) -> {
+			emOutraRequisicao(session -> session.get(tipo, id).setDeleted(true));
+			cenario.novaRequisicao();
+			BudgetBS.settleAll(cenario.dao());
+			assertSaldo(1000, 0, elemento);
+			emOutraRequisicao(session -> session.get(tipo, id).setDeleted(false));
+			cenario.novaRequisicao();
+			BudgetBS.settleAll(cenario.dao());
+			assertSaldo(700, 1, elemento);
+		});
 	}
 }

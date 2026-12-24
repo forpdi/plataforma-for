@@ -30,3 +30,16 @@ test("uma linha com valores vazios pode ser vista e editada", async () => {
 	tela.instancia.editTable(5, 0);
 	assert.equal(tela.elemento.querySelectorAll("tbody tr:first-child input").length, COLUNAS.length);
 });
+
+test("uma opção que saiu da coluna continua escolhida ao editar", async () => {
+	const tableStructure = { ...coluna(4, "Situação", tipos.SELECT_FIELD), optionsField: [{ label: "Aberta" }, { label: "Fechada" }] };
+	for (const value of ["Suspensa", "Fechada"]) {
+		const tela = await abrir("jsx/planning/view/field/TableField.jsx", {
+			title: "Tabela", index: 0,
+			data: { id: 1, tableStructures: [tableStructure], tableInstances: [{ id: 5, tableValues: [{ value, tableStructure }] }] }
+		});
+		tela.store("User").responder("retrieve-user", { data: [], total: 0 });
+		tela.instancia.editTable(5, 0);
+		assert.equal(tela.elemento.querySelector("select[name=edit-tabValue0]").value, value);
+	}
+});

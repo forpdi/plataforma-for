@@ -144,6 +144,7 @@ public class PolicyControllerTest {
 		Resposta resposta = mudarOPlanoPara(outraPolitica(MATRIZ.replace("[1,0]Alto", "[1,0]Frequente")));
 		assertEquals(400, resposta.status());
 		assertTrue(resposta.toString(), resposta.corpo().contains("não tem a probabilidade ou o impacto do risco"));
+		assertTrue("Diz como resolver", resposta.corpo().contains("Inclua-os nela, ou cadastre o risco de novo depois da troca."));
 		cenario.novaRequisicao();
 		assertEquals(politica.getId(), cenario.dao().exists(massa.um(PlanRisk.class).getId(), PlanRisk.class).getPolicy().getId());
 		assertEquals(politica.getId(), gravado().getRiskLevel().getPolicy().getId());
