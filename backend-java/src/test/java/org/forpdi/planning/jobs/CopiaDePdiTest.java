@@ -18,6 +18,7 @@ import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.DateField;
 import org.forpdi.planning.attribute.types.enums.CalculationType;
+import org.forpdi.planning.fields.attachment.Attachment;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanBS;
 import org.forpdi.planning.plan.PlanController;
@@ -29,6 +30,7 @@ import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
+import org.hibernate.Session;
 import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
@@ -206,11 +208,27 @@ public class CopiaDePdiTest {
 	}
 
 	@Test
-	public void copiaMantemODesempenhoEAsMetasConcluidas() {
+	public void copiaMantemODesempenhoAsMetasConcluidasEOsAnexos() {
 		Date conclusao = java.sql.Date.valueOf("2026-03-01");
 		matriculas.setClosed(true);
 		matriculas.setClosedDate(conclusao);
 		cenario.salvar(matriculas);
+		for (int i = 0; i < 12; i++) { // mais de uma página
+			Attachment anexo = massa.novo(Attachment.class);
+			anexo.setLevelInstance(matriculas);
+			anexo.setName("anexo" + i + ".pdf");
+			anexo.setFileLink("/plataforma-for/api/file/" + (i + 1));
+			anexo.setDeleted(i == 0);
+			cenario.salvar(anexo);
+		}
+		Attachment antigo = massa.novo(Attachment.class); // as versões anteriores aceitavam qualquer endereço
+		antigo.setLevelInstance(matriculas);
+		cenario.salvar(antigo);
+		try (Session sessao = cenario.factory().openSession()) {
+			sessao.beginTransaction();
+			sessao.createQuery("update org.forpdi.planning.fields.attachment.Attachment set fileLink = 'javascript:void(0)' where id = " + antigo.getId()).executeUpdate();
+			sessao.getTransaction().commit();
+		}
 		cenario.novaRequisicao();
 		StructureLevelInstance copia = copiaDe(matriculas, copiar(true));
 		assertTrue(copia.isClosed());
@@ -221,12 +239,22 @@ public class CopiaDePdiTest {
 		assertEquals(70, copia.getPlan().getPerformance(), 0);
 		assertEquals(60, copia.getPlan().getMinimumAverage(), 0);
 		assertEquals(80, copia.getPlan().getMaximumAverage(), 0);
+		List<Attachment> anexos = anexos(copia);
+		assertEquals("Só os que não foram excluídos e ainda abrem", 11, anexos.size());
+		assertEquals("/plataforma-for/api/file/2", anexos.get(0).getFileLink());
+		assertEquals("Os do original continuam nele", 13, anexos(matriculas).size());
 
 		StructureLevelInstance semConteudo = copiaDe(matriculas, copiar(false));
 		assertFalse(semConteudo.isClosed());
 		assertNull(semConteudo.getClosedDate());
 		assertNull(semConteudo.getLevelValue());
 		assertNull(semConteudo.getPlan().getPerformance());
+		assertEquals(0, anexos(semConteudo).size());
+	}
+
+	private List<Attachment> anexos(StructureLevelInstance nivel) {
+		return cenario.dao().findByCriteria(cenario.dao().newCriteria(Attachment.class).add(Restrictions.eq("levelInstance", nivel))
+				.addOrder(Order.asc("id")), Attachment.class);
 	}
 
 	/** Antes, o que não era copiado só aparecia no log, e a cópia ficava incompleta. */

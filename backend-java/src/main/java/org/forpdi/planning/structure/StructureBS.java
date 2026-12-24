@@ -1228,6 +1228,7 @@ public class StructureBS extends HibernateBusiness {
 					}
 				}
 			}
+			this.fieldsBS.duplicateAttachments(instance, instanceClone);
 			return true;
 		} catch (Exception e) {
 			LOGGER.error("Unexpected runtime error", e);

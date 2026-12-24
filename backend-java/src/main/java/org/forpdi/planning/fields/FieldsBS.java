@@ -43,6 +43,7 @@ import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.system.SafeLinkListener;
 import org.forpdi.system.CriteriaCompanyFilter;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Disjunction;
@@ -931,6 +932,25 @@ public class FieldsBS extends HibernateBusiness {
 		result.setTotal((Long) counting.uniqueResult());
 
 		return result;
+	}
+
+	/** Copia os anexos de um nível para outro. O arquivo é o mesmo, e só deixa de abrir quando nenhum anexo o usa. */
+	public void duplicateAttachments(StructureLevelInstance from, StructureLevelInstance to) {
+		Criteria criteria = this.dao.newCriteria(Attachment.class).add(Restrictions.eq("levelInstance", from))
+				.add(Restrictions.eq("deleted", false));
+		for (Attachment original : this.dao.findByCriteria(criteria, Attachment.class)) {
+			if (!SafeLinkListener.isSafe(original.getFileLink())) {
+				continue; // de uma versão anterior: não abre e impediria a cópia do PDI inteiro
+			}
+			Attachment copy = new Attachment();
+			copy.setName(original.getName());
+			copy.setDescription(original.getDescription());
+			copy.setFileLink(original.getFileLink());
+			copy.setCreation(original.getCreation());
+			copy.setAuthor(original.getAuthor());
+			copy.setLevelInstance(to);
+			this.persist(copy);
+		}
 	}
 
 	/**
