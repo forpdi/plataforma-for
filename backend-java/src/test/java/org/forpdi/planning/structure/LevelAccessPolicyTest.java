@@ -226,4 +226,17 @@ public class LevelAccessPolicyTest {
 		cenario.como(gerente);
 		assertTrue(cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true).sucesso());
 	}
+
+	/** Uma versão anterior podia gravar o responsável em branco. */
+	@Test
+	public void responsavelGravadoEmBrancoNaoImpedeOAcesso() {
+		for (String vazio : new String[] { "", null }) {
+			cenario.novaRequisicao();
+			AttributeInstance linha = (AttributeInstance) cenario.dao().newCriteria(AttributeInstance.class)
+					.add(Restrictions.eq("attribute", campoResponsavel)).uniqueResult();
+			linha.setValue(vazio);
+			cenario.dao().persist(linha);
+			assertEquals(403, comoColaborador().status());
+		}
+	}
 }
