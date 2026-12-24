@@ -173,7 +173,7 @@ export default React.createClass({
 	// structure (objetivos estratégicos)
 	//processo (pendente)
 	refresh(Props) {
-		if (this.props.risk != null) {
+		if (Props.risk != null) {
 			this.setState({
 				fields: [],
 				planRiskId: this.context.planRisk.attributes.id,
@@ -218,10 +218,10 @@ export default React.createClass({
 			//loading: false,
 		})
 
-		if (this.props.risk) {
-			this.state.risk_pdi = this.props.risk.risk_pdi
-			this.state.risk_obj_process = this.props.risk.risk_obj_process
-			this.state.risk_act_process = this.props.risk.risk_act_process
+		if (Props.risk) {
+			this.state.risk_pdi = Props.risk.risk_pdi
+			this.state.risk_obj_process = Props.risk.risk_obj_process
+			this.state.risk_act_process = Props.risk.risk_act_process
 		}
 	},
 

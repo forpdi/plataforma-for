@@ -48,3 +48,14 @@ test("uma atividade acrescentada depois de excluir outra começa em branco", asy
 	tela.instancia.addActivity();
 	assert.deepEqual(nomes(), ["Atividade 1", "Atividade 3", ""]);
 });
+
+test("passar de um risco para outro com a edição aberta mantém os vínculos do segundo", async () => {
+	const { tela } = await editar({});
+	const vinculado = { ...tela.instancia.props.risk, id: 6, risk_pdi: true, risk_obj_process: true, risk_act_process: true,
+		strategies: lista([{ name: "Expandir", structure: { id: 7, name: "Expandir" } }]),
+		processes: lista([{ name: "Compras", process: { id: 2, name: "Compras" } }]),
+		activities: lista([{ name: "Atividade", process: PROCESSOS[0] }]) };
+	tela.receber({ risk: vinculado });
+	tela.store("User").responder("retrieve-user", { data: [{ id: 9, name: "Ana", user: { id: 9, name: "Ana" } }] });
+	assert.deepEqual([tela.instancia.state.risk_pdi, tela.instancia.state.risk_obj_process, tela.instancia.state.risk_act_process], [true, true, true]);
+});

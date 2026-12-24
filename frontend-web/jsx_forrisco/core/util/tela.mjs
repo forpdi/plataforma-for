@@ -116,7 +116,9 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 	let instancia;
 	const elemento = document.getElementById("tela");
 	ReactDOM.unmountComponentAtNode(elemento);
-	ReactDOM.render(React.createElement(Contexto, null, React.createElement(Tela, { ...propriedades, ref: c => { instancia = c; } })), elemento);
+	const desenhar = mudancas => ReactDOM.render(React.createElement(Contexto, null,
+		React.createElement(Tela, { ...propriedades, ...mudancas, ref: c => { instancia = c; } })), elemento);
+	desenhar();
 
 	/** O campo com este título: fechado, no painel; em edição, no formulário. */
 	const campo = titulo => [...elemento.querySelectorAll(".panel-margins, .form-group.marginTop20")].find(no =>
@@ -125,6 +127,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const clicar = (titulo, seletor) => Simulate.click(campo(titulo).querySelector(seletor));
 	return {
 		instancia, avisos, sucessos, elemento,
+		receber: desenhar, // outras propriedades, na mesma tela
 		fechar: () => ReactDOM.unmountComponentAtNode(elemento),
 		stores: () => [...stores.values()],
 		limiteDoEnvio: () => Modal.limite,
