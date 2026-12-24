@@ -38,8 +38,17 @@ export default React.createClass({
 			structureError:false,
 			vizualization: true,
 			tabPath: this.props.location.pathname,
-			undeletable: false
+			undeletable: false,
+			begin: null, // as datas escolhidas e ainda não salvas
+			end: null
 		};
+	},
+	getDate(field) {
+		if (this.state[field] !== null) {
+			return this.state[field];
+		}
+		var source = this.state.model || this.context.planMacro;
+		return source ? source.get(field).split(" ")[0] : null;
 	},
 	getFields() {
 		var fields = [];
@@ -62,7 +71,7 @@ export default React.createClass({
 			placeholder: "",
 			label: Messages.get("label.dateBegin"),
 			onChange:this.onChangeBegin,
-			value: this.state.model ? this.state.model.get("begin").split(" ")[0]:(this.context.planMacro?this.context.planMacro.get("begin").split(" ")[0]:null)
+			value: this.getDate("begin")
 		},{
 			name: "end",
 			type: AttributeTypes.DATE_FIELD,
@@ -70,7 +79,7 @@ export default React.createClass({
 			placeholder: "",
 			label: Messages.get("label.dateEnd"),
 			onChange:this.onChangeEnd,
-			value: this.state.model ? this.state.model.get("end").split(" ")[0]:(this.context.planMacro?this.context.planMacro.get("end").split(" ")[0]:null)
+			value: this.getDate("end")
 		});
 
 		fields.push({
@@ -97,18 +106,10 @@ export default React.createClass({
 		return fields;
 	},
 	onChangeBegin(data){
-		var model = this.state.model;
-		this.setState({
-			model:model,
-		});
-		this.refs['planRegisterForm'].refs["begin"].props.fieldDef.value = data.format('DD/MM/YYYY');
+		this.setState({ begin: data ? data.format('DD/MM/YYYY') : "" });
 	},
 	onChangeEnd(data){
-		var model = this.state.model;
-		this.setState({
-			model:model,
-		});
-		this.refs['planRegisterForm'].refs["end"].props.fieldDef.value = data.format('DD/MM/YYYY');
+		this.setState({ end: data ? data.format('DD/MM/YYYY') : "" });
 	},
 	updateLoadingState(showName) {
 		this.setState({
@@ -156,6 +157,10 @@ export default React.createClass({
 		}, me);
 
 		PlanStore.on("planUpdated", (model) => {
+			if (!model.data) { // a store entrega também as recusas do servidor
+				me.context.toastr.addAlertError((model.responseJSON || {}).message || Messages.get("label.form.error"));
+				return;
+			}
 			var mod = this.state.model;
 			mod.attributes.name = model.data.name;
 			mod.attributes.begin = model.data.begin;
@@ -164,6 +169,8 @@ export default React.createClass({
 			mod.attributes.description = model.data.description;
 			me.setState({
 				model: mod,
+				begin: null,
+				end: null,
 				title: model.data.name,
 				vizualization: true,
 				fields: me.getFields(true)
@@ -208,6 +215,8 @@ export default React.createClass({
 				modelId: null,
 				model: null,
 				fields: null,
+				begin: null,
+				end: null,
 				structureError:false
 			});
 			this.refreshData(newProps, newContext);
@@ -279,7 +288,6 @@ export default React.createClass({
 				msg = Messages.get("label.msgUpdate");
 			}
 			Modal.confirmCustom(() => {
-				me.state.model.set(data);
 				Modal.hide();
 				PlanStore.dispatch({
 					action: PlanStore.ACTION_CUSTOM_UPDATE,
@@ -305,6 +313,8 @@ export default React.createClass({
 		if (this.state.modelId) {
 			this.setState({
 				vizualization: true,
+				begin: null,
+				end: null,
 				fields: this.getFields(false)
 			});
 		} else {
