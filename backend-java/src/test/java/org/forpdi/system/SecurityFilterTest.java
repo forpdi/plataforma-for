@@ -73,4 +73,21 @@ public class SecurityFilterTest {
 		Mockito.verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
 		Mockito.verifyNoInteractions(aplicacao);
 	}
+
+	@Test
+	public void recusaPaginasForaDoLimite() throws Exception {
+		String[][] casos = { { "pageSize", "500", "s" }, { "limit", "10", "s" }, { "page", "0", "s" }, { "page", "", "s" },
+				{ "pageSize", "null", "s" }, { "pageSize", "501", "n" }, { "limit", "99999999999", "n" },
+				{ "page", "-1", "n" }, { "pageSize", "abc", "n" } };
+		for (String[] caso : casos) {
+			HttpServletRequest request = requisicao("GET");
+			Mockito.when(request.getParameter(caso[0])).thenReturn(caso[1]);
+			assertEquals(caso[0] + "=" + caso[1], "s".equals(caso[2]), SecurityFilter.hasValidPagination(request));
+		}
+		HttpServletRequest request = requisicao("GET");
+		Mockito.when(request.getParameter("pageSize")).thenReturn("100000");
+		HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+		new SecurityFilter().doFilter(request, response, Mockito.mock(FilterChain.class));
+		Mockito.verify(response).sendError(HttpServletResponse.SC_BAD_REQUEST);
+	}
 }

@@ -34,6 +34,10 @@ public class SecurityFilter implements Filter {
 	private static final Logger LOG = Logger.getLogger(SecurityFilter.class);
 	private static final Set<String> SAFE_METHODS = new HashSet<String>(Arrays.asList("GET", "HEAD", "OPTIONS", "TRACE"));
 
+	private static final int MAX_PAGE = 1000000;
+	/** A interface pede no máximo 500 itens por página. */
+	private static final int MAX_PAGE_SIZE = 500;
+
 	@Override
 	public void init(FilterConfig config) {
 	}
@@ -57,7 +61,28 @@ public class SecurityFilter implements Filter {
 			response.sendError(HttpServletResponse.SC_FORBIDDEN);
 			return;
 		}
+		if (!hasValidPagination(request)) {
+			response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
 		chain.doFilter(request, new WithoutCors(response));
+	}
+
+	/** Recusa páginas negativas ou grandes demais, que consumiriam a memória do servidor. */
+	static boolean hasValidPagination(HttpServletRequest request) {
+		if (!"GET".equals(request.getMethod())) {
+			return true;
+		}
+		return isBetween(request.getParameter("page"), MAX_PAGE)
+				&& isBetween(request.getParameter("pageSize"), MAX_PAGE_SIZE)
+				&& isBetween(request.getParameter("limit"), MAX_PAGE_SIZE);
+	}
+
+	private static boolean isBetween(String value, int max) {
+		if (value == null || value.isEmpty() || "null".equals(value) || "undefined".equals(value)) {
+			return true;
+		}
+		return value.matches("\\d{1,7}") && Integer.parseInt(value) <= max;
 	}
 
 	/**
