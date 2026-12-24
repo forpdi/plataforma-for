@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import jakarta.inject.Inject;
 
@@ -78,7 +79,9 @@ public class ProcessController extends AbstractController{
 			process.setCompany(this.domain.getCompany());
 			process.setUnitCreator(unit);
 			List<Unit> related = new ArrayList<>();
-			this.transactions.runExclusively(unit.getPlanRisk(), unit, () -> {
+			this.transactions.run(() -> {
+				this.holdPlans(unit.getPlanRisk(), process.getRelatedUnits());
+				this.transactions.hold(unit);
 				this.processBS.save(process);
 				this.link(process, unit);
 				if (process.getRelatedUnits() != null) {
@@ -113,6 +116,32 @@ public class ProcessController extends AbstractController{
 		}
 		units.sort(Comparator.comparing(Unit::getId)); // sempre na mesma ordem, para que ninguém espere em círculo
 		units.forEach(this.transactions::hold);
+		return units;
+	}
+
+	/**
+	 * Protege o plano do processo e os das unidades ligadas a ele, antes de qualquer unidade e sempre na mesma
+	 * ordem. Quem exclui um plano começa por ele: duas pessoas nunca esperam uma pela outra.
+	 */
+	private void holdPlans(PlanRisk own, List<Unit> units) {
+		Map<Long, PlanRisk> plans = new TreeMap<>();
+		if (units != null) {
+			for (Unit reference : units) {
+				Unit unit = this.processBS.exists(reference.getId(), Unit.class);
+				if (unit != null && !unit.isDeleted() && !unit.getPlanRisk().isDeleted()) {
+					plans.put(unit.getPlanRisk().getId(), unit.getPlanRisk());
+				}
+			}
+		}
+		if (own != null) {
+			plans.put(own.getId(), own);
+		}
+		plans.values().forEach(this.transactions::hold);
+	}
+
+	private List<Unit> linkedUnits(Process process) {
+		List<Unit> units = new ArrayList<>();
+		this.processBS.getProcessUnitsByProcess(process).forEach(processUnit -> units.add(processUnit.getUnit()));
 		return units;
 	}
 
@@ -209,7 +238,9 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			
-			this.transactions.runExclusively(planOf(process), process, () -> {
+			this.transactions.run(() -> {
+				this.holdPlans(planOf(process), this.linkedUnits(process));
+				this.transactions.hold(process);
 				if (this.riskBS.hasLinkedRiskProcess(process) || this.riskBS.hasLinkedRiskActivity(process)) {
 					throw new BusinessRuleException("Processo vinculado a um Risco. É necessário deletar a vinculação no Risco"
 							+ " para depois excluir o processo.");
@@ -247,7 +278,11 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			List<Unit> notifiedUnits = new LinkedList<>();
-			this.transactions.runExclusively(planOf(existent), existent, () -> {
+			this.transactions.run(() -> {
+				List<Unit> units = this.linkedUnits(existent);
+				units.addAll(process.getRelatedUnits());
+				this.holdPlans(planOf(existent), units);
+				this.transactions.hold(existent);
 				List<ProcessUnit> processUnitsExistent = this.processBS.getProcessUnitsByProcess(process);
 				List<Unit> relatedUnits = process.getRelatedUnits();
 				List<ProcessUnit> newProcessUnits = new LinkedList<>();

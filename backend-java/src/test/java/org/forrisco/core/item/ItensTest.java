@@ -2,6 +2,7 @@ package org.forrisco.core.item;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.Serializable;
@@ -11,8 +12,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
+
+import jakarta.persistence.LockModeType;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.tenancy.Transactions;
@@ -172,12 +176,18 @@ public class ItensTest {
 	}
 
 	private Resposta durante(Alteracao alteracao, Supplier<Resposta> rota) throws Exception {
+		return durante(alteracao, outra -> { }, rota);
+	}
+
+	/** "Depois" é o que a outra pessoa altera quando a rota já espera por ela. */
+	private Resposta durante(Alteracao alteracao, Alteracao depois, Supplier<Resposta> rota) throws Exception {
 		cenario.novaRequisicao();
 		Session outra = cenario.factory().openSession();
 		outra.beginTransaction();
 		alteracao.executar(outra);
 		outra.flush();
 		AtomicBoolean esperou = new AtomicBoolean();
+		AtomicReference<Exception> falha = new AtomicReference<>();
 		Thread gravacao = new Thread(() -> {
 			long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 			while (!esperou.get() && System.nanoTime() < limite) {
@@ -185,13 +195,20 @@ public class ItensTest {
 						"select count(*) from information_schema.sessions where blocker_id is not null").uniqueResult()).intValue() > 0);
 				LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
 			}
-			outra.getTransaction().commit();
+			try {
+				depois.executar(outra);
+				outra.getTransaction().commit();
+			} catch (Exception ex) {
+				falha.set(ex);
+				outra.getTransaction().rollback();
+			}
 			outra.close();
 		});
 		gravacao.start();
 		Resposta resposta = rota.get();
 		gravacao.join();
 		assertTrue("As duas alterações precisam ocorrer ao mesmo tempo: " + resposta, esperou.get());
+		assertNull("Uma esperou pela outra: " + falha.get(), falha.get());
 		return resposta;
 	}
 
@@ -439,6 +456,36 @@ public class ItensTest {
 		}, PlanRiskController.class, "deletePlanRisk", comProcesso.getId()).sucesso());
 		cenario.novaRequisicao();
 		assertTrue(cenario.dao().exists(vinculo.getId(), ProcessUnit.class).isDeleted());
+	}
+
+	/** Um processo pode ligar unidades de vários planos. Os planos vêm antes, sempre na mesma ordem. */
+	@Test
+	public void processoEOsPlanosDasUnidadesNuncaEsperamUmPeloOutro() throws Exception {
+		Long primeiro = massa.um(PlanRisk.class).getId();
+		Unit doPrimeiro = massa.um(Unit.class);
+		PlanRisk segundo = cenario.salvar(massa.novo(PlanRisk.class));
+		Unit criadora = massa.novo(Unit.class);
+		criadora.setPlanRisk(segundo);
+		cenario.salvar(criadora);
+		Process processo = massa.novo(Process.class);
+		processo.setUnit(criadora);
+		processo.setUnitCreator(criadora);
+		processo.setRelatedUnits(new ArrayList<>(Arrays.asList(doPrimeiro)));
+		assertNaoEsperamEmCirculo(primeiro, segundo.getId(), "saveProcess", processo);
+		assertNaoEsperamEmCirculo(primeiro, segundo.getId(), "updateProcess", processo);
+		processo.setRelatedUnits(new ArrayList<>());
+		assertNaoEsperamEmCirculo(primeiro, segundo.getId(), "updateProcess", processo);
+		processo.setRelatedUnits(new ArrayList<>(Arrays.asList(doPrimeiro)));
+		assertTrue(cenario.executar(ProcessController.class, "updateProcess", processo).sucesso());
+		assertNaoEsperamEmCirculo(primeiro, segundo.getId(), "deleteProcesses", processo.getId());
+	}
+
+	private void assertNaoEsperamEmCirculo(Long primeiro, Long segundo, String metodo, Object pedido) throws Exception {
+		Resposta resposta = durante(outra -> outra.get(PlanRisk.class, primeiro, LockOptions.UPGRADE), outra -> {
+			outra.get(PlanRisk.class, segundo, LockOptions.UPGRADE);
+			outra.createQuery("from " + Unit.class.getName(), Unit.class).setLockMode(LockModeType.PESSIMISTIC_WRITE).list();
+		}, () -> cenario.executar(ProcessController.class, metodo, pedido));
+		assertTrue(metodo + ": " + resposta, resposta.sucesso());
 	}
 
 	@Test
