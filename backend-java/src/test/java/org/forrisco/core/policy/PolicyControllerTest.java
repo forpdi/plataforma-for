@@ -68,7 +68,7 @@ public class PolicyControllerTest {
 		nova.setImpact("x");
 		nova.setMatrix(matriz);
 		nova.setLevels(graus.length);
-		nova.setRisk_level(new String[][] { graus, { "0", "1", "abc".equals(graus[0]) ? "x" : "2" } });
+		nova.setRisk_level(new String[][] { graus, { "0", "1", graus.length > 0 && "abc".equals(graus[0]) ? "x" : "2" } });
 		return cenario.executar(PolicyController.class, "Policy", nova);
 	}
 
@@ -107,6 +107,16 @@ public class PolicyControllerTest {
 		assertEquals("A troca dos primeiros graus foi desfeita", 3, cenario.dao().newCriteria(RiskLevel.class)
 				.add(Restrictions.eq("deleted", false)).list().size());
 		assertEquals("Alto", gravado().getRiskLevel().getLevel());
+	}
+
+	@Test
+	public void edicaoSemGrausNaoApagaOsExistentes() {
+		Risk atual = gravado();
+		atual.setDeleted(true);
+		cenario.dao().persist(atual);
+		assertEquals(400, editar(MATRIZ).status());
+		cenario.novaRequisicao();
+		assertEquals(3, cenario.dao().newCriteria(RiskLevel.class).add(Restrictions.eq("deleted", false)).list().size());
 	}
 
 	@Test

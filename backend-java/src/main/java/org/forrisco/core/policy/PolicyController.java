@@ -285,6 +285,11 @@ public class PolicyController extends AbstractController {
 				return;				
 			}
 
+			if (policy.getLevels() < 1) {
+				this.fail("Informe os graus de risco da política.");
+				return;
+			}
+
 			PaginatedList<RiskLevel> existentLevels = this.policyBS.listRiskLevelbyPolicy(existent);
 			List<Risk> risks = new ArrayList<Risk>();
 			
