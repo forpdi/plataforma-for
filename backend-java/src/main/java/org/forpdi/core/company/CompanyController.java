@@ -102,6 +102,7 @@ public class CompanyController extends AbstractController {
 				return;
 			}
 			existent.setDescription(company.getDescription());
+			existent.setLocalization(company.getLocalization());
 			existent.setLogo(company.getLogo());
 			existent.setName(company.getName());
 			existent.setShowDashboard(company.isShowDashboard());
