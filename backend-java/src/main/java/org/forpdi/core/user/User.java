@@ -78,8 +78,8 @@ public class User extends SimpleLogicalDeletableEntity {
 	public static final long OWN_PASSWORD = 0;
 
 	/**
-	 * Instituição cujo administrador definiu a senha e portanto a conhece. Nulo nas contas de
-	 * versões anteriores.
+	 * Instituição cujo administrador definiu a senha e portanto a conhece. Nulo só nas contas
+	 * de versões anteriores que ainda não passaram pela inicialização.
 	 */
 	@Column(nullable=true)
 	@SkipSerialization

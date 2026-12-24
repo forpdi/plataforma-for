@@ -3,6 +3,7 @@ package org.forpdi.system.factory;
 import java.util.Date;
 
 import org.forpdi.core.properties.SystemConfigs;
+import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserRecoverRequest;
 import org.forpdi.core.user.auth.PasswordHasher;
@@ -56,6 +57,24 @@ class InitialAccounts {
 				this.replacePassword(user, null);
 			}
 		}
+	}
+
+	/**
+	 * Nas contas de versões anteriores não há registro de quem definiu a senha. Se a pessoa
+	 * participa de uma só instituição, a senha passa a valer apenas nela.
+	 */
+	void limitOldPasswords() {
+		this.dao.execute(session -> {
+			for (Object row : session.createQuery("select user.id, min(company.id) from " + CompanyUser.class.getName()
+					+ " where user.passwordCompany is null group by user.id having count(*) = 1").list()) {
+				session.createQuery("update " + User.class.getName() + " set passwordCompany = :company where id = :id")
+						.setParameter("company", ((Object[]) row)[1]).setParameter("id", ((Object[]) row)[0])
+						.executeUpdate();
+			}
+			session.createQuery("update " + User.class.getName() + " set passwordCompany = " + User.OWN_PASSWORD
+					+ " where passwordCompany is null")
+					.executeUpdate();
+		});
 	}
 
 	private User find(String email) {

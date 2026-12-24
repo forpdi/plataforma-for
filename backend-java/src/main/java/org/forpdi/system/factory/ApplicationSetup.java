@@ -58,7 +58,9 @@ public class ApplicationSetup {
 
 		SessionManager mngr = new SessionManager(factoryProducer.getInstance());
 		HibernateDAO dao = new HibernateDAO(mngr);
-		new InitialAccounts(dao).setup();
+		InitialAccounts accounts = new InitialAccounts(dao);
+		accounts.setup();
+		accounts.limitOldPasswords();
 
 		OwnerlessRecords ownerless = new OwnerlessRecords(dao);
 		ownerless.assignCompanies();

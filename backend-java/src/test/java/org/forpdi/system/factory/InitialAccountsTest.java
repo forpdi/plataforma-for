@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.auth.PasswordHasher;
 import org.forpdi.core.user.auth.UserAccessToken;
@@ -84,5 +85,31 @@ public class InitialAccountsTest {
 		assertEquals(0, buscar("gustavo@forpdi.org").getAccessLevel());
 		assertTrue("Quem já trocou a senha mantém o acesso",
 				PasswordHasher.matches("senha-pessoal", buscar("everton@forpdi.org").getPassword()));
+	}
+
+	private Long senhaDe(User user) {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(user.getId(), User.class).getPasswordCompany();
+	}
+
+	@Test
+	public void senhaAntigaValeSoNaUnicaInstituicaoDaPessoa() {
+		Company a = cenario.instituicao("A");
+		Company b = cenario.instituicao("B");
+		User umaSo = cenario.membro("uma@a.edu.br", a, AccessLevels.COLABORATOR);
+		User duas = cenario.membro("duas@a.edu.br", a, AccessLevels.COLABORATOR);
+		cenario.vincular(duas, b, AccessLevels.COLABORATOR);
+		User nova = cenario.membro("nova@a.edu.br", a, AccessLevels.COLABORATOR);
+		for (User antiga : new User[] { umaSo, duas }) {
+			antiga.setPasswordCompany(null);
+			cenario.dao().persist(antiga);
+		}
+		for (int inicializacao = 0; inicializacao < 2; inicializacao++) {
+			cenario.novaRequisicao();
+			new InitialAccounts(cenario.dao()).limitOldPasswords();
+			assertEquals(a.getId(), senhaDe(umaSo));
+			assertEquals(Long.valueOf(User.OWN_PASSWORD), senhaDe(duas));
+			assertEquals(Long.valueOf(User.OWN_PASSWORD), senhaDe(nova));
+		}
 	}
 }
