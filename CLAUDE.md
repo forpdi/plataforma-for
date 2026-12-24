@@ -117,6 +117,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 
 - O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
+- A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail.
 - `AccessAttempts` limita as tentativas em memória, por processo. A tentativa é reservada **antes** de conferir a senha.
 - Links em e-mails e avisos são montados no servidor. Não aceite endereços da requisição.
 
