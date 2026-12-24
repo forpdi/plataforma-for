@@ -316,57 +316,30 @@ public class PolicyController extends AbstractController {
 			// Lê a matriz nova antes de gravar: se for inválida, nada muda.
 			new RiskMatrix(policy);
 			PolicyLabels labels = risks.isEmpty() ? null : new PolicyLabels(existent, policy);
+			this.transactions.run(() -> {
+				this.updateRiskLevels(existent, policy, existentLevels.getList());
 
-			//atualiza graus de risco
-			//se a quantidade de os novos graus >= graus antigos 
-			for(int i=0; i < (policy.getLevels() > existentLevels.getTotal() ? (policy.getLevels()): existentLevels.getTotal()) ;i++) {
-				
-				if(i < existentLevels.getTotal() && i < policy.getLevels() ) {
-					if(!existentLevels.getList().get(i).getLevel().equals(policy.getRisk_level()[0][i]) 
-						|| existentLevels.getList().get(i).getColor() != Integer.parseInt(policy.getRisk_level()[1][i])) {
-					
-						this.riskBS.delete(existentLevels.getList().get(i));
-						
-						RiskLevel level= new RiskLevel(existent,
-										Integer.parseInt(policy.getRisk_level()[1][i]),
-										policy.getRisk_level()[0][i]);
+				existent.setName(policy.getName());
+				existent.setDescription(policy.getDescription());
+				existent.setValidityBegin(policy.getValidityBegin());
+				existent.setValidityEnd(policy.getValidityEnd());
+				existent.setImpact(policy.getImpact());
+				existent.setProbability(policy.getProbability());
+				existent.setMatrix(policy.getMatrix());
+				existent.setNline(policy.getNline());
+				existent.setNcolumn(policy.getNcolumn());
+				existent.setPIDescriptions(policy.getPIDescriptions());
+				this.policyBS.persist(existent);
 
-						this.riskBS.saveRiskLevel(level);
+				for (Risk risk : risks) {
+					this.riskBS.updateRiskPI(risk, labels);
+					RiskLevel level = this.riskBS.getRiskLevelByRisk(risk, existent);
+					if (level != null) {
+						risk.setRiskLevel(level);
 					}
-				}else if(i >= existentLevels.getTotal()){
-					RiskLevel level= new RiskLevel(existent,
-							Integer.parseInt(policy.getRisk_level()[1][i]),
-							policy.getRisk_level()[0][i]);
-
-					this.riskBS.saveRiskLevel(level);
-					
-				}else{
-					this.riskBS.delete(existentLevels.getList().get(i));
+					this.riskBS.saveRisk(risk);
 				}
-			}
-			
-			
-			//atualizar política
-			existent.setName(policy.getName());
-			existent.setDescription(policy.getDescription());
-			existent.setValidityBegin(policy.getValidityBegin());
-			existent.setValidityEnd(policy.getValidityEnd());
-			existent.setImpact(policy.getImpact());
-			existent.setProbability(policy.getProbability());
-			existent.setMatrix(policy.getMatrix());
-			existent.setNline(policy.getNline());
-			existent.setNcolumn(policy.getNcolumn());
-			existent.setPIDescriptions(policy.getPIDescriptions());
-			this.policyBS.persist(existent);
-
-			for (Risk risk : risks) {
-				this.riskBS.updateRiskPI(risk, labels);
-				RiskLevel level = this.riskBS.getRiskLevelByRisk(risk, existent);
-				if (level != null) {
-					risk.setRiskLevel(level);
-				}
-				this.riskBS.saveRisk(risk);
-			}
+			});
 
 			this.success(existent);
 		} catch (Throwable ex) {
@@ -376,6 +349,27 @@ public class PolicyController extends AbstractController {
 	}
 	
 	
+	/** Troca os graus de risco alterados, cria os novos e exclui os que sobraram. */
+	private void updateRiskLevels(Policy existent, Policy policy, List<RiskLevel> current) {
+		String[] names = policy.getRisk_level()[0];
+		String[] colors = policy.getRisk_level()[1];
+		for (int i = 0; i < Math.max(policy.getLevels(), current.size()); i++) {
+			RiskLevel old = i < current.size() ? current.get(i) : null;
+			if (i >= policy.getLevels()) {
+				this.riskBS.delete(old);
+				continue;
+			}
+			int color = Integer.parseInt(colors[i]);
+			if (old != null && old.getLevel().equals(names[i]) && old.getColor() == color) {
+				continue;
+			}
+			if (old != null) {
+				this.riskBS.delete(old);
+			}
+			this.riskBS.saveRiskLevel(new RiskLevel(existent, color, names[i]));
+		}
+	}
+
 	/**
 	 * Listar Planos e seus níveis segundo uma chave de busca.
 	 * 

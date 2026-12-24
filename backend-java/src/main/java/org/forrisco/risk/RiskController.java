@@ -74,14 +74,14 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			risk.setId(null);
-			risk.setBegin(new Date());
-			this.riskBS.saveRisk(risk);
-			
-			
-			this.riskBS.saveActivities(risk);
-			this.riskBS.saveProcesses(risk);
-			this.riskBS.saveStrategies(risk);
+			this.transactions.run(() -> {
+				risk.setId(null);
+				risk.setBegin(new Date());
+				this.riskBS.saveRisk(risk);
+				this.riskBS.saveActivities(risk);
+				this.riskBS.saveProcesses(risk);
+				this.riskBS.saveStrategies(risk);
+			});
 			
 			if(this.domain != null) {
 				this.riskBS.sendUserLinkedToRiskNoktification(risk, unit, this.domain.getBaseUrl());
@@ -162,9 +162,11 @@ public class RiskController extends AbstractController {
 				this.fail("Grau de Risco solicitado não foi encontrado.");
 				return;
 			}
-			monitor.setId(null);
-			this.riskBS.saveMonitor(monitor);
-			this.riskBS.persist(risk);
+			this.transactions.run(() -> {
+				monitor.setId(null);
+				this.riskBS.saveMonitor(monitor);
+				this.riskBS.persist(risk);
+			});
 		
 			this.success(monitor);
 		} catch (Throwable e) {
@@ -395,6 +397,7 @@ public class RiskController extends AbstractController {
 		PlanRisk plan = this.riskBS.exists(planId, PlanRisk.class);
 		if (plan == null || plan.isDeleted()) {
 			this.fail("O Plano não foi encontrado.");
+			return;
 		}
 		
 		try {
@@ -877,7 +880,7 @@ public class RiskController extends AbstractController {
 			} 
 			
 			Unit unit = this.riskBS.exists(risk.getUnit().getId(), Unit.class);
-			if (unit.getId() == null) {
+			if (unit == null) {
 				this.fail("A unidade solicitada não foi encontrada.");
 				return;
 			}
@@ -906,13 +909,13 @@ public class RiskController extends AbstractController {
 				return;
 			}
 			
-			this.riskBS.deleteAPS(oldrisk);
-			
-			this.riskBS.saveActivities(risk);
-			this.riskBS.saveProcesses(risk);
-			this.riskBS.saveStrategies(risk);
-			
-			this.riskBS.saveRisk(oldrisk);
+			this.transactions.run(() -> {
+				this.riskBS.deleteAPS(oldrisk);
+				this.riskBS.saveActivities(risk);
+				this.riskBS.saveProcesses(risk);
+				this.riskBS.saveStrategies(risk);
+				this.riskBS.saveRisk(oldrisk);
+			});
 			
 			this.success(oldrisk);
 		} catch (Throwable ex) {
@@ -1007,8 +1010,10 @@ public class RiskController extends AbstractController {
 				this.fail("Grau de Risco solicitado não foi encontrado.");
 				return;
 			}
-			this.riskBS.saveMonitor(oldmonitor);
-			this.riskBS.persist(risk);
+			this.transactions.run(() -> {
+				this.riskBS.saveMonitor(oldmonitor);
+				this.riskBS.persist(risk);
+			});
 			
 			this.success(oldmonitor);
 		} catch (Throwable ex) {

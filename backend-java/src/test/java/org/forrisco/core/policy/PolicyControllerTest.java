@@ -62,7 +62,7 @@ public class PolicyControllerTest {
 		nova.setImpact("x");
 		nova.setMatrix(matriz);
 		nova.setLevels(graus.length);
-		nova.setRisk_level(new String[][] { graus, { "0", "1", "2" } });
+		nova.setRisk_level(new String[][] { graus, { "0", "1", "abc".equals(graus[0]) ? "x" : "2" } });
 		return cenario.executar(PolicyController.class, "Policy", nova);
 	}
 
@@ -96,8 +96,9 @@ public class PolicyControllerTest {
 	@Test
 	public void edicaoInvalidaNaoAlteraNada() {
 		assertEquals(400, editar("[0,0]Baixo", "Alto", "Baixo", "Médio").status());
+		assertEquals("Cor inválida no último grau", 400, editar(MATRIZ, "abc", "def", "ghi").status());
 		cenario.novaRequisicao();
-		assertEquals(3, cenario.dao().newCriteria(RiskLevel.class)
+		assertEquals("A troca dos primeiros graus foi desfeita", 3, cenario.dao().newCriteria(RiskLevel.class)
 				.add(Restrictions.eq("deleted", false)).list().size());
 		assertEquals("Alto", gravado().getRiskLevel().getLevel());
 	}
