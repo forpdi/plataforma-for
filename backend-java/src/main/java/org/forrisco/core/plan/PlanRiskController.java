@@ -224,7 +224,7 @@ public class PlanRiskController extends AbstractController {
 				}
 			}
 					
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(planRisk, () -> {
 				for (Unit unit : units.getList()) {
 					this.processBS.removeUnit(unit);
 					this.unitBS.delete(unit);

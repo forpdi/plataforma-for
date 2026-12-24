@@ -31,6 +31,23 @@ public class Transactions {
 		});
 	}
 
+	/**
+	 * Para um registro que faz parte de outro, como o item de uma política: bloqueia primeiro o
+	 * conjunto, para que ele não seja excluído nem alterado enquanto isso. Sempre nesta ordem, ou duas
+	 * operações esperariam uma pela outra.
+	 */
+	public void runExclusively(Serializable root, Serializable record, Operation operation) {
+		if (root == null) {
+			this.runExclusively(record, operation);
+			return;
+		}
+		this.run(() -> {
+			this.dao.lock(root);
+			this.dao.lock(record);
+			operation.run();
+		});
+	}
+
 	/** Executa a operação e desfaz tudo o que ela gravou se houver uma exceção. */
 	public void run(Operation operation) {
 		this.dao.join(() -> {

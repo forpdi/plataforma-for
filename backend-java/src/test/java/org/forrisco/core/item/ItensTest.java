@@ -19,7 +19,9 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskController;
 import org.forrisco.core.policy.Policy;
+import org.forrisco.core.policy.PolicyController;
 import org.hibernate.LockOptions;
 import org.hibernate.Session;
 import org.hibernate.criterion.Restrictions;
@@ -240,6 +242,98 @@ public class ItensTest {
 				massa.um(PlanRisk.class).getId(), "planRiskItemField", PlanRiskItem.class, PlanRiskItemField.class);
 		assertCriadoPorInteiroOuNao(PlanRiskItemController.class, "saveSubItem", "planRiskSubItem", "planRiskItem",
 				massa.um(PlanRiskItem.class).getId(), "planRiskSubItemField", PlanRiskSubItem.class, PlanRiskSubItemField.class);
+	}
+
+	/** Outra pessoa mexe em uma parte enquanto o conjunto é excluído. */
+	private void excluirDuranteAlteracaoDeUmaParte(Serializable raiz, Serializable campo, Class<?> controller, String metodo,
+			Long id) throws Exception {
+		assertTrue(durante(outra -> {
+			outra.get(raiz.getClass(), idDe(raiz), LockOptions.UPGRADE);
+			outra.persist(campo);
+		}, controller, metodo, id).sucesso());
+		assertEquals("Nenhum campo fica ativo em " + metodo, 0, ativos(campo.getClass()));
+	}
+
+	private static Long idDe(Serializable entidade) {
+		return ((SimpleLogicalDeletableEntity) entidade).getId();
+	}
+
+	@Test
+	public void excluirOConjuntoEsperaPelaAlteracaoDeUmaParte() throws Exception {
+		Policy politica = massa.um(Policy.class);
+		PlanRisk plano = massa.um(PlanRisk.class);
+		massa.um(SubItem.class);
+		massa.um(PlanRiskSubItem.class);
+		excluirDuranteAlteracaoDeUmaParte(politica, massa.novo(FieldSubItem.class), ItemController.class, "deleteItem",
+				massa.um(Item.class).getId());
+		excluirDuranteAlteracaoDeUmaParte(plano, massa.novo(PlanRiskSubItemField.class), PlanRiskItemController.class,
+				"deletePlanRiskItem", massa.um(PlanRiskItem.class).getId());
+	}
+
+	@Test
+	public void excluirOPlanoOuAPoliticaEsperaPelaAlteracaoDeUmItem() throws Exception {
+		massa.um(PlanRiskItem.class);
+		excluirDuranteAlteracaoDeUmaParte(massa.um(PlanRisk.class), massa.novo(PlanRiskItemField.class),
+				PlanRiskController.class, "deletePlanRisk", massa.um(PlanRisk.class).getId());
+		massa.um(Item.class);
+		excluirDuranteAlteracaoDeUmaParte(massa.um(Policy.class), massa.novo(FieldItem.class), PolicyController.class,
+				"deletePolicy", massa.um(Policy.class).getId());
+	}
+
+	private void assertEspera(Class<? extends Serializable> raiz, Class<?> controller, String metodo, Object... pedido) throws Exception {
+		Long id = idDe(massa.um(raiz));
+		Resposta resposta = durante(outra -> outra.get(raiz, id, LockOptions.UPGRADE), controller, metodo, pedido);
+		assertTrue(metodo + ": " + resposta, resposta.sucesso());
+	}
+
+	/** Assim, quem exclui a política ou o plano sempre vê todas as partes. */
+	@Test
+	public void todaAlteracaoEsperaPeloConjunto() throws Exception {
+		Item item = massa.um(Item.class);
+		item.setFieldItem(new ArrayList<>());
+		SubItem subitem = massa.um(SubItem.class);
+		subitem.setFieldSubItem(new ArrayList<>());
+		assertEspera(Policy.class, ItemController.class, "saveItem", massa.novo(Item.class));
+		assertEspera(Policy.class, ItemController.class, "saveSubitem", massa.novo(SubItem.class));
+		assertEspera(Policy.class, ItemController.class, "updateItem", item);
+		assertEspera(Policy.class, ItemController.class, "updateSubitem", subitem);
+		assertEspera(Policy.class, ItemController.class, "deleteSubitem", subitem.getId());
+		assertEspera(Policy.class, ItemController.class, "deleteItem", item.getId());
+
+		PlanRiskItem doPlano = massa.um(PlanRiskItem.class);
+		doPlano.setPlanRiskItemField(new ArrayList<>());
+		PlanRiskSubItem subitemDoPlano = massa.um(PlanRiskSubItem.class);
+		subitemDoPlano.setPlanRiskSubItemField(new ArrayList<>());
+		PlanRiskItem novo = massa.novo(PlanRiskItem.class);
+		novo.setPlanRiskItemField(new ArrayList<>());
+		PlanRiskSubItem novoSubitem = massa.novo(PlanRiskSubItem.class);
+		novoSubitem.setPlanRiskSubItemField(new ArrayList<>());
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "saveItem", novo);
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "saveSubItem", novoSubitem);
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "updatePlanRiskItem", doPlano);
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "updatePlanRiskSubItem", subitemDoPlano);
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "duplicateItem", new ArrayList<>(), massa.um(PlanRisk.class));
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "deletePlanRiskSubItem", subitemDoPlano.getId());
+		assertEspera(PlanRisk.class, PlanRiskItemController.class, "deletePlanRiskItem", doPlano.getId());
+	}
+
+	@Test
+	public void criarDuranteAExclusaoDoConjuntoEhRecusado() throws Exception {
+		SubItem subitem = new SubItem();
+		subitem.setName("Novo");
+		subitem.setItem(massa.um(Item.class));
+		assertEquals(400, durante(outra -> {
+			outra.get(Policy.class, massa.um(Policy.class).getId(), LockOptions.UPGRADE);
+			outra.get(Item.class, massa.um(Item.class).getId()).setDeleted(true);
+		}, ItemController.class, "saveSubitem", subitem).status());
+		assertEquals(0, ativos(SubItem.class));
+		PlanRiskItem item = new PlanRiskItem();
+		item.setName("Novo");
+		item.setPlanRisk(massa.um(PlanRisk.class));
+		item.setPlanRiskItemField(new ArrayList<>());
+		assertEquals(400, durante(outra -> outra.get(PlanRisk.class, massa.um(PlanRisk.class).getId(), LockOptions.UPGRADE)
+				.setDeleted(true), PlanRiskItemController.class, "saveItem", item).status());
+		assertEquals(0, ativos(PlanRiskItem.class));
 	}
 
 	@Test

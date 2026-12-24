@@ -74,13 +74,16 @@ public class PlanRiskItemController extends AbstractController {
 	public void saveItem(@NotNull @Valid PlanRiskItem planRiskItem) {
 		try {
 			
-			if(planRiskItem.getPlanRisk() == null) {
+			PlanRisk plan = planRiskItem.getPlanRisk() == null ? null
+					: this.planRiskItemBS.exists(planRiskItem.getPlanRisk().getId(), PlanRisk.class);
+			if (GeneralUtils.isInvalid(plan)) {
 				this.fail("Plano de Risco não encontrado");
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(plan, () -> {
 				planRiskItem.setId(null);
+				planRiskItem.setPlanRisk(plan);
 				this.planRiskItemBS.save(planRiskItem);
 				for (PlanRiskItemField field : planRiskItem.getPlanRiskItemField()) {
 					field.setId(null);
@@ -108,13 +111,16 @@ public class PlanRiskItemController extends AbstractController {
 	public void saveSubItem(@NotNull @Valid PlanRiskSubItem planRiskSubItem) {
 		try {
 			
-			if(planRiskSubItem.getPlanRiskItem() == null) {
+			PlanRiskItem item = planRiskSubItem.getPlanRiskItem() == null ? null
+					: this.planRiskItemBS.exists(planRiskSubItem.getPlanRiskItem().getId(), PlanRiskItem.class);
+			if (GeneralUtils.isInvalid(item)) {
 				this.fail("Item vinculado não encontrado");
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(item.getPlanRisk(), item, () -> {
 				planRiskSubItem.setId(null);
+				planRiskSubItem.setPlanRiskItem(item);
 				this.planRiskItemBS.save(planRiskSubItem);
 				for (PlanRiskSubItemField field : planRiskSubItem.getPlanRiskSubItemField()) {
 					field.setId(null);
@@ -155,7 +161,7 @@ public class PlanRiskItemController extends AbstractController {
 			
 			List<PlanRiskItem> result = new ArrayList<>();
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(plan, () -> {
 				for(PlanRiskItem planRiskItem : itens) {
 
 					PlanRiskItem item = this.planRiskItemBS.exists(planRiskItem.getId(), PlanRiskItem.class);
@@ -373,7 +379,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(existent, () -> {
+			this.transactions.runExclusively(existent.getPlanRisk(), existent, () -> {
 				for (PlanRiskItemField field : this.planRiskItemBS.listFieldsByPlanRiskItem(existent).getList()) {
 					this.planRiskItemBS.delete(field);
 				}
@@ -417,7 +423,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(existent, () -> {
+			this.transactions.runExclusively(existent.getPlanRiskItem().getPlanRisk(), existent, () -> {
 				for (PlanRiskSubItemField field : this.planRiskItemBS.listSubFieldsBySubItem(existent).getList()) {
 					this.planRiskItemBS.delete(field);
 				}
@@ -455,7 +461,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(planRiskItem, () -> {
+			this.transactions.runExclusively(planRiskItem.getPlanRisk(), planRiskItem, () -> {
 				for (PlanRiskItemField field : this.planRiskItemBS.listFieldsByPlanRiskItem(planRiskItem).getList()) {
 					this.planRiskItemBS.delete(field);
 				}
@@ -487,7 +493,7 @@ public class PlanRiskItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(planRiskSubItem, () -> {
+			this.transactions.runExclusively(planRiskSubItem.getPlanRiskItem().getPlanRisk(), planRiskSubItem, () -> {
 				for (PlanRiskSubItemField field : this.planRiskItemBS.listSubFieldsBySubItem(planRiskSubItem).getList()) {
 					this.planRiskItemBS.delete(field);
 				}

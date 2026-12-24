@@ -52,12 +52,14 @@ public class ItemController extends AbstractController {
 	public void saveItem(@NotNull @Valid Item item){
 		try {	
 			
-			if(item.getPolicy()== null) {
+			Policy policy = item.getPolicy() == null ? null : this.itemBS.exists(item.getPolicy().getId(), Policy.class);
+			if (GeneralUtils.isInvalid(policy)) {
 				this.fail("Política não encontrada");
 				return;
 			}
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(policy, () -> {
 				item.setId(null);
+				item.setPolicy(policy);
 				this.itemBS.save(item);
 				if (item.getFieldItem() != null) {
 					for (FieldItem field : item.getFieldItem()) {
@@ -87,13 +89,15 @@ public class ItemController extends AbstractController {
 	public void saveSubitem(@NotNull @Valid SubItem subitem){
 		try {
 			
-			if(subitem.getItem() == null) {
-				this.fail("Item não encontrada");
+			Item item = subitem.getItem() == null ? null : this.itemBS.exists(subitem.getItem().getId(), Item.class);
+			if (GeneralUtils.isInvalid(item)) {
+				this.fail("Item não encontrado");
 				return;
 			}
 			
-			this.transactions.run(() -> {
+			this.transactions.runExclusively(item.getPolicy(), item, () -> {
 				subitem.setId(null);
+				subitem.setItem(item);
 				this.itemBS.save(subitem);
 				if (subitem.getFieldSubItem() != null) {
 					for (FieldSubItem field : subitem.getFieldSubItem()) {
@@ -348,7 +352,7 @@ public class ItemController extends AbstractController {
 				return;
 			}
 
-			this.transactions.runExclusively(existent, () -> {
+			this.transactions.runExclusively(existent.getPolicy(), existent, () -> {
 				for (FieldItem field : this.itemBS.listFieldsByItem(existent).getList()) {
 					this.itemBS.delete(field);
 				}
@@ -397,7 +401,7 @@ public class ItemController extends AbstractController {
 				return;
 			}
 
-			this.transactions.runExclusively(existent, () -> {
+			this.transactions.runExclusively(existent.getItem().getPolicy(), existent, () -> {
 				for (FieldSubItem subfield : this.itemBS.listFieldsBySubItem(existent).getList()) {
 					this.itemBS.delete(subfield);
 				}
@@ -438,7 +442,7 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(item, () -> {
+			this.transactions.runExclusively(item.getPolicy(), item, () -> {
 				for (FieldItem field : this.itemBS.listFieldsByItem(item).getList()) {
 					this.itemBS.delete(field);
 				}
@@ -472,7 +476,8 @@ public class ItemController extends AbstractController {
 				return;
 			}
 			
-			this.transactions.runExclusively(subitem, () -> this.itemBS.deleteSubitem(subitem));
+			this.transactions.runExclusively(subitem.getItem().getPolicy(), subitem,
+					() -> this.itemBS.deleteSubitem(subitem));
 			this.archives.deleteReleased();
 			
 			this.success();
