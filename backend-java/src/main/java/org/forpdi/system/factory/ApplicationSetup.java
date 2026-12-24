@@ -9,6 +9,7 @@ import jakarta.servlet.ServletContext;
 
 import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.tenancy.TenantLoadListener;
+import org.forpdi.core.tenancy.TenantWriteListener;
 import org.forpdi.system.SafeLinkListener;
 import org.jboss.logging.Logger;
 
@@ -43,6 +44,7 @@ public class ApplicationSetup {
 		requireTenantIsolation(beans);
 		factoryProducer.initialize("hibernate.cfg.xml");
 		TenantLoadListener.register(factoryProducer.getInstance());
+		TenantWriteListener.register(factoryProducer.getInstance());
 		SafeLinkListener.register(factoryProducer.getInstance());
 		
 		// Usado apenas para conferir os hashes de senha antigos.

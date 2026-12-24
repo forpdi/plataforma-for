@@ -12,7 +12,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import org.forpdi.core.user.User;
@@ -20,6 +22,9 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.fields.schedule.ScheduleInstance;
+import org.forpdi.planning.fields.schedule.ScheduleStructure;
+import org.forpdi.planning.fields.schedule.ScheduleValues;
 import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
@@ -64,6 +69,7 @@ public class BackupAndRestoreTest {
 		massa.um(AttributeInstance.class);
 		massa.um(Attachment.class);
 		massa.um(TableValues.class);
+		massa.um(ScheduleValues.class);
 		ByteArrayOutputStream saida = new ByteArrayOutputStream();
 		BackupAndRestoreHelper helper = cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class);
 		helper.export(a, saida, Collections.singletonList(macro));
@@ -124,6 +130,39 @@ public class BackupAndRestoreTest {
 				.createAlias("levelInstance", "levelInstance").createAlias("levelInstance.plan", "plan")
 				.createAlias("plan.parent", "macro").add(Restrictions.eq("macro.company", b)).uniqueResult();
 		assertEquals(ana.getId().toString(), valor.getValue());
+	}
+
+	@Test
+	public void objetosAninhadosNoArquivoSaoIgnorados() throws Exception {
+		Massa deB = new Massa(cenario, b, bia);
+		Long cronogramaDeB = deB.um(ScheduleInstance.class).getId();
+		Long estruturaDeB = deB.um(ScheduleStructure.class).getId();
+		byte[] backup = alterar(exportarDeA(), "ScheduleInstance.json", json -> json.replaceFirst("\\{",
+				"{\"scheduleValues\":[{\"value\":\"de A\",\"scheduleInstance\":{\"id\":" + cronogramaDeB
+						+ "},\"scheduleStructure\":{\"id\":" + estruturaDeB + "}}],"));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(backup).sucesso());
+		Resposta resposta = restaurar();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertTrue(cenario.dao().newCriteria(ScheduleValues.class).add(Restrictions.eq("value", "de A")).list().isEmpty());
+	}
+
+	private static byte[] alterar(byte[] backup, String nome, UnaryOperator<String> alteracao) throws IOException {
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		boolean alterado = false;
+		try (ZipInputStream entrada = new ZipInputStream(new ByteArrayInputStream(backup));
+				ZipOutputStream zip = new ZipOutputStream(saida)) {
+			for (ZipEntry item = entrada.getNextEntry(); item != null; item = entrada.getNextEntry()) {
+				String conteudo = new String(entrada.readAllBytes(), StandardCharsets.UTF_8);
+				zip.putNextEntry(new ZipEntry(item.getName()));
+				String novo = item.getName().equals(nome) ? alteracao.apply(conteudo) : conteudo;
+				alterado |= !novo.equals(conteudo);
+				zip.write(novo.getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+		}
+		assertTrue("O arquivo " + nome + " não foi alterado", alterado);
+		return saida.toByteArray();
 	}
 
 	@Test

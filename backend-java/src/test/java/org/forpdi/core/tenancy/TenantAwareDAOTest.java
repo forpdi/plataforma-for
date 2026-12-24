@@ -1,12 +1,14 @@
 package org.forpdi.core.tenancy;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.Serializable;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +24,8 @@ import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
+import org.forpdi.planning.fields.schedule.ScheduleInstance;
+import org.forpdi.planning.fields.schedule.ScheduleValues;
 import org.forpdi.testes.Massa;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.risk.Risk;
@@ -60,6 +64,13 @@ public class TenantAwareDAOTest {
 		return cenario.em(dominioA).executarBS(HibernateDAO.class);
 	}
 
+	/** Os dados de B precisam existir antes da requisição de A, que não pode gravá-los. */
+	private void criarEmB() {
+		for (Class<? extends Serializable> tipo : entidadesComDono()) {
+			massaB.um(tipo);
+		}
+	}
+
 	/** Entidades mapeadas com id simples que pertencem a uma instituição. */
 	private List<Class<? extends Serializable>> entidadesComDono() {
 		List<Class<? extends Serializable>> tipos = new ArrayList<>();
@@ -88,6 +99,7 @@ public class TenantAwareDAOTest {
 	@Test
 	public void buscaPorIdSoEncontraRegistrosDaInstituicao() {
 		int conferidas = 0;
+		criarEmB();
 		for (Class<? extends Serializable> tipo : entidadesComDono()) {
 			Serializable idDeA = id(massaA.um(tipo));
 			Serializable idDeB = id(massaB.um(tipo));
@@ -100,9 +112,7 @@ public class TenantAwareDAOTest {
 
 	@Test
 	public void consultaSemFiltroFalhaEmVezDeVazar() {
-		for (Class<? extends Serializable> tipo : entidadesComDono()) {
-			massaB.um(tipo);
-		}
+		criarEmB();
 		for (Class<? extends Serializable> tipo : entidadesComDono()) {
 			HibernateDAO dao = daoDeA();
 			try {
@@ -134,6 +144,7 @@ public class TenantAwareDAOTest {
 
 	@Test
 	public void gravacaoNaoAceitaReferenciaAlheia() {
+		criarEmB();
 		assertGravacaoRecusada(massaA.com("Plan.parent", referencia(new PlanMacro(), massaB.um(PlanMacro.class).getId()))
 				.novo(Plan.class));
 		assertGravacaoRecusada(new Massa(cenario, massaA.um(Company.class), ana)
@@ -205,6 +216,35 @@ public class TenantAwareDAOTest {
 			assertTrue("A transação foi desfeita", cenario.dao().newCriteria(PlanMacro.class)
 					.add(Restrictions.eq("name", "não deve ficar gravado")).list().isEmpty());
 		}
+	}
+
+	@Test
+	public void gravacaoEmCascataTambemEhConferida() {
+		Long cronogramaDeB = massaB.um(ScheduleInstance.class).getId();
+		Long valorDeB = massaB.um(ScheduleValues.class).getId();
+
+		ScheduleValues novo = massaA.com("ScheduleValues.scheduleInstance", referencia(new ScheduleInstance(), cronogramaDeB))
+				.novo(ScheduleValues.class);
+		assertCascataRecusada(novo);
+		ScheduleValues existente = referencia(massaA.novo(ScheduleValues.class), valorDeB);
+		existente.setValue("alterado por A");
+		assertCascataRecusada(existente);
+
+		assertEquals(1, cenario.dao().newCriteria(ScheduleValues.class)
+				.add(Restrictions.eq("scheduleInstance.id", cronogramaDeB)).list().size());
+		assertNotEquals("alterado por A", cenario.dao().exists(valorDeB, ScheduleValues.class).getValue());
+	}
+
+	private void assertCascataRecusada(ScheduleValues valor) {
+		ScheduleInstance pai = massaA.novo(ScheduleInstance.class);
+		pai.setScheduleValues(new ArrayList<>(Collections.singletonList(valor)));
+		try {
+			daoDeA().persist(pai);
+		} catch (RuntimeException ex) {
+			cenario.novaRequisicao();
+			return;
+		}
+		fail("Gravou um valor de cronograma de outra instituição");
 	}
 
 	@Test

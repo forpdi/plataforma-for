@@ -54,6 +54,13 @@ import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.planning.structure.StructureLevelInstanceDetailed;
 
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+
+import com.google.gson.ExclusionStrategy;
+import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -65,6 +72,7 @@ import br.com.caelum.vraptor.serialization.gson.GsonSerializerBuilder;
 public class BackupAndRestoreHelper extends HibernateBusiness {
 
 	private Gson gson;
+	private Gson reader;
 
 	@Inject private PlanBS planBS;
 	@Inject private DocumentBS docBS;
@@ -80,6 +88,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		gsonBuilder.setWithoutRoot(true);
 		gsonBuilder.indented();
 		this.gson = gsonBuilder.create();
+		this.reader = this.gson.newBuilder().addDeserializationExclusionStrategy(new WithoutAssociations()).create();
 	}
 
 	@Deprecated
@@ -486,7 +495,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			
 			// Importando elementos orçamentários
 			content = files.json(BudgetElement.class);
-			List<BudgetElement> budgetElementsList = this.gson.fromJson(content, new TypeToken<List<BudgetElement>>() {}.getType());
+			List<BudgetElement> budgetElementsList = this.reader.fromJson(content, new TypeToken<List<BudgetElement>>() {}.getType());
 			if (!GeneralUtils.isEmpty(budgetElementsList)) {
 				budgetElementsList.forEach((budgetElement) -> {
 					final Long oldId = budgetElement.getId();
@@ -499,7 +508,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando mensagens customizadas
 			content = files.json(CompanyMessage.class);
-			List<CompanyMessage> companyMessagesList = this.gson.fromJson(content, new TypeToken<List<CompanyMessage>>() {}.getType());
+			List<CompanyMessage> companyMessagesList = this.reader.fromJson(content, new TypeToken<List<CompanyMessage>>() {}.getType());
 			if (!GeneralUtils.isEmpty(companyMessagesList)) {
 				companyMessagesList.forEach((companyMessage) -> {
 					this.companyBS.updateMessageOverlay(session, company, companyMessage.getMessageKey(), companyMessage.getMessageValue());
@@ -508,7 +517,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			
 			// Importando os planos macro
 			content = files.json(PlanMacro.class);
-			List<PlanMacro> plansMacroList = this.gson.fromJson(content, new TypeToken<List<PlanMacro>>() {}.getType());
+			List<PlanMacro> plansMacroList = this.reader.fromJson(content, new TypeToken<List<PlanMacro>>() {}.getType());
 			if (!GeneralUtils.isEmpty(plansMacroList)) {
 				plansMacroList.forEach((planMacro) -> {
 					final Long oldId = planMacro.getId();
@@ -521,7 +530,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os documentos
 			content = files.json(Document.class);
-			List<Document> documentsList = this.gson.fromJson(content, new TypeToken<List<Document>>() {}.getType());
+			List<Document> documentsList = this.reader.fromJson(content, new TypeToken<List<Document>>() {}.getType());
 			if (!GeneralUtils.isEmpty(documentsList)) {
 				documentsList.forEach((document) -> {
 					final Long oldId = document.getId();
@@ -534,7 +543,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as seções dos documentos
 			content = files.json(DocumentSection.class);
-			List<DocumentSection> documentSectionsList = this.gson.fromJson(content, new TypeToken<List<DocumentSection>>() {}.getType());
+			List<DocumentSection> documentSectionsList = this.reader.fromJson(content, new TypeToken<List<DocumentSection>>() {}.getType());
 			if (!GeneralUtils.isEmpty(documentSectionsList)) {
 				documentSectionsList.forEach((documentSection) -> {
 					final Long oldId = documentSection.getId();
@@ -551,7 +560,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os atributos dos documentos
 			content = files.json(DocumentAttribute.class);
-			List<DocumentAttribute> documentAttributesList = this.gson.fromJson(content, new TypeToken<List<DocumentAttribute>>() {}.getType());
+			List<DocumentAttribute> documentAttributesList = this.reader.fromJson(content, new TypeToken<List<DocumentAttribute>>() {}.getType());
 			if (!GeneralUtils.isEmpty(documentAttributesList)) {
 				documentAttributesList.forEach((documentAttribute) -> {
 					final Long oldId = documentAttribute.getId();
@@ -564,7 +573,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as estruturas
 			content = files.json(Structure.class);
-			List<Structure> structuresList = this.gson.fromJson(content, new TypeToken<List<Structure>>() {}.getType());
+			List<Structure> structuresList = this.reader.fromJson(content, new TypeToken<List<Structure>>() {}.getType());
 			if (!GeneralUtils.isEmpty(structuresList)) {
 				structuresList.forEach((structure) -> {
 					final Long oldId = structure.getId();
@@ -577,7 +586,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os níveis de estruturas
 			content = files.json(StructureLevel.class);
-			List<StructureLevel> structureLevelsList = this.gson.fromJson(content, new TypeToken<List<StructureLevel>>() {}.getType());
+			List<StructureLevel> structureLevelsList = this.reader.fromJson(content, new TypeToken<List<StructureLevel>>() {}.getType());
 			if (!GeneralUtils.isEmpty(structureLevelsList)) {
 				structureLevelsList.forEach((structureLevel) -> {
 					final Long oldId = structureLevel.getId();
@@ -590,7 +599,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os atributos
 			content = files.json(Attribute.class);
-			List<Attribute> attributesList = this.gson.fromJson(content, new TypeToken<List<Attribute>>() {}.getType());
+			List<Attribute> attributesList = this.reader.fromJson(content, new TypeToken<List<Attribute>>() {}.getType());
 			if (!GeneralUtils.isEmpty(attributesList)) {
 				attributesList.forEach((attribute) -> {
 					final Long oldId = attribute.getId();
@@ -603,7 +612,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os planos
 			content = files.json(Plan.class);
-			List<Plan> plansList = this.gson.fromJson(content, new TypeToken<List<Plan>>() {}.getType());
+			List<Plan> plansList = this.reader.fromJson(content, new TypeToken<List<Plan>>() {}.getType());
 			if (!GeneralUtils.isEmpty(plansList)) {
 				plansList.forEach((plan) -> {
 					final Long oldId = plan.getId();
@@ -617,7 +626,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os detalhes dos planos
 			content = files.json(PlanDetailed.class);
-			List<PlanDetailed> plansDetailedList = this.gson.fromJson(content, new TypeToken<List<PlanDetailed>>() {}.getType());
+			List<PlanDetailed> plansDetailedList = this.reader.fromJson(content, new TypeToken<List<PlanDetailed>>() {}.getType());
 			if (!GeneralUtils.isEmpty(plansDetailedList)) {
 				plansDetailedList.forEach((planDetailed) -> {
 					planDetailed.setId(null);
@@ -628,7 +637,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as instâncias de nível de estrutura
 			content = files.json(StructureLevelInstance.class);
-			List<StructureLevelInstance> structureLevelInstancesList = this.gson.fromJson(content, new TypeToken<List<StructureLevelInstance>>() {}.getType());
+			List<StructureLevelInstance> structureLevelInstancesList = this.reader.fromJson(content, new TypeToken<List<StructureLevelInstance>>() {}.getType());
 			if (!GeneralUtils.isEmpty(structureLevelInstancesList)) {
 				structureLevelInstancesList.forEach((levelInstance) -> {
 					final Long oldId = levelInstance.getId();
@@ -648,7 +657,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os detalhes das instâncias de nível de estrutura
 			content = files.json(StructureLevelInstanceDetailed.class);
-			List<StructureLevelInstanceDetailed> structureLevelInstancesDetailedList = this.gson.fromJson(content, new TypeToken<List<StructureLevelInstanceDetailed>>() {}.getType());
+			List<StructureLevelInstanceDetailed> structureLevelInstancesDetailedList = this.reader.fromJson(content, new TypeToken<List<StructureLevelInstanceDetailed>>() {}.getType());
 			if (!GeneralUtils.isEmpty(structureLevelInstancesDetailedList)) {
 				structureLevelInstancesDetailedList.forEach((levelInstanceDetailed) -> {
 					levelInstanceDetailed.setId(null);
@@ -659,7 +668,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando o histórico das instâncias de nível de estrutura
 			content = files.json(LevelInstanceHistory.class);
-			List<LevelInstanceHistory> levelInstancesHistoryList = this.gson.fromJson(content, new TypeToken<List<LevelInstanceHistory>>() {}.getType());
+			List<LevelInstanceHistory> levelInstancesHistoryList = this.reader.fromJson(content, new TypeToken<List<LevelInstanceHistory>>() {}.getType());
 			if (!GeneralUtils.isEmpty(levelInstancesHistoryList)) {
 				levelInstancesHistoryList.forEach((levelInstanceHistory) -> {
 					levelInstanceHistory.setId(null);
@@ -670,7 +679,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os planos de ação
 			content = files.json(ActionPlan.class);
-			List<ActionPlan> actionPlansList = this.gson.fromJson(content, new TypeToken<List<ActionPlan>>() {}.getType());
+			List<ActionPlan> actionPlansList = this.reader.fromJson(content, new TypeToken<List<ActionPlan>>() {}.getType());
 			if (!GeneralUtils.isEmpty(actionPlansList)) {
 				actionPlansList.forEach((actionPlan) -> {
 					actionPlan.setId(null);
@@ -681,7 +690,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os indicadores agregados
 			content = files.json(AggregateIndicator.class);
-			List<AggregateIndicator> aggregateIndicatorsList = this.gson.fromJson(content, new TypeToken<List<AggregateIndicator>>() {}.getType());
+			List<AggregateIndicator> aggregateIndicatorsList = this.reader.fromJson(content, new TypeToken<List<AggregateIndicator>>() {}.getType());
 			if (!GeneralUtils.isEmpty(aggregateIndicatorsList)) {
 				aggregateIndicatorsList.forEach((aggregateIndicator) -> {
 					aggregateIndicator.setId(null);
@@ -693,7 +702,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os anexos
 			content = files.json(Attachment.class);
-			List<Attachment> attachmentsList = this.gson.fromJson(content, new TypeToken<List<Attachment>>() {}.getType());
+			List<Attachment> attachmentsList = this.reader.fromJson(content, new TypeToken<List<Attachment>>() {}.getType());
 			if (!GeneralUtils.isEmpty(attachmentsList)) {
 				attachmentsList.forEach((attachment) -> {
 					attachment.setId(null);
@@ -710,7 +719,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	
 			// Importando os orçamentos
 			content = files.json(Budget.class);
-			List<Budget> budgetsList = this.gson.fromJson(content, new TypeToken<List<Budget>>() {}.getType());
+			List<Budget> budgetsList = this.reader.fromJson(content, new TypeToken<List<Budget>>() {}.getType());
 			if (!GeneralUtils.isEmpty(budgetsList)) {
 				budgetsList.forEach((budget) -> {
 					budget.setId(null);
@@ -724,7 +733,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			final Set<String> emails = new LinkedHashSet<>();
 	
 			content = files.json(AttributeInstance.class);
-			List<AttributeInstance> attributeInstancesList = this.gson.fromJson(content, new TypeToken<List<AttributeInstance>>() {}.getType());
+			List<AttributeInstance> attributeInstancesList = this.reader.fromJson(content, new TypeToken<List<AttributeInstance>>() {}.getType());
 			if (!GeneralUtils.isEmpty(attributeInstancesList)) {
 				attributeInstancesList.forEach((attributeInstance) -> {
 					attributeInstance.setId(null);
@@ -749,7 +758,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os campos de opções
 			content = files.json(OptionsField.class);
-			List<OptionsField> optionsFieldsList = this.gson.fromJson(content, new TypeToken<List<OptionsField>>() {}.getType());
+			List<OptionsField> optionsFieldsList = this.reader.fromJson(content, new TypeToken<List<OptionsField>>() {}.getType());
 			if (!GeneralUtils.isEmpty(optionsFieldsList)) {
 				optionsFieldsList.forEach((optionsField) -> {
 					optionsField.setId(null);
@@ -764,7 +773,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os cronogramas
 			content = files.json(Schedule.class);
-			List<Schedule> schedulesList = this.gson.fromJson(content, new TypeToken<List<Schedule>>() {}.getType());
+			List<Schedule> schedulesList = this.reader.fromJson(content, new TypeToken<List<Schedule>>() {}.getType());
 			if (!GeneralUtils.isEmpty(schedulesList)) {
 				schedulesList.forEach((schedule) -> {
 					final Long oldId = schedule.getId();
@@ -781,7 +790,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as instâncias de cronogramas
 			content = files.json(ScheduleInstance.class);
-			List<ScheduleInstance> scheduleInstancesList = this.gson.fromJson(content, new TypeToken<List<ScheduleInstance>>() {}.getType());
+			List<ScheduleInstance> scheduleInstancesList = this.reader.fromJson(content, new TypeToken<List<ScheduleInstance>>() {}.getType());
 			if (!GeneralUtils.isEmpty(scheduleInstancesList)) {
 				scheduleInstancesList.forEach((scheduleInstance) -> {
 					final Long oldId = scheduleInstance.getId();
@@ -794,7 +803,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as estruturas de cronogramas
 			content = files.json(ScheduleStructure.class);
-			List<ScheduleStructure> scheduleStructuresList = this.gson.fromJson(content, new TypeToken<List<ScheduleStructure>>() {}.getType());
+			List<ScheduleStructure> scheduleStructuresList = this.reader.fromJson(content, new TypeToken<List<ScheduleStructure>>() {}.getType());
 			if (!GeneralUtils.isEmpty(scheduleStructuresList)) {
 				scheduleStructuresList.forEach((scheduleStructure) -> {
 					final Long oldId = scheduleStructure.getId();
@@ -807,7 +816,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os valores de cronogramas
 			content = files.json(ScheduleValues.class);
-			List<ScheduleValues> scheduleValuesList = this.gson.fromJson(content, new TypeToken<List<ScheduleValues>>() {}.getType());
+			List<ScheduleValues> scheduleValuesList = this.reader.fromJson(content, new TypeToken<List<ScheduleValues>>() {}.getType());
 			if (!GeneralUtils.isEmpty(scheduleValuesList)) {
 				scheduleValuesList.forEach((scheduleValue) -> {
 					scheduleValue.setId(null);
@@ -819,7 +828,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as tabelas
 			content = files.json(TableFields.class);
-			List<TableFields> tableFieldsList = this.gson.fromJson(content, new TypeToken<List<TableFields>>() {}.getType());
+			List<TableFields> tableFieldsList = this.reader.fromJson(content, new TypeToken<List<TableFields>>() {}.getType());
 			if (!GeneralUtils.isEmpty(tableFieldsList)) {
 				tableFieldsList.forEach((tableField) -> {
 					final Long oldId = tableField.getId();
@@ -836,7 +845,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as instâncias de tabelas
 			content = files.json(TableInstance.class);
-			List<TableInstance> tableInstancesList = this.gson.fromJson(content, new TypeToken<List<TableInstance>>() {}.getType());
+			List<TableInstance> tableInstancesList = this.reader.fromJson(content, new TypeToken<List<TableInstance>>() {}.getType());
 			if (!GeneralUtils.isEmpty(tableInstancesList)) {
 				tableInstancesList.forEach((tableInstance) -> {
 					final Long oldId = tableInstance.getId();
@@ -849,7 +858,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando as estruturas de tabelas
 			content = files.json(TableStructure.class);
-			List<TableStructure> tableStructuresList = this.gson.fromJson(content, new TypeToken<List<TableStructure>>() {}.getType());
+			List<TableStructure> tableStructuresList = this.reader.fromJson(content, new TypeToken<List<TableStructure>>() {}.getType());
 			if (!GeneralUtils.isEmpty(tableStructuresList)) {
 				tableStructuresList.forEach((tableStructure) -> {
 					final Long oldId = tableStructure.getId();
@@ -862,7 +871,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 			// Importando os valores de tabelas
 			content = files.json(TableValues.class);
-			List<TableValues> tableValuesList = this.gson.fromJson(content, new TypeToken<List<TableValues>>() {}.getType());
+			List<TableValues> tableValuesList = this.reader.fromJson(content, new TypeToken<List<TableValues>>() {}.getType());
 			if (!GeneralUtils.isEmpty(tableValuesList)) {
 				tableValuesList.forEach((tableValue) -> {
 					tableValue.setId(null);
@@ -893,6 +902,23 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		zos.putNextEntry(entry);
 		zos.write(content.getBytes("UTF-8"));
 		zos.closeEntry();
+	}
+
+	/**
+	 * O arquivo só traz os campos simples de cada registro. As associações são refeitas
+	 * aqui, porque um arquivo adulterado poderia apontar para registros de outra instituição.
+	 */
+	private static class WithoutAssociations implements ExclusionStrategy {
+		@Override
+		public boolean shouldSkipField(FieldAttributes field) {
+			return field.getAnnotation(ManyToOne.class) != null || field.getAnnotation(OneToOne.class) != null
+					|| field.getAnnotation(OneToMany.class) != null || field.getAnnotation(ManyToMany.class) != null;
+		}
+
+		@Override
+		public boolean shouldSkipClass(Class<?> type) {
+			return false;
+		}
 	}
 
 	/** Os registros importados só podem apontar para quem participa da instituição de destino. */

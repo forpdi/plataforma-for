@@ -4,8 +4,10 @@ import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -24,6 +26,7 @@ import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.hibernate.FlushMode;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
@@ -32,6 +35,8 @@ import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 import org.hibernate.engine.spi.EntityEntry;
 import org.hibernate.engine.spi.SessionImplementor;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.engine.spi.Status;
 import org.hibernate.metadata.ClassMetadata;
 import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.type.Type;
@@ -45,7 +50,8 @@ import br.com.caelum.vraptor.boilerplate.factory.SessionManager;
  * <ul>
  * <li>{@link #exists} devolve null para registros de outra instituição;</li>
  * <li>as consultas falham se carregarem um registro alheio ({@link TenantLoadListener});</li>
- * <li>as gravações falham se o registro, ou algum que ele referencie, for alheio.</li>
+ * <li>as gravações, inclusive em cascata, falham se o registro, ou algum que ele referencie, for alheio
+ * ({@link TenantWriteListener}).</li>
  * </ul>
  * As tarefas agendadas criam o próprio {@link HibernateDAO} e não passam por aqui.
  */
@@ -71,6 +77,8 @@ public class TenantAwareDAO extends HibernateDAO {
 	private Long companyId;
 	private final Set<Long> knownMembers = new HashSet<Long>();
 	private final Map<String, Long> attributeOwners = new HashMap<String, Long>();
+	/** Registros da instituição atual lidos ou incluídos nesta requisição. */
+	private final Set<Object> verified = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 
 	@Deprecated
 	protected TenantAwareDAO() {
@@ -153,6 +161,7 @@ public class TenantAwareDAO extends HibernateDAO {
 			throw new TenantViolationException(
 					"Consulta carregou " + Hibernate.getClass(entity).getSimpleName() + " de outra instituição.");
 		}
+		this.verified.add(entity);
 	}
 
 	/**
@@ -283,6 +292,52 @@ public class TenantAwareDAO extends HibernateDAO {
 		}
 	}
 
+	/** Indica se a sessão é a desta requisição. */
+	boolean uses(Object session) {
+		return super.getSession() == session;
+	}
+
+	/** Chamado antes de cada INSERT. */
+	void checkInsert(SharedSessionContractImplementor source, Object entity) {
+		Class<?> type = Hibernate.getClass(entity);
+		if (!TenantOwnership.isOwned(type) || this.verified.contains(entity)) {
+			return;
+		}
+		SessionImplementor session = (SessionImplementor) source;
+		this.withoutFlush(session, () -> {
+			this.checkReferences(session, entity, null);
+			this.checkOwner(session, entity, type);
+		});
+		this.verified.add(entity);
+	}
+
+	/** Chamado antes de cada UPDATE e DELETE. O registro precisa ter sido lido nesta requisição. */
+	void checkChange(SharedSessionContractImplementor source, Object entity) {
+		Class<?> type = Hibernate.getClass(entity);
+		if (!TenantOwnership.isOwned(type)) {
+			return;
+		}
+		if (!this.verified.contains(entity)) {
+			throw this.violation(type, "sem leitura prévia");
+		}
+		SessionImplementor session = (SessionImplementor) source;
+		EntityEntry entry = session.getPersistenceContext().getEntry(entity);
+		if (entry != null && entry.getStatus() == Status.MANAGED) {
+			this.withoutFlush(session, () -> this.checkReferences(session, entity, entry));
+		}
+	}
+
+	/** As conferências consultam o banco no meio de uma gravação, que não pode ser reiniciada por elas. */
+	private void withoutFlush(SessionImplementor session, Runnable check) {
+		FlushMode mode = session.getHibernateFlushMode();
+		session.setHibernateFlushMode(FlushMode.MANUAL);
+		try {
+			check.run();
+		} finally {
+			session.setHibernateFlushMode(mode);
+		}
+	}
+
 	private Session guarded(SessionImplementor session) {
 		return (Session) Proxy.newProxyInstance(Session.class.getClassLoader(), new Class<?>[] { Session.class },
 				(proxy, method, args) -> {
@@ -330,6 +385,10 @@ public class TenantAwareDAO extends HibernateDAO {
 				}
 			}
 		}
+		this.checkOwner(session, entity, type);
+	}
+
+	private void checkOwner(SessionImplementor session, Object entity, Class<?> type) {
 		if (this.companyId == null) {
 			throw new TenantViolationException("Não há instituição definida para gravar " + type.getSimpleName() + ".");
 		}
