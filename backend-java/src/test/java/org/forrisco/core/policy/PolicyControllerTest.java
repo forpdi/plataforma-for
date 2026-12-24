@@ -13,6 +13,7 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forrisco.core.plan.PlanRisk;
+import org.forrisco.core.plan.PlanRiskController;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.core.unit.UnitBS;
 import org.forrisco.risk.Monitor;
@@ -97,6 +98,50 @@ public class PolicyControllerTest {
 		Monitor monitor = cenario.dao().exists(massa.um(Monitor.class).getId(), Monitor.class);
 		assertEquals("Baixo", monitor.getProbability());
 		assertEquals("Médio", monitor.getImpact());
+	}
+
+	private Resposta mudarOPlanoPara(Policy nova) {
+		cenario.novaRequisicao();
+		PlanRisk pedido = new PlanRisk();
+		pedido.setId(massa.um(PlanRisk.class).getId());
+		pedido.setName("Plano");
+		pedido.setPolicy(nova);
+		return cenario.executar(PlanRiskController.class, "editPlanRisk", pedido);
+	}
+
+	private Policy outraPolitica(String matriz) {
+		Policy nova = massa.novo(Policy.class);
+		nova.setMatrix(matriz);
+		cenario.salvar(nova);
+		for (String nome : new String[] { "Baixo", "Médio", "Alto" }) {
+			RiskLevel grau = massa.novo(RiskLevel.class);
+			grau.setPolicy(nova);
+			grau.setLevel(nome);
+			cenario.salvar(grau);
+		}
+		return nova;
+	}
+
+	/** Um plano levado por engano para outra política precisa poder voltar. */
+	@Test
+	public void trocarAPoliticaDoPlanoLevaOsRiscosParaOsGrausDela() {
+		Policy nova = outraPolitica(MATRIZ);
+		Resposta resposta = mudarOPlanoPara(nova);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("Alto", gravado().getRiskLevel().getLevel());
+		assertEquals(nova.getId(), gravado().getRiskLevel().getPolicy().getId());
+		assertTrue(mudarOPlanoPara(politica).sucesso());
+		assertEquals(politica.getId(), gravado().getRiskLevel().getPolicy().getId());
+	}
+
+	@Test
+	public void aNovaPoliticaPrecisaServirParaOsRiscosDoPlano() {
+		Resposta resposta = mudarOPlanoPara(outraPolitica(MATRIZ.replace("[1,0]Alto", "[1,0]Frequente")));
+		assertEquals(400, resposta.status());
+		assertTrue(resposta.toString(), resposta.corpo().contains("não tem a probabilidade ou o impacto do risco"));
+		cenario.novaRequisicao();
+		assertEquals(politica.getId(), cenario.dao().exists(massa.um(PlanRisk.class).getId(), PlanRisk.class).getPolicy().getId());
+		assertEquals(politica.getId(), gravado().getRiskLevel().getPolicy().getId());
 	}
 
 	@Test

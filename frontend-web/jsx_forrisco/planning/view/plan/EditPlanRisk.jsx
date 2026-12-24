@@ -92,10 +92,10 @@ export default React.createClass({
 				});
 				this.context.tabPanel.removeTabByPath(this.props.location.pathname);
 			} else {
-				var msg = response.msg ? response.msg.responseJSON.message : "Erro ao criar Plano"
+				var msg = response.msg ? response.msg.responseJSON.message : "Erro ao editar o plano"
 				this.context.toastr.addAlertError(msg);
 			}
-		});
+		}, this);
 
 		this.refreshComponent();
 	},
@@ -190,6 +190,13 @@ export default React.createClass({
 		return fields;
 	},
 
+	/** Sem a política do plano entre as opções, o navegador escolheria a primeira, e salvar trocaria a política. */
+	getPolicyOptions() {
+		const { policy, policyOptions } = this.state;
+		return policyOptions.some(option => option.id === policy.id) ? policyOptions
+			: [{ id: policy.id, label: policy.name }, ...policyOptions];
+	},
+
 	getPolicyField() {
 		return {
 			name: "linkedPolicy",
@@ -199,8 +206,8 @@ export default React.createClass({
 			displayField: 'label',
 			valueField: 'id',
 			label: Messages.getEditable("label.linkPlanPolicy", "fpdi-nav-label"),
-			value: this.state.policy.name,
-			options: this.state.policyOptions,
+			value: this.state.policy.id,
+			options: this.getPolicyOptions(),
 		};
 	},
 

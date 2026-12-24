@@ -29,6 +29,9 @@ import org.forrisco.core.process.Process;
 import org.forrisco.core.process.ProcessBS;
 import org.forrisco.core.unit.Unit;
 import org.forrisco.core.unit.UnitBS;
+import org.forrisco.risk.Risk;
+import org.forrisco.risk.RiskBS;
+import org.forrisco.risk.RiskLevel;
 
 import com.itextpdf.text.DocumentException;
 
@@ -55,6 +58,7 @@ public class PlanRiskController extends AbstractController {
 	@Inject private PlanRiskBS planRiskBS;
 	@Inject private PlanRiskItemBS planRiskItemBS;
 	@Inject private UnitBS unitBS;
+	@Inject private RiskBS riskBS;
 	@Inject private ProcessBS processBS;
 	@Inject private PDFgenerate pdf;
 	
@@ -190,6 +194,9 @@ public class PlanRiskController extends AbstractController {
 			}
 
 			this.transactions.runExclusively(policy, existent, () -> {
+				if (existent.getPolicy() == null || !policy.getId().equals(existent.getPolicy().getId())) {
+					this.adoptPolicy(existent, policy);
+				}
 				existent.setPolicy(policy);
 				existent.setName(planRisk.getName());
 				existent.setDescription(planRisk.getDescription());
@@ -204,6 +211,21 @@ public class PlanRiskController extends AbstractController {
 		}
 	}
 	
+	/** Os riscos passam para os graus da nova política, que precisa ter as mesmas probabilidades e impactos. */
+	private void adoptPolicy(PlanRisk planRisk, Policy policy) throws Exception {
+		for (Unit unit : this.unitBS.listUnitsbyPlanRisk(planRisk).getList()) {
+			for (Risk risk : this.riskBS.listRiskByUnit(unit).getList()) {
+				RiskLevel level = this.riskBS.getRiskLevelByRisk(risk, policy);
+				if (level == null) {
+					throw new BusinessRuleException("A política escolhida não tem a probabilidade ou o impacto do risco \""
+							+ risk.getName() + "\".");
+				}
+				risk.setRiskLevel(level);
+				this.riskBS.saveRisk(risk);
+			}
+		}
+	}
+
 	@Delete(PATH + "/{id}")
 	@NoCache
 	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ManagePlanRiskPermission.class })

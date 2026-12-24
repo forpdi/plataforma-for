@@ -51,7 +51,8 @@ const Titulo = ({ fieldDef }) => React.createElement("input", { id: "field-" + f
 	onChange: fieldDef.onChange });
 const mensagem = chave => chave;
 
-export async function abrir(arquivo, propriedades = {}) {
+/** Em "reais", os componentes que o teste precisa usar como são, e não a versão simplificada. */
+export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const modulos = new Map();
 	const stores = new Map();
 
@@ -65,6 +66,9 @@ export async function abrir(arquivo, propriedades = {}) {
 			AttributeInput: Titulo, AttributeForm: { VerticalForm: () => null } }[curto] || (() => null);
 	}
 	function importar(nome) {
+		if (/\.s?css$/.test(nome)) {
+			return {};
+		}
 		const local = nome.replace(/^@\//, "forpdi/jsx/").match(/^forpdi\/(.*)/);
 		if (!local) {
 			return requerer(nome);
@@ -74,7 +78,7 @@ export async function abrir(arquivo, propriedades = {}) {
 		if (/\.json$/.test(caminho)) {
 			return JSON.parse(readFileSync(caminho, "utf8"));
 		}
-		return DE_VERDADE.test(caminho.replace(/\.jsx?$/, "")) ? carregar(caminho)
+		return DE_VERDADE.test(caminho.replace(/\.jsx?$/, "")) || reais.includes(path.basename(caminho, ".jsx")) ? carregar(caminho)
 			: { __esModule: true, default: trocado(caminho), safeUrl: url => url, sanitizeHtml: html => html };
 	}
 	function carregar(caminho) {
