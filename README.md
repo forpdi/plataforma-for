@@ -246,6 +246,7 @@ Confira também:
 - Só em estruturas próprias com campos do tipo porcentagem: as versões anteriores gravavam `5%` de duas formas, que nem sempre se distinguem. As que puderam ser reconhecidas são convertidas na inicialização, e o log informa quantas foram. Confira os valores.
 - Gravar uma seção do documento do PDI com um campo vazio podia passar o texto de cada campo seguinte para o anterior. O sistema não tem como desfazer a troca: confira os textos das seções.
 - Nos PDIs copiados por versões anteriores, os indicadores agregados continuam compostos pelos do original, e os dois mudam juntos. O log da inicialização diz quais conferir: refaça a composição com os indicadores da própria cópia. Eles também impedem a exclusão dos indicadores do original.
+- Nos documentos de PDIs copiados ou importados por versões anteriores, o campo de plano de metas continua apontando para o plano do original. A tela mostra que o valor não está na lista, e o PDF sai sem as tabelas desse plano. Escolha o plano de novo em cada campo.
 - Datas de metas, indicadores e documentos salvas no fim do mês podiam ser gravadas com outro dia. Confira as que caem nos primeiros dias de um mês.
 
 ## Licença
