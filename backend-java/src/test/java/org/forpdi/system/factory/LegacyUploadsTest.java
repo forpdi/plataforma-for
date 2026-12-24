@@ -573,8 +573,8 @@ public class LegacyUploadsTest {
 
 	@Test
 	public void fotoEAnexoQueSeConfundemImpedemALiberacao() throws Exception {
-		Path oAnexo = arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
-		arquivo("médico.png", StandardCharsets.US_ASCII, "foto");
+		arquivo("médico.png", StandardCharsets.UTF_8, "anexo");
+		Path aFoto = arquivo("médico.png", StandardCharsets.US_ASCII, "foto");
 		ana.setPicture("/upload/médico.png");
 		cenario.salvar(ana);
 		Archive anexo = anexoDoForRisco("médico.png", a);
@@ -582,9 +582,14 @@ public class LegacyUploadsTest {
 		assertEquals("Nada é apagado", 2, publica.list().length);
 		assertNull(ler(anexo).getStoredName());
 
-		Files.delete(oAnexo); // o log manda retirar o que não for a imagem
+		// O log manda trocar a imagem no sistema e retirar da pasta só a antiga.
+		User dona = cenario.dao().exists(ana.getId(), User.class);
+		dona.setPicture(null);
+		cenario.salvar(dona);
+		Files.delete(aFoto);
 		assertLiberado(true, 0, new FileStorage(publica.getPath()));
-		assertArrayEquals(new String[] { "m?dico.png" }, publica.list());
+		assertEquals(0, publica.list().length);
+		assertEquals("anexo", conteudo(ler(anexo)));
 	}
 
 	@Test

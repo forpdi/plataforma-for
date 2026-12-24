@@ -182,7 +182,8 @@ class LegacyUploads {
 			if (!Collections.disjoint(names, unclear)) {
 				doubtful.addAll(names);
 				LOG.errorf("Há mais de um arquivo com o nome %s na pasta pública, e não dá para saber qual é a foto ou o"
-						+ " logotipo e qual é o anexo antigo. Retire da pasta o que não for a imagem e reinicie.", record.name);
+						+ " logotipo e qual é o anexo antigo. Troque a imagem no sistema, retire da pasta só a antiga e reinicie.",
+						record.name);
 				continue;
 			}
 			LegacyFile file = found.computeIfAbsent(names.get(0), LegacyFile::new);
