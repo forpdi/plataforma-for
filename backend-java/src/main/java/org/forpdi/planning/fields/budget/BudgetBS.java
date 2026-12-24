@@ -12,6 +12,7 @@ import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.Criteria;
 import org.hibernate.LockOptions;
 import org.hibernate.Session;
+import org.hibernate.criterion.Order;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 
@@ -83,7 +84,7 @@ public class BudgetBS extends HibernateBusiness {
 	public BudgetElement budgetElementExistsBySubActionAndCompany(String subAction, Company company) {
 		Criteria criteria = this.dao.newCriteria(BudgetElement.class).add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("subAction", subAction).ignoreCase()).add(Restrictions.eq("company", company))
-				.setMaxResults(1);
+				.addOrder(Order.asc("id")).setMaxResults(1);
 
 		return (BudgetElement) criteria.uniqueResult();
 	}

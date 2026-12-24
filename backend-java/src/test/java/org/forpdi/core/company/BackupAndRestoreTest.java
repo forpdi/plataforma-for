@@ -321,7 +321,7 @@ public class BackupAndRestoreTest {
 
 	@Test
 	public void elementosOrcamentariosDeMesmoNomeSaoReaproveitados() throws Exception {
-		BudgetElement deB = elemento(b, "bolsas", 500);
+		BudgetElement deB = elemento(b, "bólsas", 500);
 		Massa massa = new Massa(cenario, a, ana).com("BudgetElement.subAction", "Bolsas").com("Budget.subAction", "Bolsas")
 				.com("BudgetElement.budgetLoa", 1000.0).com("BudgetElement.balanceAvailable", 700.0)
 				.com("BudgetElement.linkedObjects", 1L).com("Budget.committed", 300.0);
@@ -342,7 +342,7 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(saida.toByteArray()).sucesso());
 		assertTrue(restaurar().sucesso());
 		assertElemento(deB, 200, 1);
-		assertEquals("bolsas", ultimo(Budget.class).getSubAction());
+		assertEquals("O banco não diferencia maiúsculas nem acentos", "bólsas", ultimo(Budget.class).getSubAction());
 	}
 
 	@Test

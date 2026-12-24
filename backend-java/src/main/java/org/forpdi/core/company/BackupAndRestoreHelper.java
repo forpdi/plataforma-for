@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -520,13 +519,10 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			List<BudgetElement> budgetElementsList = this.reader.fromJson(content, new TypeToken<List<BudgetElement>>() {}.getType());
 			if (!GeneralUtils.isEmpty(budgetElementsList)) {
 				// Dois elementos com a mesma subação confundiriam as telas, que a usam para escolher.
-				final Map<String, BudgetElement> existing = new HashMap<>();
-				this.budgetBS.listBudgetElement(company).getList()
-						.forEach(element -> existing.putIfAbsent(element.getSubAction().trim().toLowerCase(Locale.ROOT), element));
 				budgetElementsList.forEach((budgetElement) -> {
 					final Long oldId = budgetElement.getId();
 					final BudgetElement same = budgetElement.isDeleted() ? null
-							: existing.get(budgetElement.getSubAction().trim().toLowerCase(Locale.ROOT));
+							: this.budgetBS.budgetElementExistsBySubActionAndCompany(budgetElement.getSubAction(), company);
 					if (same != null) {
 						budgetElements.put(oldId, same);
 						return;
