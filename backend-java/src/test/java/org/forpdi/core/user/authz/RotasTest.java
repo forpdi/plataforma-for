@@ -25,7 +25,7 @@ public class RotasTest {
 			"DashboardController.communityInfoTable", "DashboardController.communityPlanDetails",
 			"DashboardController.listLevelSonsForGraph",
 			"IndexController.envInfo", "IndexController.errors", "IndexController.index",
-			"PlanController.listMacros", "PlanController.listMacrosArchived", "PlanController.listPlans",
+			"PlanController.listMacros", "PlanController.listPlans",
 			"StructureController.listLevelSonsForFilter",
 			"UserController.canRegister", "UserController.canReset", "UserController.fetchSession",
 			"UserController.isLogged", "UserController.login", "UserController.logoutAjax",

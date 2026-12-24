@@ -50,19 +50,11 @@ export default React.createClass({
                 plans: store.models,
                 loaded:true
             });
-            this.getArchivedPlans();
             if (store.models && store.models.length > 0)
                 this.planMacroChange();
             me.forceUpdate();
         }, me);
       
-        PlanMacroStore.on("archivedplanmacrolisted", (store) => {
-            var listofPlans = this.state.plans;            
-            this.setState({
-                plans: listofPlans
-            });
-        }, me);
-
         PlanStore.on("find", (store, raw, opts) => {            
             me.setState({
                 subplans: raw,
@@ -100,11 +92,6 @@ export default React.createClass({
         PlanMacroStore.off(null, null, this);
         PlanStore.off(null, null, this);
         StructureStore.off(null, null, this);
-    },
-    getArchivedPlans() {
-        PlanMacroStore.dispatch({
-			action: PlanMacroStore.ACTION_FIND_ARCHIVED,
-		});
     },
     planMacroChange(data) {    
         this.setState({

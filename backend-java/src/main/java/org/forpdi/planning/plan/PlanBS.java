@@ -225,6 +225,16 @@ public class PlanBS extends HibernateBusiness {
 		return (PlanMacro) criteria.uniqueResult();
 	}
 	
+	/** Planos arquivados ou excluídos não aparecem no painel aberto ao público. */
+	public boolean isPublic(PlanMacro macro) {
+		return macro != null && !macro.isArchived() && !macro.isDeleted();
+	}
+
+	/** Um plano de metas segue a situação do seu plano macro. */
+	public boolean isPublic(Plan plan) {
+		return plan != null && !plan.isArchived() && !plan.isDeleted() && this.isPublic(plan.getParent());
+	}
+
 	/**
 	 * Duplicar plano macro.
 	 * @param planMacro

@@ -447,6 +447,10 @@ public class DashboardController extends AbstractController {
 	@PublicAccess
 	public void listLevelSonsForGraph(Long macro, Long plan, Long levelInstance, Integer page, Integer pageSize) {
 		try {
+			if (!this.isVisible(macro, plan)) {
+				this.fail("Plano não encontrado.");
+				return;
+			}
 			PaginatedList<StructureLevelInstance> list;
 			PlanMacro planMacro = this.planBS.retrievePlanMacroById(macro);
 			if (plan == null)
@@ -485,6 +489,10 @@ public class DashboardController extends AbstractController {
 	@PublicAccess
 	public void communityInfoTable(Long macro, Long plan, Long levelInstance, Integer page, Integer pageSize) {
 		try {
+			if (!this.isVisible(macro, plan)) {
+				this.fail("Plano não encontrado.");
+				return;
+			}
 			PaginatedList<GoalsInfoTable> goalsList;
 			PlanMacro planMacro = this.planBS.retrievePlanMacroById(macro);
 			if (plan == null)
@@ -516,6 +524,10 @@ public class DashboardController extends AbstractController {
 	@PublicAccess
 	public void communityPlanDetails(Long macro, Long plan) {
 		try {
+			if (!this.isVisible(macro, plan)) {
+				this.fail("Plano não encontrado.");
+				return;
+			}
 			PlanDetails planDetails = new PlanDetails();
 			PaginatedList<StructureLevelInstance> goalList;
 			PaginatedList<StructureLevelInstance> indicatorsList;
@@ -604,4 +616,10 @@ public class DashboardController extends AbstractController {
 		}
 	}
 
+
+	/** Quem não está autenticado só vê planos em vigor. */
+	private boolean isVisible(Long macro, Long plan) {
+		return this.userSession.isLogged() || (macro == null || this.planBS.isPublic(this.planBS.retrievePlanMacroById(macro)))
+				&& (plan == null || this.planBS.isPublic(this.planBS.retrieveById(plan)));
+	}
 }

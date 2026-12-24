@@ -201,7 +201,7 @@ public class PlanController extends AbstractController {
 	 */
 	@Get(BASEPATH + "/planmacro/archivedplanmacro")
 	@NoCache
-	@PublicAccess
+	@Permissioned
 	public void listMacrosArchived(Integer page) {
 		if (page == null)
 			page = 0;
@@ -462,6 +462,10 @@ public class PlanController extends AbstractController {
 			page = 0;
 		try {
 			PlanMacro macro = this.bs.exists(parentId, PlanMacro.class);
+			if (macro == null || !this.userSession.isLogged() && !this.bs.isPublic(macro)) {
+				this.fail("Plano não encontrado.");
+				return;
+			}
 			PaginatedList<Plan> plans = this.bs.listPlans(macro, false, page, null, null, 0);
 			List<Plan> list = plans.getList();
 			List<Plan> result = new ArrayList<Plan>(list.size());
