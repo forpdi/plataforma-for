@@ -444,10 +444,10 @@ public class FieldsBS extends HibernateBusiness {
 	public List<BudgetDTO> getBudgets(StructureLevelInstance levelInstance) {
 		PaginatedList<Budget> budgetList = this.listBudgetsByInstance(levelInstance);
 		List<BudgetDTO> budgetItemlist = new ArrayList<BudgetDTO>();
-		BudgetElement data;
 		for (int i = 0; i < budgetList.getTotal(); i++) {
 			BudgetDTO item = new BudgetDTO();
-			data = this.retrieveBudgetElement(budgetList.getList().get(i).getSubAction());
+			// O texto da subação pode se repetir em outro elemento ou estar desatualizado.
+			BudgetElement data = budgetList.getList().get(i).getBudgetElement();
 			item.setBudget(budgetList.getList().get(i));
 			item.setBudgetLoa(data.getBudgetLoa());
 			item.setBalanceAvailable(data.getBalanceAvailable());
@@ -562,20 +562,6 @@ public class FieldsBS extends HibernateBusiness {
 	public void deleteActionPlan(ActionPlan actionPlan) {
 		actionPlan.setDeleted(true);
 		this.persist(actionPlan);
-	}
-
-	/**
-	 * Buscar Ação orçamentária.
-	 * 
-	 * @param subAction
-	 *            Ação orçamentária.
-	 * @return BudgetSimulationDB Ação orçamentária.
-	 */
-	public BudgetElement retrieveBudgetElement(String subAction) {
-		Criteria criteria = this.dao.newCriteria(BudgetElement.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("subAction", subAction))
-				.add(Restrictions.eq("company",this.domain.getCompany()));
-		return (BudgetElement) criteria.uniqueResult();
 	}
 
 	/**

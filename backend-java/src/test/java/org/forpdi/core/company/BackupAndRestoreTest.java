@@ -28,7 +28,9 @@ import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.fields.OptionsField;
 import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.fields.FieldsBS;
 import org.forpdi.planning.fields.budget.Budget;
+import org.forpdi.planning.fields.budget.BudgetElement;
 import org.forpdi.planning.fields.schedule.ScheduleInstance;
 import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.schedule.ScheduleValues;
@@ -298,6 +300,62 @@ public class BackupAndRestoreTest {
 		assertTrue(restaurar().sucesso());
 		assertEquals(Collections.singletonList(null), responsaveisDoUltimoPlano());
 		assertEquals("", ultimo(TableValues.class).getValue());
+	}
+
+	private BudgetElement elemento(Company company, String subacao, double valor) {
+		BudgetElement elemento = new BudgetElement();
+		elemento.setSubAction(subacao);
+		elemento.setBudgetLoa(valor);
+		elemento.setBalanceAvailable(valor);
+		elemento.setCompany(company);
+		return cenario.salvar(elemento);
+	}
+
+	private void assertElemento(BudgetElement elemento, double saldo, long vinculos) {
+		cenario.novaRequisicao();
+		BudgetElement gravado = cenario.dao().exists(elemento.getId(), BudgetElement.class);
+		assertEquals(saldo, gravado.getBalanceAvailable(), 0.001);
+		assertEquals(Long.valueOf(vinculos), gravado.getLinkedObjects());
+	}
+
+	@Test
+	public void elementosOrcamentariosDeMesmoNomeSaoReaproveitados() throws Exception {
+		BudgetElement deB = elemento(b, "bolsas", 500);
+		Massa massa = new Massa(cenario, a, ana).com("BudgetElement.subAction", "Bolsas").com("Budget.subAction", "Bolsas")
+				.com("BudgetElement.budgetLoa", 1000.0).com("BudgetElement.balanceAvailable", 700.0)
+				.com("BudgetElement.linkedObjects", 1L).com("Budget.committed", 300.0);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(Budget.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(1, cenario.dao().newCriteria(BudgetElement.class).add(Restrictions.eq("company", a)).list().size());
+		assertElemento(massa.um(BudgetElement.class), 400, 2);
+		cenario.em(dominioA).como(ana);
+		assertEquals(1, cenario.executarBS(FieldsBS.class).getBudgets(massa.um(StructureLevelInstance.class)).size());
+
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertElemento(deB, 200, 1);
+		assertEquals("bolsas", ultimo(Budget.class).getSubAction());
+	}
+
+	@Test
+	public void elementoNovoNaoLevaOSaldoGastoPorOutrosPlanos() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("BudgetElement.budgetLoa", 1000.0)
+				.com("BudgetElement.balanceAvailable", 100.0).com("BudgetElement.linkedObjects", 5L).com("Budget.committed", 300.0);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(Budget.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertElemento(ultimo(BudgetElement.class), 700, 1);
 	}
 
 	@Test

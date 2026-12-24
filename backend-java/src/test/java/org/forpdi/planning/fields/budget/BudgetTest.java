@@ -12,6 +12,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.types.BudgetField;
+import org.forpdi.planning.fields.FieldsBS;
 import org.forpdi.planning.fields.FieldsController;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureController;
@@ -200,6 +201,21 @@ public class BudgetTest {
 		Resposta resposta = cenario.enviarJson(StructureController.class, "deleteManyGoals", json);
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertSaldo(1000, 0, elemento);
+	}
+
+	/** Uma importação de uma versão anterior podia repetir a subação. */
+	@Test
+	public void orcamentoUsaOProprioElementoMesmoComOutroDeMesmoNome() {
+		Long primeiro = elemento("repetida", "1000");
+		criado(primeiro, "300");
+		BudgetElement outro = new BudgetElement();
+		outro.setSubAction("repetida");
+		outro.setBudgetLoa(5);
+		outro.setBalanceAvailable(5);
+		outro.setCompany(a);
+		cenario.salvar(outro);
+		cenario.novaRequisicao();
+		assertEquals(700, cenario.executarBS(FieldsBS.class).getBudgets(nivel).get(0).getBalanceAvailable(), 0.001);
 	}
 
 	/** Uma importação ou cópia pode comprometer mais do que o elemento tem. */
