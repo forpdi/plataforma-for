@@ -118,7 +118,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 - O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
 - A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail. A definida pelo administrador do sistema vale em todas.
-- Quem já tem conta em outra instituição pode ser vinculado sem aceitar. Até entrar (`CompanyUser.confirmed`), os administradores só veem nome, e-mail, foto e setor e só alteram o nível de acesso.
+- Quem já tem conta em outra instituição pode ser vinculado sem aceitar. Até entrar (`CompanyUser.confirmed`), os administradores só veem nome, e-mail, foto e setor. Podem mudar o nível de acesso e bloquear a conta na instituição, mas não os dados dela.
 - `AccessAttempts` limita as tentativas em memória, por processo. A tentativa é reservada **antes** de conferir a senha.
 - Links em e-mails e avisos são montados no servidor. Não aceite endereços da requisição.
 
@@ -171,7 +171,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 
 ### Arquivos, backup e PDF
 
-- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, em segundo plano a cada inicialização, os anexos das versões anteriores.
+- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, a cada inicialização e enquanto o `SecurityFilter` responde 503, os anexos das versões anteriores.
 - Ao excluir ou trocar um registro que cita um anexo, chame `ArchiveBS.release` e, no fim da operação, `deleteReleased`, que apaga o arquivo se ninguém mais o usar. Entidade nova com `fileLink` entra em `ArchiveBS.CITING`.
 - Datas digitadas ou exibidas usam `BrazilianDate`. `GeneralUtils.DATE_FORMAT` mudou de formato nas versões novas do Java.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
