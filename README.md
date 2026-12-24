@@ -48,7 +48,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly.
 - Faça backup dos volumes `banco`, `arquivos` e `imagens`.
-- As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`.
+- As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`. Os verificadores de dependências não apontam todas: confira também os avisos da Oracle (MySQL e Connector/J), do WildFly e do Apache.
 
 ## Tecnologias
 
@@ -120,7 +120,7 @@ O `wildfly.cli` faz o WildFly confiar no IP informado pelo Apache. Por isso, **a
 
 ### Apache
 
-Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. Copie o conteúdo de `frontend-web/dist` para `/var/www/html/forpdi`, sem apagar a pasta `upload`, e `frontend-web/conf/plataforma-for.conf` para a pasta de configuração, trocando nele o caminho do `<Directory>`. Esse arquivo define a política de conteúdo e os demais cabeçalhos de segurança.
+Instale o Apache 2.4.72 ou mais novo com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. Copie o conteúdo de `frontend-web/dist` para `/var/www/html/forpdi`, sem apagar a pasta `upload`, e `frontend-web/conf/plataforma-for.conf` para a pasta de configuração, trocando nele o caminho do `<Directory>`. Esse arquivo define a política de conteúdo e os demais cabeçalhos de segurança.
 
 ```apache
 <VirtualHost *:80>
@@ -208,8 +208,8 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 ### Instalação sem Docker
 
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
-2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
-3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
+2. Instale o MySQL 8.4.13 ou uma correção mais nova dele e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
+3. Instale o WildFly 42.0.1 com o Java 25.0.5 ou uma correção mais nova dele. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
 5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log a linha "Nenhum anexo antigo continua na pasta pública". Se ela não aparecer, as imagens que restaram lá abririam sem login: corrija a causa e reinicie o WildFly antes de seguir.
 6. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima, inicie-o e feche as portas 8009, 8080, 9990 e 3306 para a rede.

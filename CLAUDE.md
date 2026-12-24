@@ -74,7 +74,7 @@ docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8
 ### Dependências
 
 - Fixe versões exatas, publicadas há mais de duas semanas. No Docker, fixe também o digest, de uma imagem enviada há mais de duas semanas: o histórico está em `docker-library/repo-info`, no GitHub.
-- `libs/` recompila VRaptor, vraptor-tasks, vraptor-boilerplate e commons-fileupload a partir dos fontes do Maven Central, trocando `javax` por `jakarta`. Ajustes nessas bibliotecas são feitos nos `pom.xml` de lá.
+- `libs/` recompila VRaptor, vraptor-tasks, vraptor-boilerplate e commons-fileupload a partir dos fontes do Maven Central, trocando `javax` por `jakarta`. Ajustes nessas bibliotecas são feitos nos `pom.xml` de lá, e o código novo fica em `libs/tasks/src`.
 - O WAR leva o próprio Hibernate, porque o do WildFly não tem mais a API `Criteria`. Veja `jboss-deployment-structure.xml`.
 - Não regenere o `yarn.lock` sem necessidade: há versões seguradas de propósito em `resolutions`.
 
@@ -215,3 +215,5 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 - O histórico de monitoramento (`MonitorHistory`) conta os meses de 0 a 11, e o de riscos (`RiskHistory`), de 1 a 12. Cada gráfico espera o formato do seu.
 - Colaboradores podem registrar monitoramentos, incidentes e contingências de qualquer risco da instituição. É o comportamento previsto na tela.
 - Bootstrap 3 e Quill 1 têm alertas sem correção disponível. A `sanitizeHtml` e a CSP reduzem o risco.
+- React 15, Bootstrap 3, Quill 1, Hibernate 5.6, iText 5 e VRaptor 4 não têm mais suporte dos autores. Falhas novas neles não terão correção: a saída é substituí-los.
+- O carregador dos gráficos (`www.gstatic.com/charts/loader.js`) é o único código de fora e não tem integridade conferida. A versão dos gráficos é fixa (`chartVersion`).
