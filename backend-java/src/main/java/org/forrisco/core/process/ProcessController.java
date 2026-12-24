@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 
 import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.abstractions.AbstractController;
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.notification.NotificationType;
@@ -208,16 +209,13 @@ public class ProcessController extends AbstractController{
 				return;
 			}
 			
-			if (this.riskBS.hasLinkedRiskProcess(process)) {
-				this.fail("Processo vinculado a um Risco. É necessário deletar a vinculação no Risco para depois excluir o processo.");
-				return;
-			}
-			if (this.riskBS.hasLinkedRiskActivity(process)) {
-				this.fail("Processo vinculado a um Risco. É necessário deletar a vinculação no Risco para depois excluir o processo.");
-				return;
-			}
-			
-			this.transactions.runExclusively(planOf(process), process, () -> this.processBS.deleteProcess(process));
+			this.transactions.runExclusively(planOf(process), process, () -> {
+				if (this.riskBS.hasLinkedRiskProcess(process) || this.riskBS.hasLinkedRiskActivity(process)) {
+					throw new BusinessRuleException("Processo vinculado a um Risco. É necessário deletar a vinculação no Risco"
+							+ " para depois excluir o processo.");
+				}
+				this.processBS.deleteProcess(process);
+			});
 			this.archiveBS.deleteReleased();
 				
 			this.success();
