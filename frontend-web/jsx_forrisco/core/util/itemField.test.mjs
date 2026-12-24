@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import tipos from "../../../jsx/planning/enum/AttributeTypes.json" with { type: "json" };
+import { editedField } from "./itemField.js";
 import { abrir } from "./tela.mjs";
 
 const VISOES = "jsx_forrisco/planning/view/";
@@ -8,6 +10,7 @@ const CAMPOS = [
 	{ name: "A", description: "a.pdf", isText: false, fileLink: "/api/file/1" },
 	{ name: "B", description: "b.pdf", isText: false, fileLink: "/api/file/2" }
 ];
+const [TEXTO, A, B] = CAMPOS;
 const local = { location: { pathname: "/x" }, route: { path: "x" } };
 const copia = () => CAMPOS.map(campo => ({ ...campo }));
 
@@ -66,4 +69,37 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 	test(nome + ": salvar sem mexer nos campos mantém tudo", async () => {
 		assert.deepEqual(resumo((await naEdicao()).salvar()), CAMPOS);
 	});
+
+	test(nome + ": renomear um anexo mantém o arquivo e o nome dele", async () => {
+		const tela = await naEdicao();
+		tela.editar("B");
+		tela.renomear("B", "Novo");
+		tela.confirmar("B");
+		assert.deepEqual(resumo(tela.salvar()), [TEXTO, A, { ...B, name: "Novo" }]);
+	});
+
+	nome.includes("política") && test(nome + ": o texto editado e o arquivo trocado são enviados", async () => {
+		const tela = await naEdicao();
+		tela.editar("Texto");
+		tela.escrever("Texto", "<p>depois</p>");
+		tela.confirmar("Texto");
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.confirmar("A");
+		assert.deepEqual(resumo(tela.salvar()), [{ ...TEXTO, description: "<p>depois</p>" },
+			{ ...A, description: "c.pdf", fileLink: "/api/file/3" }, B]);
+	});
+
+	nome.includes("política") && test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {
+		const tela = await naEdicao();
+		tela.editar("Texto");
+		tela.mudarTipo("Texto", tipos.ATTACHMENT_FIELD);
+		tela.confirmar("Texto");
+		assert.deepEqual(tela.avisos, ["label.error.file"]);
+	});
 }
+
+test("um anexo antigo sem descrição usa o título do campo", () => {
+	assert.deepEqual(editedField({ isText: false, description: null, fileLink: "/api/file/1" }, { isText: false, name: "Ata" }, null),
+		{ isText: false, description: "Ata", fileLink: "/api/file/1" });
+});

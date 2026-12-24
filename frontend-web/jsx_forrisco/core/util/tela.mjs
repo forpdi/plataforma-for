@@ -10,7 +10,7 @@ import { JSDOM } from "jsdom";
 
 const raiz = path.resolve(import.meta.dirname, "../../..");
 const requerer = createRequire(import.meta.url);
-const DE_VERDADE = /\/(FieldItemInput|PlanRiskItemField|EditPlanRiskItem|EditPlanRiskSubItem|Validation|string)$/;
+const DE_VERDADE = /\/(FieldItemInput|PlanRiskItemField|EditPlanRiskItem|EditPlanRiskSubItem|Validation|itemField|string)$/;
 
 const { window } = new JSDOM("<div id='tela'></div>", { url: "http://localhost/" });
 Object.assign(globalThis, { window, document: window.document, FormData: window.FormData, BACKEND_URL: "/api/" });

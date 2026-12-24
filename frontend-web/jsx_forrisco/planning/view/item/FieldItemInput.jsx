@@ -1,5 +1,6 @@
 import React from "react";
 import { safeUrl } from "forpdi/jsx/core/util/Html.js";
+import { editedField } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText';
@@ -20,7 +21,6 @@ export default React.createClass({
 		return {
 			fileData: null,
 			description: null,
-			fileLink: null,
 			newFieldType: null,
 			buttonsErrorMark: false,
 			types:[{label:"Área de Texto", id:AttributeTypes.TEXT_AREA_FIELD},{ label:"Upload de Arquivo(PDF ou imagem)", id:AttributeTypes.ATTACHMENT_FIELD}]
@@ -30,7 +30,6 @@ export default React.createClass({
 	componentWillReceiveProps(newProps){
 		if (newProps.field) {
 			this.state.description=newProps.field.description;
-			newProps.field.isText ? null : this.state.fileLink = newProps.field.fileLink;
 		}
 		this.state.buttonsErrorMark = newProps.buttonsErrorMark;
 	},
@@ -115,25 +114,21 @@ export default React.createClass({
 					this.state.newFieldType = this.state.newFieldType ==null ? this.props.field.type : this.state.newFieldType
 					var istext = this.state.newFieldType==AttributeTypes.TEXT_AREA_FIELD ? true : false
 
+					const edited = editedField(this.props.field, {
+						isText: istext,
+						name: validation.name.s,
+						description: validation.description
+					}, this.state.fileData && this.state.fileData.file);
+					if (!edited) {
+						this.context.toastr.addAlertError(Messages.get("label.error.file"));
+						return
+					}
 					this.props.setItem(this.props.index,{
 						label: this.props.field.label,
 						name: "attribute-"+me.props.getLength(),
 						type: this.state.newFieldType,
 						value: validation.name.s,
-						description: validation.description,
-						isText: istext ,
-						fileLink:
-							istext ?
-								null
-								:
-								((this.state.fileData || this.state.fileLink) ?
-									this.state.fileData ?
-										this.state.fileData.file.fileLink
-										:
-										this.state.fileLink
-									:
-									null
-								),
+						...edited,
 						edit:false
 					})
 
@@ -158,7 +153,7 @@ export default React.createClass({
 					name: "attribute-"+me.props.getLength(),
 					type: validation.type.s,
 					value: validation.name.s,
-					description: me.state.description,
+					description: this.state.fileData.file.description,
 					edit:false,
 					fileLink: this.state.fileData.file.fileLink
 				});
@@ -205,7 +200,7 @@ export default React.createClass({
 								$(this.props.field.description).text()
 								:
 								<a target="_blank" rel="noopener noreferrer" href={safeUrl(this.props.field.fileLink)}>
-									{this.props.field.description}
+									{this.props.field.description || this.props.field.value}
 								</a>
 							}
 						</div>
@@ -307,7 +302,7 @@ export default React.createClass({
 								<a onClick={this.attachFile}>
 									<span className="fpdi-nav-icon mdi mdi-file-import icon-link"/>
 									<span className="fpdi-nav-label">
-										{ this.state.description ? this.state.description : (console.log(this.state), Messages.getEditable("label.attachFiles","fpdi-nav-label")) }
+										{ (this.state.fileData && this.state.fileData.file.description) || this.state.description || Messages.getEditable("label.attachFiles","fpdi-nav-label") }
 									</span>
 								</a>
 							</div>

@@ -610,7 +610,7 @@ export default React.createClass({
 														<tr>
 															<td className="fdpi-table-cell">
 																<a target="_blank" rel="noopener noreferrer" href={safeUrl(fielditem.fileLink)}>
-																	{fielditem.description}</a>
+																	{fielditem.description || fielditem.value}</a>
 															</td>
 														</tr>
 													</tbody>
