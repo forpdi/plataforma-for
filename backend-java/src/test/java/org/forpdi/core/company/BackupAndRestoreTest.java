@@ -11,7 +11,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -21,6 +23,7 @@ import org.forpdi.planning.attribute.types.SelectPlan;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.fields.OptionsField;
@@ -257,6 +260,64 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(semPlano).sucesso());
 		assertTrue(restaurar().sucesso());
 		assertNull("Não aponta para um plano alheio", ultimo(DocumentAttribute.class).getValue());
+	}
+
+	@Test
+	public void cadaResponsavelDoMesmoNivelContinuaOMesmo() throws Exception {
+		User carla = cenario.membro("carla@a.edu.br", a, AccessLevels.COLABORATOR);
+		Massa massa = new Massa(cenario, a, ana).com("Attribute.type", ResponsibleField.class.getCanonicalName())
+				.com("AttributeInstance.value", ana.getId().toString())
+				.com("TableStructure.type", ResponsibleField.class.getCanonicalName())
+				.com("TableValues.value", carla.getId().toString());
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(AttributeInstance.class);
+		massa.um(TableValues.class);
+		for (String valor : new String[] { carla.getId().toString(), null }) {
+			AttributeInstance outro = massa.novo(AttributeInstance.class);
+			outro.setAttribute(cenario.salvar(massa.novo(Attribute.class)));
+			outro.setValue(valor);
+			cenario.salvar(outro);
+		}
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(Arrays.asList(ana.getId().toString(), carla.getId().toString(), null), responsaveisDoUltimoPlano());
+		assertEquals(carla.getId().toString(), ultimo(TableValues.class).getValue());
+
+		// Uma versão anterior só guarda um e-mail por nível, e não dá para saber de quem ele é.
+		byte[] antigo = saida.toByteArray();
+		for (String nome : new String[] { "AttributeInstance.json", "TableValues.json" }) {
+			antigo = alterar(antigo, nome, json -> json.replaceAll("\"exportResponsibleMail\":\\s*\"[^\"]*\",?", ""));
+		}
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(antigo).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(Collections.singletonList(null), responsaveisDoUltimoPlano());
+		assertEquals("", ultimo(TableValues.class).getValue());
+	}
+
+	@Test
+	public void nivelSemResponsavelNaoImpedeAExportacao() throws Exception {
+		Massa massa = new Massa(cenario, a, ana).com("Attribute.type", ResponsibleField.class.getCanonicalName())
+				.com("AttributeInstance.value", null);
+		Long macro = massa.um(PlanMacro.class).getId();
+		massa.um(AttributeInstance.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(Collections.singletonList(null), responsaveisDoUltimoPlano());
+	}
+
+	private List<String> responsaveisDoUltimoPlano() {
+		Plan plano = ultimo(Plan.class);
+		return cenario.dao().findByCriteria(cenario.dao().newCriteria(AttributeInstance.class).createAlias("levelInstance", "nivel")
+				.add(Restrictions.eq("nivel.plan", plano)).addOrder(Order.asc("id")), AttributeInstance.class).stream()
+				.map(AttributeInstance::getValue).collect(Collectors.toList());
 	}
 
 	/** As telas não criam responsáveis em documentos e cronogramas, mas a API cria, e o arquivo não traz o e-mail deles. */

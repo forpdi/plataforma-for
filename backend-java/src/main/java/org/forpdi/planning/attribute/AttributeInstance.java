@@ -60,6 +60,10 @@ public class AttributeInstance extends SimpleLogicalDeletableEntity {
 	@Transient
 	private Long exportStructureLevelInstanceId;
 
+	/** E-mail da pessoa indicada em um campo de responsável: o id só vale no sistema de origem. */
+	@Transient
+	private String exportResponsibleMail;
+
 	public String getFormattedValue() {
 		return formattedValue;
 	}
@@ -138,5 +142,12 @@ public class AttributeInstance extends SimpleLogicalDeletableEntity {
 	public void setExportStructureLevelInstanceId(Long exportStructureLevelInstanceId) {
 		this.exportStructureLevelInstanceId = exportStructureLevelInstanceId;
 	}
-	
+
+	public String getExportResponsibleMail() {
+		return exportResponsibleMail;
+	}
+
+	public void setExportResponsibleMail(String exportResponsibleMail) {
+		this.exportResponsibleMail = exportResponsibleMail;
+	}
 }
