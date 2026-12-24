@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 import org.forpdi.core.company.BackupAndRestoreController;
@@ -29,9 +30,15 @@ import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forrisco.core.item.FieldItem;
 import org.forrisco.core.item.FieldSubItem;
+import org.forrisco.core.item.Item;
+import org.forrisco.core.item.ItemController;
+import org.forrisco.core.item.PlanRiskItem;
+import org.forrisco.core.item.PlanRiskItemController;
 import org.forrisco.core.item.PlanRiskItemField;
 import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
+import org.forrisco.core.process.ProcessController;
+import org.forrisco.core.unit.Unit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -223,5 +230,91 @@ public class ArchiveBSTest {
 		cenario.em(dominioA).como(ana);
 		Resposta resposta = enviar("ata " + new String(Character.toChars(0x1F600)) + " ação.pdf", "%PDF-1.4");
 		assertEquals("ata  ação.pdf", resposta.dados().getAsJsonObject().get("name").getAsString());
+	}
+
+	private String link(Long arquivo) {
+		return "https://a.edu.br/plataforma-for/api/file/" + arquivo;
+	}
+
+	@Test
+	public void arquivoDoProcessoExcluidoOuTrocadoEhApagado() throws Exception {
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Unit unidade = new Massa(cenario, a, chefe).um(Unit.class);
+		cenario.em(dominioA).como(chefe);
+		Long primeiro = enviado("primeiro.pdf");
+		Long segundo = enviado("segundo.pdf");
+		Resposta criado = cenario.executar(ProcessController.class, "saveProcess", processo(null, unidade, primeiro));
+		assertTrue(criado.toString(), criado.sucesso());
+		Long id = criado.dados().getAsJsonObject().get("id").getAsLong();
+
+		assertTrue(cenario.executar(ProcessController.class, "updateProcess", processo(id, unidade, primeiro)).sucesso());
+		assertEquals("Editar sem trocar o arquivo", 200, baixar(primeiro));
+		assertTrue(cenario.executar(ProcessController.class, "updateProcess", processo(id, unidade, segundo)).sucesso());
+		assertEquals(404, baixar(primeiro));
+		assertEquals(200, baixar(segundo));
+		assertTrue(cenario.executar(ProcessController.class, "deleteProcesses", id).sucesso());
+		assertEquals(404, baixar(segundo));
+		assertEquals(0, new File(pasta.getRoot(), "privado").list().length);
+	}
+
+	private Process processo(Long id, Unit unidade, Long arquivo) {
+		Archive anexo = new Archive();
+		anexo.setId(arquivo);
+		Process processo = new Process();
+		processo.setId(id);
+		processo.setName("Processo");
+		processo.setObjective("Objetivo");
+		processo.setUnit(unidade);
+		processo.setRelatedUnits(new ArrayList<>());
+		processo.setFile(anexo);
+		processo.setFileLink(this.link(arquivo));
+		return processo;
+	}
+
+	@Test
+	public void arquivoDoItemSoEhApagadoQuandoOCampoSai() throws Exception {
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Item item = new Massa(cenario, a, chefe).um(Item.class);
+		cenario.em(dominioA).como(chefe);
+		Long arquivo = enviado("ata.pdf");
+		assertTrue(editarItem(item, campo(arquivo)).sucesso());
+		assertTrue("A tela reenvia todos os campos", editarItem(item, campo(arquivo)).sucesso());
+		assertEquals(200, baixar(arquivo));
+		assertTrue(editarItem(item).sucesso());
+		assertEquals(404, baixar(arquivo));
+
+		Long outro = enviado("outra.pdf");
+		assertTrue(editarItem(item, campo(outro)).sucesso());
+		assertTrue(cenario.executar(ItemController.class, "deleteItem", item.getId()).sucesso());
+		assertEquals(404, baixar(outro));
+	}
+
+	private FieldItem campo(Long arquivo) {
+		FieldItem campo = new FieldItem();
+		campo.setValue("Anexo");
+		campo.setDescription("ata.pdf");
+		campo.setFileLink(this.link(arquivo));
+		return campo;
+	}
+
+	private Resposta editarItem(Item item, FieldItem... campos) {
+		Item pedido = new Item();
+		pedido.setId(item.getId());
+		pedido.setName("Item");
+		pedido.setFieldItem(new ArrayList<>(Arrays.asList(campos)));
+		return cenario.executar(ItemController.class, "updateItem", pedido);
+	}
+
+	@Test
+	public void excluirOItemApagaOsArquivosDosSubitens() throws Exception {
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		cenario.em(dominioA).como(chefe);
+		Long arquivo = enviado("ata.pdf");
+		Massa massa = new Massa(cenario, a, chefe).com("PlanRiskSubItemField.fileLink", this.link(arquivo));
+		massa.um(PlanRiskSubItemField.class);
+		assertEquals(200, baixar(arquivo));
+		assertTrue(cenario.executar(PlanRiskItemController.class, "deletePlanRiskItem",
+				massa.um(PlanRiskItem.class).getId()).sucesso());
+		assertEquals(404, baixar(arquivo));
 	}
 }

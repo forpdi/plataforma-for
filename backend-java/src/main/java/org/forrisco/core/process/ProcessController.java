@@ -197,6 +197,7 @@ public class ProcessController extends AbstractController{
 			}
 			
 			this.processBS.deleteProcess(process);
+			this.archiveBS.deleteReleased();
 				
 			this.success();
 
@@ -275,11 +276,13 @@ public class ProcessController extends AbstractController{
 			}
 			
 			// atualiza e persiste o processo
+			this.processBS.releaseFile(existent);
 			existent.setFileLink(process.getFileLink());
 			existent.setFile(process.getFile());
 			existent.setName(process.getName());
 			existent.setObjective(process.getObjective());
 			this.processBS.persist(existent);
+			this.archiveBS.deleteReleased();
 
 			Unit creator = this.processBS.exists(process.getUnit().getId(), Unit.class);
 			for (Unit notifiedUnit : notifiedUnits) {

@@ -2,6 +2,9 @@ package org.forrisco.core.process;
 
 
 
+import jakarta.inject.Inject;
+
+import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.LinkedList;
 import java.util.List;
@@ -26,6 +29,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
  */
 @RequestScoped
 public class ProcessBS extends HibernateBusiness {
+
+	@Inject private ArchiveBS archives;
 	
 	
 	
@@ -212,9 +217,17 @@ public class ProcessBS extends HibernateBusiness {
 		}
 	}
 
+	/** Anota que o processo deixa de usar o anexo atual. */
+	public void releaseFile(Process process) {
+		if (process.getFile() != null) {
+			this.archives.release(ArchiveBS.linkOf(process.getFile()));
+		}
+	}
+
 	public void deleteProcess(Process process) {
 		process.setDeleted(true);
 		this.persist(process);
+		this.releaseFile(process);
 		List<ProcessUnit> processUnits = this.getProcessUnitsByProcess(process);
 		for (ProcessUnit processUnit : processUnits) {
 			processUnit.setDeleted(true);

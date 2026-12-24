@@ -2,6 +2,9 @@ package org.forrisco.core.item;
 
 import jakarta.enterprise.context.RequestScoped;
 
+import jakarta.inject.Inject;
+
+import org.forpdi.system.ArchiveBS;
 import org.forrisco.core.plan.PlanRisk;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Order;
@@ -17,6 +20,8 @@ import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 
 @RequestScoped
 public class PlanRiskItemBS extends HibernateBusiness {
+
+	@Inject private ArchiveBS archives;
 		
 	// ------------LISTAGENS------------//
 	
@@ -191,6 +196,7 @@ public class PlanRiskItemBS extends HibernateBusiness {
 	public void delete(PlanRiskItemField planRiskItemField) {
 		planRiskItemField.setDeleted(true);
 		this.persist(planRiskItemField);
+		this.archives.release(planRiskItemField.getFileLink());
 	}
 	
 	/**
@@ -213,10 +219,11 @@ public class PlanRiskItemBS extends HibernateBusiness {
 	 */
 	public void deleteSubItens(PlanRiskItem planRiskItem) {
 		
-		PaginatedList<PlanRiskSubItem> subitens = this.listSubItemByItem(planRiskItem);
-		
-		for(int j = 0; j < subitens.getList().size(); j ++) {
-			this.delete(subitens.getList().get(j));
+		for (PlanRiskSubItem subitem : this.listSubItemByItem(planRiskItem).getList()) {
+			for (PlanRiskSubItemField field : this.listSubFieldsBySubItem(subitem).getList()) {
+				this.delete(field);
+			}
+			this.delete(subitem);
 		}
 	}
 	
@@ -230,6 +237,7 @@ public class PlanRiskItemBS extends HibernateBusiness {
 	public void delete(PlanRiskSubItemField planRiskSubItemField) {
 		planRiskSubItemField.setDeleted(true);
 		this.persist(planRiskSubItemField);
+		this.archives.release(planRiskSubItemField.getFileLink());
 	}
 
 	

@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
+import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
@@ -28,6 +29,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
 @Controller
 public class PlanRiskItemController extends AbstractController {
+
+	@Inject private ArchiveBS archives;
 
 	@Inject private PlanRiskItemBS planRiskItemBS;
 	
@@ -381,6 +384,7 @@ public class PlanRiskItemController extends AbstractController {
 				existent.setName(planRiskItem.getName());
 				this.planRiskItemBS.persist(existent);
 			});
+			this.archives.deleteReleased();
 			this.success(existent);
 			
 		} catch (Throwable e) {
@@ -424,6 +428,7 @@ public class PlanRiskItemController extends AbstractController {
 				existent.setName(planRiskSubItem.getName());
 				this.planRiskItemBS.persist(existent);
 			});
+			this.archives.deleteReleased();
 			this.success(existent);
 			
 		} catch (Throwable e) {
@@ -455,6 +460,7 @@ public class PlanRiskItemController extends AbstractController {
 				this.planRiskItemBS.deleteSubItens(planRiskItem);
 				this.planRiskItemBS.delete(planRiskItem);
 			});
+			this.archives.deleteReleased();
 			this.success(planRiskItem);
 			
 		} catch (Throwable ex) {
@@ -487,6 +493,7 @@ public class PlanRiskItemController extends AbstractController {
 			}
 			
 			this.planRiskItemBS.delete(planRiskSubItem); //Delete o subitem
+			this.archives.deleteReleased();
 			this.success(planRiskSubItem);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);

@@ -3,9 +3,10 @@ package org.forpdi.system;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
-import java.io.Serializable;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,7 +22,6 @@ import org.forrisco.core.item.FieldSubItem;
 import org.forrisco.core.item.PlanRiskItemField;
 import org.forrisco.core.item.PlanRiskSubItemField;
 import org.forrisco.core.process.Process;
-import org.hibernate.Criteria;
 import org.hibernate.criterion.Criterion;
 import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
@@ -29,6 +29,7 @@ import org.jboss.logging.Logger;
 
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 import br.com.caelum.vraptor.observer.upload.UploadedFile;
 
 /**
@@ -41,14 +42,17 @@ public class ArchiveBS extends HibernateBusiness {
 	public static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
 	private static final int MAX_NAME_LENGTH = 250;
 	private static final Logger LOGGER = Logger.getLogger(ArchiveBS.class);
-	private static final List<Class<? extends Serializable>> ITEM_FIELDS = Arrays.asList(FieldItem.class, FieldSubItem.class,
-			PlanRiskItemField.class, PlanRiskSubItemField.class);
+	private static final Pattern SITE = Pattern.compile("^https?://[^/]+");
+	private static final List<Class<? extends SimpleLogicalDeletableEntity>> CITING = Arrays.asList(Attachment.class,
+			Process.class, FieldItem.class, FieldSubItem.class, PlanRiskItemField.class, PlanRiskSubItemField.class);
 	private static final String LINK_PREFIX = "/plataforma-for/api/file/";
 	private static final Pattern LINK = Pattern.compile("^" + LINK_PREFIX + "(\\d{1,18})$");
 
 	@Inject
 	@Current
 	private CompanyDomain domain;
+
+	private final Set<String> released = new LinkedHashSet<>();
 
 	public Archive store(UploadedFile upload) throws IOException {
 		if (this.domain == null) {
@@ -96,8 +100,24 @@ public class ArchiveBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Exclui o anexo e o arquivo dele, se nenhum registro da instituição os citar.
+	 * Anota que um registro deixou de citar o anexo. Uma edição exclui os campos e grava outros com
+	 * os mesmos links, por isso o arquivo só é apagado depois, em {@link #deleteReleased()}.
 	 */
+	public void release(String link) {
+		if (link != null) {
+			this.released.add(SITE.matcher(link).replaceFirst(""));
+		}
+	}
+
+	/** Chame no fim da operação, com as alterações já gravadas. */
+	public void deleteReleased() {
+		for (String link : this.released) {
+			this.deleteIfUnused(link);
+		}
+		this.released.clear();
+	}
+
+	/** Exclui o anexo e o arquivo dele, se nenhum registro o citar. */
 	public void deleteIfUnused(String link) {
 		Archive archive = this.retrieveByLink(link);
 		if (archive == null || this.isInUse(archive)) {
@@ -115,23 +135,17 @@ public class ArchiveBS extends HibernateBusiness {
 	}
 
 	private boolean isInUse(Archive archive) {
-		if (this.isCited(Attachment.class, archive, Restrictions.eq("deleted", false))
-				|| this.isCited(Process.class, archive, null)) {
+		if (this.exists(Process.class, Restrictions.eq("file", archive))) {
 			return true;
 		}
-		for (Class<? extends Serializable> field : ITEM_FIELDS) {
-			if (this.isCited(field, archive, null)) {
-				return true;
-			}
-		}
-		return false;
+		// O link pode ter ou não o endereço do site.
+		Criterion citation = Restrictions.like("fileLink", "%/file/" + archive.getId());
+		return CITING.stream().anyMatch(entity -> this.exists(entity, citation));
 	}
 
-	/** O link pode ter ou não o endereço do site. */
-	private boolean isCited(Class<? extends Serializable> entity, Archive archive, Criterion filter) {
-		Criteria criteria = this.dao.newCriteria(entity).add(Restrictions.like("fileLink", "%/file/" + archive.getId()))
-				.setProjection(Projections.rowCount());
-		return (Long) (filter == null ? criteria : criteria.add(filter)).uniqueResult() > 0;
+	private boolean exists(Class<? extends SimpleLogicalDeletableEntity> entity, Criterion filter) {
+		return (Long) this.dao.newCriteria(entity).add(filter).add(Restrictions.eq("deleted", false))
+				.setProjection(Projections.rowCount()).uniqueResult() > 0;
 	}
 
 	/**

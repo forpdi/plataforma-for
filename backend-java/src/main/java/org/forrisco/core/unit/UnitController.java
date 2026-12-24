@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
+import org.forpdi.system.ArchiveBS;
 import org.apache.commons.lang3.ArrayUtils;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyDomain;
@@ -54,6 +55,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
  */
 @Controller
 public class UnitController extends AbstractController {
+
+	@Inject private ArchiveBS archives;
 
 	@Inject
 	private UnitBS unitBS;
@@ -454,6 +457,7 @@ public class UnitController extends AbstractController {
 				//deletar processos desta unidade
 				this.processBS.removeUnit(unit);
 				this.unitBS.delete(unit);
+				this.archives.deleteReleased();
 				this.success(unit);
 			} else {
 				this.fail("A unidade possuiu riscos ou subunidades, portanto não pode ser excluida." );

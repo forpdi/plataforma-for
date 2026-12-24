@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
+import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
@@ -30,6 +31,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
  */
 @Controller
 public class ItemController extends AbstractController {
+
+	@Inject private ArchiveBS archives;
 	
 	@Inject @Current private CompanyDomain domain;
 	@Inject private ItemBS itemBS;
@@ -341,6 +344,7 @@ public class ItemController extends AbstractController {
 				existent.setName(item.getName());
 				this.itemBS.persist(existent);
 			});
+			this.archives.deleteReleased();
 			
 			existent.setFieldItem(this.itemBS.listFieldsByItem(existent).getList());
 			
@@ -389,6 +393,7 @@ public class ItemController extends AbstractController {
 				existent.setName(subitem.getName());
 				this.itemBS.persist(existent);
 			});
+			this.archives.deleteReleased();
 			this.success(existent);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
@@ -422,6 +427,7 @@ public class ItemController extends AbstractController {
 				this.itemBS.deleteSubitens(item);
 				this.itemBS.delete(item);
 			});
+			this.archives.deleteReleased();
 			
 			this.success();
 		} catch (Throwable e) {
@@ -449,6 +455,7 @@ public class ItemController extends AbstractController {
 			}
 			
 			this.itemBS.deleteSubitem(subitem);
+			this.archives.deleteReleased();
 			
 			this.success();
 		} catch (Throwable e) {

@@ -1,5 +1,6 @@
 package org.forrisco.core.plan;
 
+import org.forpdi.system.ArchiveBS;
 import org.forpdi.core.abstractions.AbstractController;
 
 import java.io.FileInputStream;
@@ -46,6 +47,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
  */
 @Controller
 public class PlanRiskController extends AbstractController {
+
+	@Inject private ArchiveBS archives;
 	
 	@Inject @Current private CompanyDomain domain;
 	@Inject private PlanRiskBS planRiskBS;
@@ -235,6 +238,7 @@ public class PlanRiskController extends AbstractController {
 				}
 				this.planRiskBS.delete(planRisk);
 			});
+			this.archives.deleteReleased();
 			this.success();
 			
 		} catch (Throwable ex) {

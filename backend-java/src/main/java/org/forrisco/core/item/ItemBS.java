@@ -3,6 +3,9 @@ package org.forrisco.core.item;
 
 import jakarta.enterprise.context.RequestScoped;
 
+import jakarta.inject.Inject;
+
+import org.forpdi.system.ArchiveBS;
 import org.forrisco.core.policy.Policy;
 import org.hibernate.Criteria;
 import org.hibernate.criterion.Order;
@@ -18,6 +21,8 @@ import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
  */
 @RequestScoped
 public class ItemBS extends HibernateBusiness {
+
+	@Inject private ArchiveBS archives;
 	
 	
 	/**
@@ -102,6 +107,7 @@ public class ItemBS extends HibernateBusiness {
 	public void delete(FieldItem fieldItem) {
 		fieldItem.setDeleted(true);
 		this.persist(fieldItem);
+		this.archives.release(fieldItem.getFileLink());
 	}
 
 	/**
@@ -113,6 +119,7 @@ public class ItemBS extends HibernateBusiness {
 	public void delete(FieldSubItem subfield) {
 		subfield.setDeleted(true);
 		this.persist(subfield);
+		this.archives.release(subfield.getFileLink());
 	}
 
 	
