@@ -92,7 +92,7 @@ export default React.createClass({
 		var me = this;
 		
 		CompanyStore.on("sync", (model) => {
-			if (EnvInfo.company) {
+			if (EnvInfo.company && EnvInfo.company.id == model.get("id")) {
 				EnvInfo.company.name = model.get("name");
 				EnvInfo.company.logo = model.get("logo");
 				EnvInfo.company.description = model.get("description");
@@ -100,7 +100,8 @@ export default React.createClass({
 				EnvInfo.company.showMaturity = model.get("showMaturity");
 				EnvInfo.company.showBudgetElement = model.get("showBudgetElement");
 			}
-			me.context.router.push("/system/companies");				
+			me.context.toastr.addAlertSuccess(Messages.get(me.props.params.modelId ? "notification.institution.update" : "notification.institution.save"));
+			me.context.router.push("/system/companies");
 		}, me);
 
 		CompanyStore.on("retrieve", (model) => {
@@ -177,21 +178,11 @@ export default React.createClass({
 				action: CompanyStore.ACTION_UPDATE,
 				data: me.state.model
 			});
-			msg = Messages.get("notification.institution.update");
-			//msg = "Instituição atualizada com sucesso."
-			//Toastr.remove();
-			//Toastr.success(Messages.get("notification.institution.update"));
-			this.context.toastr.addAlertSuccess(msg);
 		} else {
 			CompanyStore.dispatch({
 				action: CompanyStore.ACTION_CREATE,
 				data: data
 			});
-			//Toastr.remove();
-			//Toastr.success(Messages.get("notification.institution.save"));
-			//this.context.toastr.addAlertSuccess(Messages.get("notification.institution.save"));
-			msg = Messages.get("notification.institution.save");
-			this.context.toastr.addAlertSuccess(msg);
 		}
 	},
 
