@@ -552,6 +552,15 @@ public class StructureController extends AbstractController {
 					if (attributeInstance == null)
 						attributeInstance = new AttributeInstance();
 					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
+						if (GeneralUtils.isEmpty(attInst.getValue())) {
+							// Sem linha, e não com valor nulo: é assim que o sistema reconhece um nível sem responsável.
+							if (attributeInstance.getId() != null) {
+								this.bs.remove(attributeInstance);
+							}
+							attribute.setUsers(this.userBS.listUsersByCompany().getList());
+							attributes.add(attribute);
+							continue;
+						}
 						userId = attInst.getValue();
 						if (attributeInstance.getValue() == null
 								|| !attributeInstance.getValue().equals(attInst.getValue())) {
@@ -603,7 +612,7 @@ public class StructureController extends AbstractController {
 				StructureLevel nextLevel = this.bs.retrieveNextLevel(existentLevelInstance.getLevel().getStructure(),
 						existentLevelInstance.getLevel().getSequence() + 1);
 				existentLevelInstance.setLevelSon(nextLevel);
-				if (changeResponsible && !GeneralUtils.isEmpty(userId)) {
+				if (changeResponsible) {
 					String url = this.notificationBS.urlOf(existentLevelInstance);
 					User responsible = this.userBS.existsByUser(Long.parseLong(userId));
 					CompanyUser companyUser = this.userBS.retrieveCompanyUser(responsible, this.domain.getCompany());

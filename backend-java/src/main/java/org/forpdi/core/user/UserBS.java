@@ -839,7 +839,7 @@ public class UserBS extends HibernateBusiness {
 
 		AttributeInstance instance = (AttributeInstance) criteria.uniqueResult();
 		User user;
-		if (instance != null) {
+		if (instance != null && !GeneralUtils.isEmpty(instance.getValue())) {
 			user = this.existsByUser(Long.valueOf(instance.getValue()));
 		} else {
 			user = null;

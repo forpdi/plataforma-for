@@ -28,6 +28,7 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forpdi.testes.Rotas;
+import org.hibernate.criterion.Restrictions;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -200,6 +201,11 @@ public class LevelAccessPolicyTest {
 		assertEquals("Nenhum atributo foi gravado", "1", valor(alcancado));
 	}
 
+	private Resposta comoColaborador() {
+		cenario.como(colega);
+		return editarMeta();
+	}
+
 	/** Pode ficar em branco depois de uma importação, se o campo não for obrigatório. */
 	@Test
 	public void metaSemResponsavelPodeSerEditada() {
@@ -213,6 +219,11 @@ public class LevelAccessPolicyTest {
 			Resposta resposta = cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
 			assertTrue(resposta.toString(), resposta.sucesso());
 			assertNull(valor(campoResponsavel));
+			assertEquals("Fica sem linha, como um nível que nunca teve responsável", 0, cenario.dao()
+					.newCriteria(AttributeInstance.class).add(Restrictions.eq("attribute", campoResponsavel)).list().size());
 		}
+		assertEquals(403, comoColaborador().status());
+		cenario.como(gerente);
+		assertTrue(cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true).sucesso());
 	}
 }

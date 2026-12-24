@@ -1967,7 +1967,7 @@ public InputStream exportLevelAttributes(Long levelId)
 				Date endDate = new Date();
 				for (Attribute attribute : sonAttrList) {
 					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						responsible = this.userBS
+						responsible = attribute.getAttributeInstances().get(0) == null ? null : this.userBS
 								.existsByUser(Long.parseLong(attribute.getAttributeInstances().get(0).getValue()));
 					} else if (attribute.isBeginField()) {
 						beginDate = attribute.getAttributeInstances().get(0).getValueAsDate();
