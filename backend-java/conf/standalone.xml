@@ -345,7 +345,8 @@
         <subsystem xmlns="urn:jboss:domain:undertow:2.0">
             <buffer-cache name="default"/>
             <server name="default-server">
-                <http-listener name="default" socket-binding="http" redirect-socket="https"/>
+                <!-- O servidor web à frente informa o IP de quem acessa. Não publique esta porta. -->
+                <http-listener name="default" socket-binding="http" redirect-socket="https" proxy-address-forwarding="true"/>
                 <ajp-listener name="ajp-default" socket-binding="ajp" />
                 <host name="default-host" alias="localhost">
                     <filter-ref name="server-header"/>

@@ -46,6 +46,8 @@ import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 @RequestScoped
 public class UserBS extends HibernateBusiness {
 
+	private static final long KNOWN_ADDRESS_PERIOD = 30L * 24 * 60 * 60 * 1000;
+
 	@Inject
 	@Current
 	private CompanyDomain domain;
@@ -149,8 +151,19 @@ public class UserBS extends HibernateBusiness {
 	public void revokeToken(String digest) {
 		UserAccessToken token = this.dao.exists(digest, UserAccessToken.class);
 		if (token != null) {
-			this.dao.delete(token);
+			// O registro fica como histórico dos endereços usados pela pessoa.
+			token.setExpiration(new Date());
+			this.dao.persist(token);
 		}
+	}
+
+	/** Informa se a conta foi acessada deste IP nos últimos 30 dias. */
+	public boolean hasRecentAccessFrom(String email, String ip) {
+		Date since = new Date(System.currentTimeMillis() - KNOWN_ADDRESS_PERIOD);
+		Criteria criteria = this.dao.newCriteria(UserAccessToken.class).createAlias("user", "user")
+				.add(Restrictions.eq("user.email", email).ignoreCase()).add(Restrictions.eq("creationIp", ip))
+				.add(Restrictions.gt("creation", since)).setProjection(Projections.rowCount());
+		return (Long) criteria.uniqueResult() > 0;
 	}
 
 	/** Encerra todas as sessões do usuário e invalida os pedidos de recuperação de senha. */

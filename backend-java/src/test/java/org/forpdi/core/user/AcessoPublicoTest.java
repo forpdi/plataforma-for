@@ -61,6 +61,21 @@ public class AcessoPublicoTest {
 	}
 
 	@Test
+	public void tentativasDeTerceirosNaoBloqueiamQuemJaUsaAConta() {
+		assertTrue(login("ana@a.edu.br", "senha-da-ana").sucesso());
+		assertTrue(cenario.executar(CONTROLLER, "logoutAjax").sucesso());
+		for (int i = 0; i < 60; i++) {
+			cenario.ip("10.0.1." + i);
+			assertFalse(login("ana@a.edu.br", "chute").sucesso());
+		}
+		cenario.ip("10.0.2.1");
+		assertFalse("O limite da conta continua valendo para endereços novos",
+				login("ana@a.edu.br", "senha-da-ana").sucesso());
+		cenario.ip("10.0.0.1");
+		assertTrue(login("ana@a.edu.br", "senha-da-ana").sucesso());
+	}
+
+	@Test
 	public void linkDeRecuperacaoIgnoraOCabecalhoDaRequisicao() throws Exception {
 		assertTrue(cenario.executar(CONTROLLER, "requestRecover", "ana@a.edu.br").sucesso());
 		ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);

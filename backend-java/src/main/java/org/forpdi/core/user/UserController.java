@@ -443,7 +443,9 @@ public class UserController extends AbstractController {
 			String accountFromIp = "login:" + ip + ":" + account;
 			if (this.limiter.isExhausted(accountFromIp, MAX_FAILURES_PER_ACCOUNT_AND_IP)
 					|| this.limiter.isExhausted("login-ip:" + ip, MAX_FAILURES_PER_IP)
-					|| this.limiter.isExhausted("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT)) {
+					|| this.limiter.isExhausted("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT)
+							// Tentativas de terceiros não podem bloquear quem já usa a conta neste endereço.
+							&& !this.bs.hasRecentAccessFrom(account, ip)) {
 				this.fail("Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.");
 				return;
 			}
