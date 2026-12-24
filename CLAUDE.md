@@ -170,7 +170,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 
 ### Arquivos, backup e PDF
 
-- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. Imagens públicas ficam em `/upload`. Anexos ficam em `store.files` e saem por `/api/file/{id}`, com permissão.
+- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. Imagens públicas ficam em `/upload`, que o `yarn dev` não serve. Anexos ficam em `store.files` e saem por `/api/file/{id}`, com permissão.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
 - `BackupAndRestoreHelper` exporta e importa **somente dados do ForPDI**, entidade por entidade. Uma entidade nova ligada a `PlanMacro` precisa ser incluída à mão na exportação e na importação.
 - `PDFgenerate` gera os PDFs dos dois módulos. As imagens passam por `PdfImages`, que não acessa endereços externos.
