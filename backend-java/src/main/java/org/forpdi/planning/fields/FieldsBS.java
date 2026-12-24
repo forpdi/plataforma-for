@@ -664,9 +664,10 @@ public class FieldsBS extends HibernateBusiness {
 	 */
 	public PaginatedList<OptionsField> getOptionsField(Long attributeId, boolean deleted) {
 		PaginatedList<OptionsField> list = new PaginatedList<>();
+		// Os ids dos campos de documento podem coincidir com os dos campos de nível.
 		Criteria criteria = this.dao.newCriteria(OptionsField.class).add(Restrictions.eq("deleted", deleted))
-				.add(Restrictions.eq("attributeId", attributeId)).addOrder(Order.asc("id"));
-		;
+				.add(Restrictions.eq("attributeId", attributeId)).add(Restrictions.eq("isDocument", false))
+				.addOrder(Order.asc("id"));
 		list.setList(this.dao.findByCriteria(criteria, OptionsField.class));
 		return list;
 	}

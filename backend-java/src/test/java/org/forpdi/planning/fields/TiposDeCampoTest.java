@@ -1,6 +1,7 @@
 package org.forpdi.planning.fields;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.Serializable;
@@ -12,6 +13,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.types.ScheduleField;
+import org.forpdi.planning.attribute.types.SelectField;
 import org.forpdi.planning.attribute.types.TextField;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.planning.document.DocumentController;
@@ -26,6 +28,7 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.hibernate.Session;
+import org.hibernate.criterion.Projections;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -187,5 +190,29 @@ public class TiposDeCampoTest {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertEquals(cronograma.getId().longValue(), resposta.dados().getAsJsonObject().getAsJsonObject("level")
 				.getAsJsonArray("attributes").get(0).getAsJsonObject().getAsJsonObject("schedule").get("id").getAsLong());
+	}
+
+	/** Os ids dos campos de documento e de nível são independentes, e podem coincidir. */
+	@Test
+	public void opcoesDeUmCampoDeDocumentoNaoAparecemNoNivel() {
+		massa.com("Attribute.type", SelectField.class.getCanonicalName());
+		Long campo = massa.um(Attribute.class).getId();
+		Long nivel = massa.um(StructureLevelInstance.class).getId();
+		Massa deB = outraInstituicao();
+		deB.um(DocumentAttribute.class);
+		for (Massa dono : new Massa[] { massa, deB }) {
+			OptionsField opcao = dono.novo(OptionsField.class);
+			opcao.setAttributeId(campo);
+			opcao.setDocument(dono != massa);
+			opcao.setLabel(dono == massa ? "Do nível" : "Do documento");
+			cenario.salvar(opcao);
+		}
+		assertEquals("Os ids coincidem", campo, cenario.dao().newCriteria(DocumentAttribute.class)
+				.setProjection(Projections.max("id")).uniqueResult());
+		cenario.como(gerente);
+		Resposta resposta = cenario.executar(StructureController.class, "retrieveLevelAttributes", nivel);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertTrue(resposta.toString(), resposta.corpo().contains("Do nível"));
+		assertFalse(resposta.toString(), resposta.corpo().contains("Do documento"));
 	}
 }
