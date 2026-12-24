@@ -4,7 +4,9 @@ import org.forpdi.core.user.authz.PublicAccess;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import javax.inject.Inject;
@@ -223,35 +225,18 @@ public class DashboardController extends AbstractController {
 			Double realized = 0.0;
 			Double committed = 0.0;
 			Double planned = 0.0;
-			boolean isId = false;
 			
-			List <Long> listIdBudgetsElement = new ArrayList<Long>(); 
-			if (list != null && !list.isEmpty()) {
-				listIdBudgetsElement.add(list.get(0).getBudgetElement().getId());
-				planned += list.get(0).getBudgetElement().getBudgetLoa();
-			}
-			
+			Set<Long> elements = new HashSet<Long>();
 			for (Budget budget : list) {
 				if (budget.getCommitted() != null) {
 					committed += budget.getCommitted();
 				}
-				
 				if (budget.getRealized() != null) {
 					realized += budget.getRealized();
 				}
-				
-				for (Long id : listIdBudgetsElement) {
-					if (id != budget.getBudgetElement().getId()) {
-						isId = true;
-					}	
-				}
-				
-				if (isId) {
-					listIdBudgetsElement.add(budget.getBudgetElement().getId());
+				if (elements.add(budget.getBudgetElement().getId())) {
 					planned += budget.getBudgetElement().getBudgetLoa();
 				}
-				
-				isId = false;		
 			}
 			budgets.setCommitted(committed);
 			budgets.setConducted(realized);
