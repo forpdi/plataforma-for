@@ -193,27 +193,27 @@ export default React.createClass({
 	},
 
 	acceptedEditTable(id,idx){
-		var tableValues = [];
-		var empty = false;
-		this.state.tableFields.tableStructures.map((model, idx) => {			
-			if(typeof this.refs['edit-tabValue'+idx].getValue == 'function')
-				this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value = this.refs['edit-tabValue'+idx].getValue();
-			else 
-			 	this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value = this.refs['edit-tabValue'+idx].value;
-			tableValues.push({
-				value:  this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value,
-				tableStructure: {
-					id: this.state.tableFields.tableStructures[idx].id,
-					optionsField: model.optionsField && model.optionsField.length>0 ? 
-								  model.optionsField : undefined, //insere as opções do selectBox no campo a ser salvo. Se remover isto o selectbox vira input
-					type: model.type
-				}
-			});
-		});
+		const editValue = idx => {
+			const field = this.refs['edit-tabValue'+idx];
+			const value = typeof field.getValue == 'function' ? field.getValue() : field.value;
+			return value === undefined ? field.props.fieldDef.value : value; // o seletor de data só guarda o valor no fieldDef
+		};
+		const tableValues = this.state.tableFields.tableStructures.map((model, idx) => ({
+			value: editValue(idx),
+			tableStructure: {
+				id: model.id,
+				optionsField: model.optionsField && model.optionsField.length>0 ? 
+							  model.optionsField : undefined, //insere as opções do selectBox no campo a ser salvo. Se remover isto o selectbox vira input
+				type: model.type
+			}
+		}));
 		if(!NewFieldValidation.tableNewInstanceValidate(tableValues)){
 			this.context.toastr.addAlertError(Messages.get("label.error.completeAllFields"));
 			return;
 		}
+		tableValues.forEach(({ value }, idx) => {
+			this.state.tableFields.tableInstances[this.state.editingIdx].tableValues[idx].value = value;
+		});
 		var tableInstance = {
 			id: this.state.tableFields.tableInstances[this.state.editingIdx].id,
 			tableValues: tableValues,

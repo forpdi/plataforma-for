@@ -43,3 +43,25 @@ test("uma opção que saiu da coluna continua escolhida ao editar", async () => 
 		assert.equal(tela.elemento.querySelector("select[name=edit-tabValue0]").value, value);
 	}
 });
+
+test("uma linha com data pode ser editada, e só muda na tela quando é aceita", async () => {
+	const colunas = [coluna(1, "Data", tipos.DATE_FIELD), coluna(2, "Descrição", tipos.TEXT_FIELD)];
+	const enviados = [];
+	const tela = await abrir("jsx/planning/view/field/TableField.jsx", { title: "Tabela", index: 0, newFunc: linha => enviados.push(linha),
+		data: { id: 1, tableStructures: colunas, tableInstances: [{ id: 5, tableValues: ["05/01/2026", "Primeira"].map((value, i) => ({ value, tableStructure: colunas[i] })) }] }
+	}, ["AttributeInput", "Validation"]);
+	tela.store("User").responder("retrieve-user", { data: [], total: 0 });
+	tela.instancia.editTable(5, 0);
+	const campo = nome => tela.instancia.refs["edit-tabValue" + nome];
+	campo(1).refs["field-Descrição"].value = "  ";
+	tela.clicarEm(".accepted-budget");
+	assert.equal(tela.avisos.length, 1);
+	assert.equal(tela.instancia.state.tableFields.tableInstances[0].tableValues[1].value, "Primeira");
+	campo(1).refs["field-Descrição"].value = "Segunda";
+	tela.clicarEm(".accepted-budget");
+	assert.deepEqual(enviados[0].tableValues.map(({ value }) => value), ["05/01/2026", "Segunda"]);
+	tela.instancia.editTable(5, 0);
+	tela.instancia.onChangeDateField("edit-tabValue0", { format: () => "07/02/2026" });
+	tela.clicarEm(".accepted-budget");
+	assert.deepEqual(enviados[1].tableValues.map(({ value }) => value), ["07/02/2026", "Segunda"]);
+});
