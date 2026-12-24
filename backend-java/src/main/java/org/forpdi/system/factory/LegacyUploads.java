@@ -163,6 +163,7 @@ class LegacyUploads {
 						this.adopt(session, file, copies);
 						this.link(session, file, copies);
 					}
+					this.sync(copies);
 					session.flush();
 				} catch (RuntimeException ex) {
 					session.getTransaction().rollback(); // o DAO base deixaria a transação aberta
@@ -230,6 +231,16 @@ class LegacyUploads {
 			return this.restricted.copyOf(this.published.resolve(file.name));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Não foi possível copiar o arquivo " + file.name, ex);
+		}
+	}
+
+	private void sync(Map<String, List<Copy>> copies) {
+		List<String> names = new ArrayList<>();
+		copies.values().forEach(list -> list.forEach(copy -> names.add(copy.storedName)));
+		try {
+			this.restricted.sync(names);
+		} catch (IOException ex) {
+			throw new IllegalStateException("Não foi possível gravar as cópias no disco.", ex);
 		}
 	}
 

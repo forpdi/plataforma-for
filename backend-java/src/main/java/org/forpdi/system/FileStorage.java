@@ -5,10 +5,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -170,6 +172,20 @@ public class FileStorage {
 		String storedName = UUID.randomUUID().toString() + ".antigo";
 		Files.copy(legacy.toPath(), this.resolve(storedName).toPath());
 		return storedName;
+	}
+
+	/** Garante que os arquivos estão no disco, e não só na memória, onde sumiriam em uma queda de energia. */
+	public void sync(Collection<String> storedNames) throws IOException {
+		for (String storedName : storedNames) {
+			sync(this.resolve(storedName).toPath());
+		}
+		sync(this.baseDir.toPath()); // os nomes dos arquivos ficam na pasta
+	}
+
+	private static void sync(Path path) throws IOException {
+		try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+			channel.force(true);
+		}
 	}
 
 	/** Apagar um arquivo exige permissão na pasta, e não nele. */

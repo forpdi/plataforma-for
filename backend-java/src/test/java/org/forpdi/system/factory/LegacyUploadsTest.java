@@ -12,8 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.TreeSet;
 
 import org.forpdi.core.company.BackupAndRestoreController;
 import org.forpdi.core.company.Company;
@@ -269,6 +271,33 @@ public class LegacyUploadsTest {
 		mover();
 		assertEquals("contrato.pdf", conteudo(arquivoDe(naoMovido)));
 		assertEquals(0, publica.list().length);
+	}
+
+	@Test
+	public void oOriginalSoEhApagadoComACopiaNoDisco() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		arquivo("contrato.pdf");
+		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		anexoDoForRisco("contrato.pdf", a);
+		cenario.novaRequisicao();
+		FileStorage privados = Mockito.spy(new FileStorage(privada.getPath()));
+		Mockito.doThrow(new IOException("disco com defeito")).when(privados).sync(Mockito.any());
+		new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), privados).move();
+		cenario.novaRequisicao();
+		assertEquals("Nada muda", 2, publica.list().length);
+		assertEquals("/upload/levelinstance-5_0.pdf", ler(anexo).getFileLink());
+
+		cenario.novaRequisicao();
+		FileStorage saudavel = Mockito.spy(new FileStorage(privada.getPath()));
+		List<String> gravados = new ArrayList<>();
+		Mockito.doAnswer(chamada -> {
+			assertEquals("Ainda não apagou os originais", 2, publica.list().length);
+			gravados.addAll(chamada.getArgument(0));
+			return chamada.callRealMethod();
+		}).when(saudavel).sync(Mockito.any());
+		new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), saudavel).move();
+		assertEquals(0, publica.list().length);
+		assertEquals(new TreeSet<>(Arrays.asList(privada.list())), new TreeSet<>(gravados));
 	}
 
 	/** O banco pode gravar e a conexão cair antes da resposta. */
