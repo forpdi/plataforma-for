@@ -68,6 +68,7 @@ public class InitialAccountsTest {
 	public void trocaASenhaPublicadaEmInstalacoesAntigas() {
 		User admin = cenario.usuario(InitialAccounts.ADMIN_EMAIL, AccessLevels.SYSTEM_ADMIN);
 		admin.setPassword(CryptManager.passwordHash("12345"));
+		admin.setActive(false);
 		cenario.dao().persist(admin);
 		User antigo = cenario.usuario("gustavo@forpdi.org", AccessLevels.COMPANY_ADMIN);
 		antigo.setPassword(CryptManager.passwordHash("12345"));
@@ -80,6 +81,7 @@ public class InitialAccountsTest {
 		iniciar();
 
 		assertFalse(PasswordHasher.matches("12345", buscar(InitialAccounts.ADMIN_EMAIL).getPassword()));
+		assertTrue("Um convite não pode reabrir o cadastro dela", buscar(InitialAccounts.ADMIN_EMAIL).isActive());
 		assertNull("Encerra as sessões abertas", cenario.dao().exists(token.getToken(), UserAccessToken.class));
 		assertNull(buscar("gustavo@forpdi.org").getPassword());
 		assertEquals(0, buscar("gustavo@forpdi.org").getAccessLevel());

@@ -548,7 +548,8 @@ public class UserBS extends HibernateBusiness {
 		Set<Long> restricted = new HashSet<Long>();
 		for (CompanyUser companyUser : companyUsers) {
 			users.add(companyUser.getUser());
-			if (!companyUser.isConfirmed()) {
+			if (!companyUser.isConfirmed()
+					|| companyUser.getUser().getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()) {
 				restricted.add(companyUser.getUser().getId());
 			}
 		}

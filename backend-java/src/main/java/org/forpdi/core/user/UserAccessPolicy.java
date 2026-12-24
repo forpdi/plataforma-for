@@ -87,7 +87,8 @@ public class UserAccessPolicy {
 
 	/** A conta que também é de outra instituição, ou que a pessoa ainda não usou nesta, só mostra o básico. */
 	public boolean canViewPersonalData(User target) {
-		return this.isSelf(target) || this.isSystemAdmin() || this.bs.isExclusiveAccount(target);
+		return this.isSelf(target) || this.isSystemAdmin()
+				|| target.getAccessLevel() < AccessLevels.SYSTEM_ADMIN.getLevel() && this.bs.isExclusiveAccount(target);
 	}
 
 	private boolean hasAllPermissionsOf(User target) {

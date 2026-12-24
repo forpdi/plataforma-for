@@ -49,6 +49,10 @@ class InitialAccounts {
 			LOG.warn("O administrador do sistema ainda usava a senha padrão, que é pública. Ela foi trocada.");
 			this.replacePassword(admin, this.initialPassword());
 		}
+		if (!admin.isActive()) { // as versões anteriores deixavam esta conta com o cadastro pendente
+			admin.setActive(true);
+			this.dao.persist(admin);
+		}
 		for (String email : OLD_ACCOUNTS) {
 			User user = this.find(email);
 			if (user != null && PasswordHasher.matches(PUBLISHED_PASSWORD, user.getPassword())) {

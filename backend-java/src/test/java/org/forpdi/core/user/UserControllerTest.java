@@ -424,6 +424,22 @@ public class UserControllerTest {
 		assertFalse(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(chefe.getCpf()));
 	}
 
+	@Test
+	public void contaDoAdministradorDoSistemaNaoEhVinculadaPorOutros() {
+		cenario.como(chefe);
+		assertRecusada(cenario.executar(CONTROLLER, "save", "Outro nome", raiz.getEmail(), 15));
+		assertRecusada(cenario.executar(CONTROLLER, "register", "Outro nome", raiz.getEmail(), "senha-forte", 15));
+		assertRecusada(cenario.executar(CONTROLLER, "importUsers", new String[] { "Outro nome" },
+				new String[] { raiz.getEmail() }, new Integer[] { 15 }));
+		assertEquals(-1, nivelEm(raiz, a));
+		assertEquals(raiz.getName(), ler(raiz).getName());
+
+		cenario.vincular(raiz, a, AccessLevels.COLABORATOR); // vínculo de uma versão anterior
+		cenario.como(chefe);
+		assertFalse(cenario.executar(CONTROLLER, "listUsers", 1, 10).corpo().contains(raiz.getCpf()));
+		assertFalse(cenario.executar(CONTROLLER, "retrieveUserProfile", raiz.getId()).corpo().contains(raiz.getCpf()));
+	}
+
 	private void assertDadosOmitidos(Resposta resposta) {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		assertTrue(resposta.corpo().contains(deFora.getEmail()));

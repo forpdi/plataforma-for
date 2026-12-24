@@ -85,7 +85,7 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void save(@NotEmpty String name, @NotEmpty String email, Integer accessLevel) {
 		try {
-			if (!this.canAddUser(accessLevel)) {
+			if (!this.canAddUser(email, accessLevel)) {
 				return;
 			}
 			this.success(this.profileOf(this.bs.inviteUser(name, email, accessLevel)));
@@ -95,7 +95,7 @@ public class UserController extends AbstractController {
 		}
 	}
 
-	private boolean canAddUser(Integer accessLevel) {
+	private boolean canAddUser(String email, Integer accessLevel) {
 		if (this.domain == null) {
 			this.fail("Você só pode cadastrar usuários estando em um domínio de uma instituição.");
 			return false;
@@ -103,6 +103,12 @@ public class UserController extends AbstractController {
 		if (accessLevel == null || accessLevel >= AccessLevels.SYSTEM_ADMIN.getLevel()
 				|| !this.policy.canGrantLevel(accessLevel)) {
 			this.fail("Você não pode conceder este nível de acesso.");
+			return false;
+		}
+		User existent = this.bs.existsByEmail(email);
+		if (existent != null && existent.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()
+				&& !this.policy.isSystemAdmin()) {
+			this.fail("Este usuário não pode ser vinculado à instituição.");
 			return false;
 		}
 		return true;
@@ -118,7 +124,7 @@ public class UserController extends AbstractController {
 			org.forrisco.core.authz.permissions.ManageUsersPermission.class })
 	public void register(@NotEmpty String name, @NotEmpty String email, @NotEmpty String password, Integer accessLevel) {
 		try {
-			if (!this.canAddUser(accessLevel)) {
+			if (!this.canAddUser(email, accessLevel)) {
 				return;
 			}
 			String passwordError = PasswordPolicy.validate(password);
@@ -1020,7 +1026,7 @@ public class UserController extends AbstractController {
 					this.fail("O nome e o e-mail são obrigatórios em todas as linhas.");
 					return;
 				}
-				if (!this.canAddUser(accessList[i])) {
+				if (!this.canAddUser(emailList[i], accessList[i])) {
 					return;
 				}
 			}
