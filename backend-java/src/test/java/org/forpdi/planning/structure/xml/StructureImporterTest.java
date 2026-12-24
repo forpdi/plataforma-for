@@ -3,9 +3,14 @@ package org.forpdi.planning.structure.xml;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
+import org.dom4j.DocumentException;
 import org.forpdi.planning.structure.StructureBS;
 import org.junit.Test;
 
@@ -21,6 +26,17 @@ public class StructureImporterTest {
 			assertFalse(importer.readedStructure.levels.isEmpty());
 			assertEquals("O primeiro nível tem atributos", false,
 					importer.readedStructure.levels.get(0).attributes.isEmpty());
+		}
+	}
+
+	@Test
+	public void recusaXmlComEntidades() throws Exception {
+		String xml = "<!DOCTYPE structure [<!ENTITY nome \"valor\">]><structure><name>&nome;</name></structure>";
+		try {
+			new StructureImporter(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)), StructureBS.SCHEMA, null);
+			fail("Aceitou um XML com DTD");
+		} catch (DocumentException ex) {
+			assertTrue(ex.getMessage(), ex.getMessage().contains("DOCTYPE"));
 		}
 	}
 }

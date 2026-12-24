@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -36,7 +37,7 @@ public class StructureImporter implements TransactionalOperation {
 
 	private final Logger LOG = Logger.getLogger(StructureImporter.class);
 
-	private SAXReader dom4jReader = new SAXReader();
+	private final SAXReader dom4jReader = secureReader();
 
 	protected StructureBeans.Structure readedStructure;
 	private Structure savedStructure;
@@ -71,7 +72,7 @@ public class StructureImporter implements TransactionalOperation {
 		 * validator.validate(source);
 		 */
 
-		ByteArrayInputStream bais = new ByteArrayInputStream(xml.getBytes());
+		ByteArrayInputStream bais = new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
 		// ask extending class to parse
 
 		this.dom4jReader.setErrorHandler(new ErrorHandler() {
@@ -82,7 +83,7 @@ public class StructureImporter implements TransactionalOperation {
 
 			@Override
 			public void fatalError(SAXParseException ex) throws SAXException {
-				LOG.fatalf(ex, ex.getMessage());
+				throw ex;
 			}
 
 			@Override
@@ -92,6 +93,20 @@ public class StructureImporter implements TransactionalOperation {
 		});
 		this.readedStructure = parseInternal(bais);
 		bais.close();
+	}
+
+	/** Leitor que recusa DTD e entidades externas, que permitiriam ler arquivos do servidor. */
+	private static SAXReader secureReader() {
+		SAXReader reader = new SAXReader();
+		try {
+			reader.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			reader.setFeature("http://xml.org/sax/features/external-general-entities", false);
+			reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+			reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		} catch (SAXException ex) {
+			throw new IllegalStateException("O leitor de XML não permite desativar entidades externas.", ex);
+		}
+		return reader;
 	}
 
 	/**
