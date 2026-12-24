@@ -106,7 +106,9 @@ public class ApplicationSetupTest {
 			Mockito.when(factories.getInstance()).thenReturn(factory);
 			ServletContext contexto = Mockito.mock(ServletContext.class);
 			Mockito.when(contexto.getInitParameter("ARQUIVO_UPLOAD_FORPDI")).thenReturn(publica.getPath());
-			new ApplicationSetup(factories, comDao(TenantAwareDAO.class)).initializeAtStartup(contexto);
+			ApplicationSetup setup = new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
+			setup.initializeAtStartup(contexto);
+			setup.legacyUploads.join();
 		} finally {
 			System.clearProperty("store.files");
 		}

@@ -31,6 +31,8 @@ public class ApplicationSetup {
 	private static final Logger LOG = Logger.getLogger(ApplicationSetup.class);
 
 	private SessionFactory sessionFactory;
+	/** Visível para os testes. */
+	Thread legacyUploads;
 
 	protected ApplicationSetup() {
 	}
@@ -50,11 +52,18 @@ public class ApplicationSetup {
 		SafeLinkListener.register(factory);
 	}
 
+	/** Em segundo plano: com muitos arquivos, o WildFly desistiria de iniciar a aplicação. */
 	public void initializeAtStartup(@Observes @Initialized(ApplicationScoped.class) ServletContext context) {
+		FileStorage published = new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE));
+		this.legacyUploads = new Thread(() -> this.moveLegacyUploads(published), "anexos-antigos");
+		this.legacyUploads.setDaemon(true);
+		this.legacyUploads.start();
+	}
+
+	private void moveLegacyUploads(FileStorage published) {
 		SessionManager mngr = new SessionManager(this.sessionFactory);
 		try {
-			LegacyUploads uploads = new LegacyUploads(new HibernateDAO(mngr),
-					new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage());
+			LegacyUploads uploads = new LegacyUploads(new HibernateDAO(mngr), published, ArchiveBS.privateStorage());
 			uploads.renewLinks();
 			uploads.move();
 		} catch (RuntimeException ex) {

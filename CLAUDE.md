@@ -171,7 +171,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 
 ### Arquivos, backup e PDF
 
-- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, a cada inicialização, os anexos das versões anteriores.
+- `FileStorage` é o único caminho para gravar arquivos enviados: gera o nome e confere o tipo. As imagens são públicas e ficam em `/upload`, que o `yarn dev` não serve e onde o Apache recusa qualquer outro tipo. Os anexos ficam em `store.files` e saem por `/api/file/{id}` (`ArchiveBS.linkOf`), só para quem participa da instituição. `LegacyUploads` move para lá, em segundo plano a cada inicialização, os anexos das versões anteriores.
 - Ao excluir ou trocar um registro que cita um anexo, chame `ArchiveBS.release` e, no fim da operação, `deleteReleased`, que apaga o arquivo se ninguém mais o usar. Entidade nova com `fileLink` entra em `ArchiveBS.CITING`.
 - Datas digitadas ou exibidas usam `BrazilianDate`. `GeneralUtils.DATE_FORMAT` mudou de formato nas versões novas do Java.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.

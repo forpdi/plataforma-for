@@ -10,6 +10,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import org.forpdi.core.company.BackupAndRestoreController;
 import org.forpdi.core.company.Company;
@@ -22,6 +26,7 @@ import org.forpdi.system.FileStorage;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -207,6 +212,28 @@ public class LegacyUploadsTest {
 		assertArrayEquals(new String[0], publica.list());
 		assertNull(arquivoDe(deA).getCompany());
 		assertNull(cenario.dao().exists(contratoDeA.getId(), Archive.class).getCompany());
+	}
+
+	@Test
+	public void arquivoIlegivelNaoPrendeOsDemais() throws Exception {
+		List<Attachment> anexos = new ArrayList<>();
+		for (int i = 0; i < 205; i++) { // mais de um lote
+			arquivo("levelinstance-5_" + i + ".pdf");
+			anexos.add(anexo(a, ana, "/upload/levelinstance-5_" + i + ".pdf"));
+		}
+		File ilegivel = new File(publica, "levelinstance-5_3.pdf");
+		Files.setPosixFilePermissions(ilegivel.toPath(), Collections.emptySet());
+		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(ilegivel.toPath()));
+		mover();
+
+		assertArrayEquals(new String[] { ilegivel.getName() }, publica.list());
+		assertEquals("As cópias do lote desfeito foram apagadas", 204, privada.list().length);
+		assertEquals("/upload/levelinstance-5_3.pdf", ler(anexos.get(3)).getFileLink());
+		assertEquals("levelinstance-5_204.pdf", conteudo(arquivoDe(anexos.get(204))));
+
+		Files.setPosixFilePermissions(ilegivel.toPath(), PosixFilePermissions.fromString("rw-------"));
+		mover();
+		assertEquals("levelinstance-5_3.pdf", conteudo(arquivoDe(anexos.get(3))));
 	}
 
 	@Test
