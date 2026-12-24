@@ -14,6 +14,7 @@ public class SessionCookieListener implements ServletContextListener {
 		SessionCookieConfig cookie = event.getServletContext().getSessionCookieConfig();
 		cookie.setHttpOnly(true);
 		cookie.setSecure(AccessCookie.isSecure());
+		cookie.setAttribute("SameSite", "Lax");
 	}
 
 	@Override
