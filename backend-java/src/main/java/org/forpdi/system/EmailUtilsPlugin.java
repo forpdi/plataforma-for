@@ -3,10 +3,10 @@ package org.forpdi.system;
 import org.apache.commons.mail.Email;
 import org.apache.commons.mail.EmailAttachment;
 import org.apache.commons.mail.EmailException;
-import org.apache.commons.mail.MultiPartEmail;
+import org.apache.commons.mail.HtmlEmail;
+import org.apache.commons.mail.SimpleEmail;
 import org.forpdi.core.properties.SystemConfigs;
 
-import br.com.caelum.vraptor.boilerplate.util.EmailUtils;
 
 public class EmailUtilsPlugin {
 	
@@ -23,20 +23,35 @@ public class EmailUtilsPlugin {
 	 * @return
 	 * @throws EmailException
 	 */
+	/**
+	 * Envia um e-mail de texto simples.
+	 */
 	public static String sendSimpleEmail(String toEmail, String toName, String subject, String msg) throws EmailException {
-		Email email = EmailUtils.getSimpleEmail();
-		email.setAuthentication(SystemConfigs.getConfig("smtp.user"), SystemConfigs.getConfig("smtp.password"));
+		Email email = configure(new SimpleEmail());
+		email.addTo(toEmail, toName);
+		email.setSubject(subject);
+		email.setMsg(msg);
+		return email.send();
+	}
+
+	/** Aplica as configurações de SMTP. Com SSL ou TLS, a conexão cifrada e a identidade do servidor são obrigatórias. */
+	static <T extends Email> T configure(T email) throws EmailException {
+		String user = SystemConfigs.getConfig("smtp.user", null);
+		if (user != null) {
+			email.setAuthentication(user, SystemConfigs.getConfig("smtp.password", ""));
+		}
+		boolean ssl = "true".equals(SystemConfigs.getConfig("smtp.ssl"));
+		boolean tls = "true".equals(SystemConfigs.getConfig("smtp.tls"));
+		email.setCharset("UTF-8");
 		email.setFrom(SystemConfigs.getConfig("smtp.from.email"), SystemConfigs.getConfig("smtp.from.name"));
 		email.setHostName(SystemConfigs.getConfig("smtp.host"));
 		email.setSmtpPort(Integer.parseInt(SystemConfigs.getConfig("smtp.port")));
 		email.setSslSmtpPort(SystemConfigs.getConfig("smtp.port"));
-		email.addTo(toEmail, toName);
-		email.setSubject(subject);
-		email.setMsg(msg);
-		email.setSSLOnConnect("true".equals(SystemConfigs.getConfig("smtp.ssl")));
-		email.setStartTLSEnabled("true".equals(SystemConfigs.getConfig("smtp.tls")));
-		//email.setStartTLSRequired(true);
-		return email.send();
+		email.setSSLOnConnect(ssl);
+		email.setStartTLSEnabled(tls);
+		email.setStartTLSRequired(tls && !ssl);
+		email.setSSLCheckServerIdentity(ssl || tls);
+		return email;
 	}
 	
 	/**
@@ -53,18 +68,10 @@ public class EmailUtilsPlugin {
 	 * @throws EmailException
 	 */
 	public static String sendHtmlEmail(String toEmail, String toName, String subject, String msg, String attach) throws EmailException {
-		MultiPartEmail email = EmailUtils.getHtmlEmail();
-		email.setAuthentication(SystemConfigs.getConfig("smtp.user"), SystemConfigs.getConfig("smtp.password"));
-		email.setFrom(SystemConfigs.getConfig("smtp.from.email"), SystemConfigs.getConfig("smtp.from.name"));
-		email.setHostName(SystemConfigs.getConfig("smtp.host"));
-		email.setSmtpPort(Integer.parseInt(SystemConfigs.getConfig("smtp.port")));
-		email.setSslSmtpPort(SystemConfigs.getConfig("smtp.port"));
+		HtmlEmail email = configure(new HtmlEmail());
 		email.addTo(toEmail, toName);
 		email.setSubject(subject);
 		email.setMsg(msg);
-		email.setSSLOnConnect("true".equals(SystemConfigs.getConfig("smtp.ssl")));
-		email.setStartTLSEnabled("true".equals(SystemConfigs.getConfig("smtp.tls")));
-		//email.setStartTLSRequired(true);
 
 		// Create the attachment
 		if(attach !=null) {
