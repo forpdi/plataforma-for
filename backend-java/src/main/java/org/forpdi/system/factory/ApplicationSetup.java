@@ -3,9 +3,11 @@ package org.forpdi.system.factory;
 import jakarta.ejb.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletContext;
 
+import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.system.SafeLinkListener;
 import org.jboss.logging.Logger;
@@ -24,12 +26,21 @@ public class ApplicationSetup {
 	protected ApplicationSetup() {
 	}
 
+	/** Sem o TenantAwareDAO, cada instituição veria os dados das demais. Nesse caso, a aplicação não inicia. */
+	static void requireTenantIsolation(BeanManager beans) {
+		Class<?> active = beans.resolve(beans.getBeans(HibernateDAO.class)).getBeanClass();
+		if (active != TenantAwareDAO.class) {
+			throw new IllegalStateException("O isolamento entre instituições não está ativo: " + active.getName());
+		}
+	}
+
 	public void initializeAtStartup(@Observes ServletContext context) {
 
 	}
 
 	@Inject
-	public ApplicationSetup(SessionFactoryProducer factoryProducer) {
+	public ApplicationSetup(SessionFactoryProducer factoryProducer, BeanManager beans) {
+		requireTenantIsolation(beans);
 		factoryProducer.initialize("hibernate.cfg.xml");
 		TenantLoadListener.register(factoryProducer.getInstance());
 		SafeLinkListener.register(factoryProducer.getInstance());
