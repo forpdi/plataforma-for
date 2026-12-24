@@ -20,6 +20,7 @@ import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
 import org.hibernate.service.spi.ServiceRegistryImplementor;
+import org.forrisco.core.process.Process;
 import org.junit.Assert;
 import org.junit.Rule;
 import org.junit.Test;
@@ -32,6 +33,8 @@ import org.w3c.dom.Element;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Initialized;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.servlet.ServletContext;
@@ -97,6 +100,12 @@ public class ApplicationSetupTest {
 		banco.salvar(antigo);
 		File publica = pasta.newFolder("publica");
 		Files.write(new File(publica, "contrato.pdf").toPath(), new byte[] { 1 });
+		Process processo = new Process();
+		processo.setName("Processo");
+		processo.setObjective("Objetivo");
+		processo.setCompany(a);
+		processo.setFileLink("https://a.edu.br/forpdi/api/file/" + antigo.getId());
+		banco.salvar(processo);
 		System.setProperty("store.files", pasta.newFolder("privada").getPath());
 		try {
 			SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
@@ -109,6 +118,7 @@ public class ApplicationSetupTest {
 			ApplicationSetup setup = new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
 			setup.initializeAtStartup(contexto);
 			setup.legacyUploads.join();
+			Assert.assertEquals("Não pode atrasar a inicialização", Thread.State.TERMINATED, setup.legacyUploads.getState());
 		} finally {
 			System.clearProperty("store.files");
 		}
@@ -118,6 +128,16 @@ public class ApplicationSetupTest {
 		Assert.assertTrue(banco.dao().exists(antigo.getId(), Archive.class).getOwnerSearched());
 		Assert.assertNotNull(banco.dao().exists(antigo.getId(), Archive.class).getStoredName());
 		Assert.assertEquals(0, publica.list().length);
+		Assert.assertEquals("https://a.edu.br/plataforma-for/api/file/" + antigo.getId(),
+				banco.dao().exists(processo.getId(), Process.class).getFileLink());
+	}
+
+	/** Sem o qualificador, o método também rodaria no desligamento. */
+	@Test
+	public void osArquivosAntigosSoSaoMovidosNaInicializacao() throws Exception {
+		Initialized evento = ApplicationSetup.class.getMethod("initializeAtStartup", ServletContext.class)
+				.getParameters()[0].getAnnotation(Initialized.class);
+		Assert.assertEquals(ApplicationScoped.class, evento.value());
 	}
 
 	private static ServiceRegistryImplementor servicosCom(EventListenerRegistry registro) {
