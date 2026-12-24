@@ -26,6 +26,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.InternalTask;
 import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
@@ -420,6 +421,30 @@ public class IsolamentoTest {
 	/** Uma consulta sem filtro não vaza mais dados, mas derruba a tela de quem tem direito a ela. */
 	@Test
 	public void consultasDaPropriaInstituicaoTemFiltro() throws Exception {
+		assertEquals("", String.join("\n", this.consultasSemFiltro(chefe)));
+	}
+
+	/** Uma consulta só pela pessoa também traz o que ela tem na outra instituição. */
+	@Test
+	public void consultasDeQuemParticipaDeDuasInstituicoesTemFiltro() throws Exception {
+		TreeSet<String> semFiltro = new TreeSet<>();
+		for (AccessLevels nivel : new AccessLevels[] { AccessLevels.COLABORATOR, AccessLevels.MANAGER, AccessLevels.COMPANY_ADMIN }) {
+			cenario.novaRequisicao();
+			Company b = cenario.dao().exists(ID_DE_B, Company.class);
+			User pessoa = cenario.membro(nivel + "@edu.br", cenario.dao().exists(ID_DE_A, Company.class), nivel);
+			cenario.vincular(pessoa, b, nivel);
+			for (long id : new long[] { ID_DE_A, ID_DE_B }) {
+				this.povoar(new Massa(cenario, cenario.dao().exists(id, Company.class), pessoa).com("CompanyUser.accessLevel", nivel.getLevel())
+						.com("Attribute.type", ResponsibleField.class.getCanonicalName()).com("AttributeInstance.value", pessoa.getId().toString()));
+			}
+			for (String consulta : this.consultasSemFiltro(pessoa)) {
+				semFiltro.add(nivel + " " + consulta);
+			}
+		}
+		assertEquals("", String.join("\n", semFiltro));
+	}
+
+	private List<String> consultasSemFiltro(User pessoa) {
 		List<String> semFiltro = new ArrayList<>();
 		for (Method rota : Rotas.todas()) {
 			if ("login".equals(rota.getName())) {
@@ -429,7 +454,7 @@ public class IsolamentoTest {
 				cenario.cabecalho(InternalTaskKey.HEADER, InternalTaskKeyDeTeste.valor());
 			}
 			for (Long id : new Long[] { ID_DE_A, null }) {
-				cenario.como(chefe);
+				cenario.como(pessoa);
 				cenario.violacoes().clear();
 				try {
 					cenario.executar(rota, id == null ? semFiltros(rota) : argumentos(rota, id));
@@ -442,7 +467,7 @@ public class IsolamentoTest {
 				}
 			}
 		}
-		assertEquals("", String.join("\n", semFiltro));
+		return semFiltro;
 	}
 
 	private Object[] semFiltros(Method rota) {

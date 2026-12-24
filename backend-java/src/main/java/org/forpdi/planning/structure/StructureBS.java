@@ -2232,31 +2232,25 @@ public class StructureBS extends HibernateBusiness {
 			.add(Restrictions.eq("deleted", false));
 			List<StructureLevelInstance> sonList = this.dao.findByCriteria(criteria, StructureLevelInstance.class);
 			
-			//pegar todos os attributeInstance de uma vez para evitar muitos acessos ao banco
-			criteria = this.dao.newCriteria(AttributeInstance.class)
-			.createAlias("attribute", "attribute", JoinType.INNER_JOIN)
-			.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
-			.add(Restrictions.eq("value",String.valueOf(this.userSession.getUser().getId())))
-			.addOrder(Order.asc("levelInstance.id"));
-			List<AttributeInstance> attrList = this.dao.findByCriteria(criteria, AttributeInstance.class);
+			// Só os ids: a pessoa também pode ser responsável em outra instituição, cujos registros não podem ser lidos.
+			Set<Object> responsibleFor = new HashSet<>(this.dao.newCriteria(AttributeInstance.class)
+					.createAlias("attribute", "attribute", JoinType.INNER_JOIN)
+					.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
+					.add(Restrictions.eq("value", String.valueOf(this.userSession.getUser().getId())))
+					.setProjection(Projections.property("levelInstance.id")).list());
 
-			Map<Long, AttributeInstance> attrMap = new HashMap<>();
-			for (AttributeInstance attr : attrList) {
-				attrMap.put(attr.getLevelInstance().getId(), attr);
-			}
-			
 			for (StructureLevelInstance levelInst : levelInstances) {
 				boolean lvlAdd = false;
 				StructureLevelInstance lvlI = levelInst;
 				
-				if(attrMap.get(levelInst.getId()) !=null) {
+				if (responsibleFor.contains(levelInst.getId())) {
 					list2.add(levelInst);
 					lvlAdd = true;
 					continue;
 				}
 
 				for (StructureLevelInstance stLvInst : sonList) {
-					if(attrMap.get(stLvInst.getId()) !=null) {
+					if (responsibleFor.contains(stLvInst.getId())) {
 						list2.add(stLvInst);
 						lvlAdd = true;
 						break;
@@ -2265,7 +2259,7 @@ public class StructureBS extends HibernateBusiness {
 
 				while (!lvlAdd && lvlI.getParent() != null) {
 					lvlI = this.retrieveLevelInstance(lvlI.getParent());
-					if(attrMap.get(lvlI.getId()) !=null) {
+					if (responsibleFor.contains(lvlI.getId())) {
 						list2.add(lvlI);
 						lvlAdd=true;	
 					}		
