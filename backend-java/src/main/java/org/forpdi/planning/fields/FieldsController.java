@@ -28,6 +28,7 @@ import org.forpdi.planning.fields.schedule.ScheduleStructure;
 import org.forpdi.planning.fields.table.TableFields;
 import org.forpdi.planning.fields.table.TableInstance;
 import org.forpdi.planning.fields.table.TableStructure;
+import org.forpdi.planning.structure.LevelAccessPolicy;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.hibernate.validator.constraints.NotEmpty;
@@ -51,6 +52,8 @@ public class FieldsController extends AbstractController {
 	private CompanyBS companyBs;
 	@Inject
 	private BudgetBS budgetElementBs;
+	@Inject
+	private LevelAccessPolicy policy;
 
 	/**
 	 * Salvar um novo orçamento no banco de dados, relacionando a uma instancia
@@ -472,9 +475,8 @@ public class FieldsController extends AbstractController {
 			actionPlan.setBegin(formato.parse(begin));
 			actionPlan.setEnd(formato.parse(end));
 		} catch (ParseException e1) {
-			// TODO Auto-generated catch block
-			LOGGER.error("Erro ao converter data do action plan", e1);
-			e1.printStackTrace();
+			this.fail("Data inválida.");
+			return;
 		}
 
 		StructureLevelInstance levelInstance = this.structureBs.retrieveLevelInstance(levelInstanceId);
@@ -482,6 +484,11 @@ public class FieldsController extends AbstractController {
 			this.fail("Estrutura inválida!");
 			return;
 		}
+		if (!this.policy.canContribute(levelInstance)) {
+			this.forbidden();
+			return;
+		}
+		actionPlan.setId(null);
 		actionPlan.setLevelInstance(levelInstance);
 
 		try {
@@ -507,6 +514,14 @@ public class FieldsController extends AbstractController {
 	public void deleteActionPlan(@NotNull Long id) {
 		try {
 			ActionPlan actionPlan = this.bs.actionPlanExistsById(id);
+			if (actionPlan == null) {
+				this.fail("Ação inexistente.");
+				return;
+			}
+			if (!this.policy.canContribute(actionPlan.getLevelInstance())) {
+				this.forbidden();
+				return;
+			}
 			this.bs.deleteActionPlan(actionPlan);
 			this.success(actionPlan);
 		} catch (Throwable e) {
@@ -546,7 +561,10 @@ public class FieldsController extends AbstractController {
 				this.fail("Não foi possível editar. Ação inexistente.");
 				return;
 			}
-			exist.setId(id);
+			if (!this.policy.canContribute(exist.getLevelInstance())) {
+				this.forbidden();
+				return;
+			}
 			exist.setBegin(format.parse(begin));
 			exist.setChecked(checked);
 			exist.setDescription(description);
@@ -577,6 +595,14 @@ public class FieldsController extends AbstractController {
 	public void checkboxUpdate(@NotNull Long id, @NotNull Boolean checked, String url) {
 		try {
 			ActionPlan exist = this.bs.actionPlanExistsById(id);
+			if (exist == null) {
+				this.fail("Ação inexistente.");
+				return;
+			}
+			if (!this.policy.canContribute(exist.getLevelInstance())) {
+				this.forbidden();
+				return;
+			}
 
 			exist.setChecked(checked);
 
@@ -732,7 +758,18 @@ public class FieldsController extends AbstractController {
 	@Permissioned
 	public void saveAttachment(@NotNull Attachment attachment) {
 		try {
-			attachment.setFileLink(attachment.getFileLink().replace("https://", "http://"));
+			StructureLevelInstance levelInstance = attachment.getLevelInstance() == null ? null
+					: this.structureBs.retrieveLevelInstance(attachment.getLevelInstance().getId());
+			if (levelInstance == null) {
+				this.fail("Estrutura inválida!");
+				return;
+			}
+			if (!this.policy.canContribute(levelInstance)) {
+				this.forbidden();
+				return;
+			}
+			attachment.setId(null);
+			attachment.setLevelInstance(levelInstance);
 			this.bs.saveAttachment(attachment);
 			this.success(attachment);
 		} catch (Throwable e) {
@@ -773,6 +810,14 @@ public class FieldsController extends AbstractController {
 	public void deleteAttachment(@NotNull Long id) {
 		try {
 			Attachment attachment = this.bs.retrieveById(id);
+			if (attachment == null) {
+				this.fail("Não foi possível excluir o anexo.");
+				return;
+			}
+			if (!this.policy.canContribute(attachment.getLevelInstance())) {
+				this.forbidden();
+				return;
+			}
 			String nomeArquivo = attachment.getFileLink().substring(attachment.getFileLink().lastIndexOf("/")+1);
 			if (this.bs.deleteAttachment(attachment)) {				
 				Controladora control = new Controladora(this.request.getServletContext());
@@ -805,6 +850,11 @@ public class FieldsController extends AbstractController {
 	@Permissioned
 	public void updateAttachment(@NotNull Attachment attachment) {
 		try {
+			Attachment existent = this.bs.retrieveById(attachment.getId());
+			if (existent != null && !this.policy.canContribute(existent.getLevelInstance())) {
+				this.forbidden();
+				return;
+			}
 			if (this.bs.updateAttachment(attachment)) {
 				this.success(attachment);
 			} else {
@@ -830,6 +880,13 @@ public class FieldsController extends AbstractController {
 			List<Attachment> list = new ArrayList<>();
 			for (Double id : attachmentList.getList()) {
 				Attachment attachment = this.bs.retrieveById(id.longValue());
+				if (attachment == null) {
+					continue;
+				}
+				if (!this.policy.canContribute(attachment.getLevelInstance())) {
+					this.forbidden();
+					return;
+				}
 				list.add(attachment);
 			}
 			this.bs.deleteAttachmentList(list);

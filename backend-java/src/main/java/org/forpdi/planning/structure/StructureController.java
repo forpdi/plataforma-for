@@ -81,6 +81,8 @@ public class StructureController extends AbstractController {
 	private BudgetBS budgetBS;
 	@Inject
 	private FieldsBS fieldBs;
+	@Inject
+	private LevelAccessPolicy policy;
 
 	/**
 	 * Listar os tipos de atributos existentes.
@@ -498,9 +500,7 @@ public class StructureController extends AbstractController {
 	@Post(BASEPATH + "/structure/levelattributes")
 	@Consumes
 	@NoCache
-	// @Permissioned(value = AccessLevels.MANAGER, permissions = {
-	// ManagePlanPermission.class })
-	@Permissioned(value = AccessLevels.COLABORATOR)
+	@Permissioned(value = AccessLevels.COLABORATOR, permissions = { ManagePlanPermission.class })
 	public void saveLevelAttributesInstance(StructureLevelInstance levelInstance, String url) {
 		try {
 			boolean changeResponsible = false;
@@ -518,8 +518,11 @@ public class StructureController extends AbstractController {
 				this.fail("Estrutura incorreta!");
 			} else if (existentLevelInstance.isClosed()) {
 				this.fail("Esta meta já foi concluída!");
+			} else if (!this.policy.canEdit(existentLevelInstance)) {
+				this.forbidden();
 			} else {
-				if (!existentLevelInstance.getName().equals(levelInstance.getName())) {
+				boolean canManage = this.policy.canManage();
+				if (canManage && !existentLevelInstance.getName().equals(levelInstance.getName())) {
 					existentLevelInstance.setName(levelInstance.getName());
 					this.bs.persist(existentLevelInstance);
 				}
@@ -534,6 +537,13 @@ public class StructureController extends AbstractController {
 								levelInstance.getLevel().getAttributes().get(i).getAttributeInstance().getValue());
 						AttributeInstance attributeInstance = this.attrHelper
 								.retrieveAttributeInstance(existentLevelInstance, attribute);
+						if (!canManage && !attribute.isReachedField() && !attribute.isJustificationField()) {
+							// O responsável pela meta só informa o valor alcançado e a justificativa.
+							attribute.setUsers(this.userBS.listUsersByCompany().getList());
+							attribute.setAttributeInstance(attributeInstance);
+							attributes.add(attribute);
+							continue;
+						}
 						if (attributeInstance == null)
 							attributeInstance = new AttributeInstance();
 						if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
@@ -563,8 +573,10 @@ public class StructureController extends AbstractController {
 						attributes.add(attribute);
 					}
 				}
-				existentLevelInstance.setAggregate(levelInstance.isAggregate());
-				existentLevelInstance.setCalculation(levelInstance.getCalculation());
+				if (canManage) {
+					existentLevelInstance.setAggregate(levelInstance.isAggregate());
+					existentLevelInstance.setCalculation(levelInstance.getCalculation());
+				}
 				if (existentLevelInstance.isAggregate()) {
 					StructureLevelInstance indicator = this.bs.isAggregating(existentLevelInstance);
 					if (indicator != null) {
@@ -576,7 +588,7 @@ public class StructureController extends AbstractController {
 				attributes = this.bs.setAttributesInstances(existentLevelInstance, attributes);
 				existentLevelInstance.getLevel().setAttributes(attributes);
 
-				if (existentLevelInstance.isAggregate()) {
+				if (canManage && existentLevelInstance.isAggregate()) {
 					this.bs.saveIndicators(levelInstance.getIndicatorList());
 				}
 				existentLevelInstance = this.bs.retrieveLevelInstance(existentLevelInstance.getId());
@@ -767,6 +779,15 @@ public class StructureController extends AbstractController {
 		try {
 			String userId = "";
 			StructureLevelInstance levelInstance = this.bs.retrieveLevelInstance(id);
+			if (levelInstance == null) {
+				this.fail("Estrutura incorreta!");
+				return;
+			}
+			// O responsável conclui a meta, mas só quem gerencia os planos a reabre.
+			if (openCloseGoal ? !this.policy.canEdit(levelInstance) : !this.policy.canManage()) {
+				this.forbidden();
+				return;
+			}
 			levelInstance.setClosed(openCloseGoal);
 			levelInstance.setClosedDate(new Date());
 			this.bs.persist(levelInstance);
@@ -876,6 +897,8 @@ public class StructureController extends AbstractController {
 				this.fail("Estrutura incorreta!");
 			} else if (levelInstance.isClosed()) {
 				this.fail("Esta meta já foi concluída!");
+			} else if (!this.policy.canUpdateGoal(levelInstance)) {
+				this.forbidden();
 			} else {
 				attributeList = this.bs.retrieveLevelAttributes(levelInstance.getLevel());
 

@@ -1,0 +1,149 @@
+package org.forpdi.planning.structure;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.forpdi.core.company.Company;
+import org.forpdi.core.notification.NotificationBS;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.NumberField;
+import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.attribute.types.TextField;
+import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.fields.actionplan.ActionPlan;
+import org.forpdi.planning.permissions.ManagePlanPermission;
+import org.forpdi.planning.permissions.UpdateGoalPermission;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.mockito.Mockito;
+
+public class LevelAccessPolicyTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+
+	private Company a;
+	private User responsavel;
+	private User colega;
+	private User gerente;
+	private StructureLevelInstance meta;
+	private Attribute alcancado;
+	private Attribute descricao;
+	private Attribute campoResponsavel;
+
+	@Before
+	public void preparar() {
+		cenario.fixar(NotificationBS.class, Mockito.mock(NotificationBS.class));
+		a = cenario.instituicao("A");
+		cenario.em(cenario.dominio(a, "a.edu.br"));
+		responsavel = cenario.membro("responsavel@a.edu.br", a, AccessLevels.COLABORATOR);
+		colega = cenario.membro("colega@a.edu.br", a, AccessLevels.COLABORATOR);
+		gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+
+		Massa massa = new Massa(cenario, a, gerente).com("StructureLevel.goal", true);
+		StructureLevelInstance indicador = massa.novo(StructureLevelInstance.class);
+		cenario.salvar(indicador);
+		meta = massa.com("StructureLevelInstance.parent", indicador.getId()).um(StructureLevelInstance.class);
+		campoResponsavel = atributo(massa, ResponsibleField.class.getCanonicalName(), false,
+				responsavel.getId().toString());
+		descricao = atributo(massa, TextField.class.getCanonicalName(), false, "original");
+		alcancado = atributo(massa, NumberField.class.getCanonicalName(), true, "1");
+	}
+
+	private Attribute atributo(Massa massa, String tipo, boolean alcancado, String valor) {
+		Attribute atributo = massa.novo(Attribute.class);
+		atributo.setType(tipo);
+		atributo.setReachedField(alcancado);
+		cenario.salvar(atributo);
+		AttributeInstance instancia = new AttributeInstance();
+		instancia.setAttribute(atributo);
+		instancia.setLevelInstance(meta);
+		instancia.setValue(valor);
+		cenario.salvar(instancia);
+		return atributo;
+	}
+
+	private String valor(Attribute atributo) {
+		cenario.novaRequisicao();
+		for (Object objeto : cenario.dao().newCriteria(AttributeInstance.class).list()) {
+			AttributeInstance instancia = (AttributeInstance) objeto;
+			if (instancia.getAttribute().getId().equals(atributo.getId())) {
+				return instancia.getValue();
+			}
+		}
+		return null;
+	}
+
+	private Resposta editarMeta() {
+		String json = "{\"levelInstance\":{\"id\":" + meta.getId() + ",\"name\":\"Outro nome\",\"level\":{\"attributes\":["
+				+ campo(campoResponsavel, colega.getId().toString()) + "," + campo(descricao, "alterada") + ","
+				+ campo(alcancado, "7") + "]}},\"url\":\"#/plan\"}";
+		return cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
+	}
+
+	private static String campo(Attribute atributo, String valor) {
+		return "{\"id\":" + atributo.getId() + ",\"attributeInstance\":{\"value\":\"" + valor + "\"}}";
+	}
+
+	private Resposta criarAcao() {
+		ActionPlan acao = new ActionPlan();
+		acao.setDescription("Ação");
+		acao.setResponsible("Alguém");
+		return cenario.executar(FieldsController.class, "saveAction", acao, meta.getId(), "2026-01-01", "2026-02-01",
+				"#/plan");
+	}
+
+	@Test
+	public void colaboradorNaoAlteraMetaDeOutraPessoa() {
+		cenario.como(colega);
+		assertEquals(403, editarMeta().status());
+		assertEquals(403, criarAcao().status());
+		assertEquals(403, cenario.executar(StructureController.class, "updateLevelGoal", meta.getId(), "9").status());
+		assertEquals(403,
+				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true, "#/plan").status());
+		assertEquals("1", valor(alcancado));
+	}
+
+	@Test
+	public void responsavelSoInformaOResultadoEConcluiAMeta() {
+		cenario.como(responsavel);
+		Resposta resposta = editarMeta();
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("7", valor(alcancado));
+		assertEquals("original", valor(descricao));
+		assertEquals(responsavel.getId().toString(), valor(campoResponsavel));
+		assertFalse("Outro nome".equals(cenario.dao().exists(meta.getId(), StructureLevelInstance.class).getName()));
+
+		assertTrue(criarAcao().sucesso());
+		assertEquals("Só quem gerencia reabre a meta", 403,
+				cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), false, "#/plan").status());
+		assertTrue(cenario.executar(StructureController.class, "closeLevelGoal", meta.getId(), true, "#/plan").sucesso());
+	}
+
+	@Test
+	public void gerenteEditaTodosOsCampos() {
+		cenario.como(gerente);
+		assertTrue(editarMeta().sucesso());
+		assertEquals("alterada", valor(descricao));
+		assertEquals(colega.getId().toString(), valor(campoResponsavel));
+	}
+
+	@Test
+	public void permissoesConcedidasAmpliamOAcesso() {
+		cenario.conceder(colega, a, UpdateGoalPermission.class);
+		cenario.como(colega);
+		assertTrue(cenario.executar(StructureController.class, "updateLevelGoal", meta.getId(), "9").sucesso());
+		assertEquals(403, editarMeta().status());
+
+		cenario.conceder(colega, a, ManagePlanPermission.class);
+		assertTrue(editarMeta().sucesso());
+	}
+}
