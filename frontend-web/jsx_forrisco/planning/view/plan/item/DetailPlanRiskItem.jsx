@@ -79,6 +79,18 @@ export default React.createClass({
 				this.context.tabPanel.addTab(this.props.location.pathname, this.state.itemTitle);
 			});
 		}, this);
+
+		PlanRiskItemStore.on('deletePlanRiskItem', response => {
+			if(response.success === true) {
+				const hasMinTabsLength = this.context.tabPanel.state.tabs.length <= 1 ? true : false;
+				this.context.tabPanel.removeTabByPath(this.props.location.pathname);
+				if (hasMinTabsLength) {
+					this.context.router.push(`/forrisco/plan-risk/${this.props.params.planRiskId}/item/overview`);
+				}
+
+				this.context.toastr.addAlertSuccess('Item removido com sucesso');
+			}
+		}, this);
 		this.refreshComponent(this.props.params.itemId);
 
 	},
@@ -109,18 +121,6 @@ export default React.createClass({
 			Modal.hide();
 			this.dispatchDelete(this.props.params.itemId);
 		}, msg, me.refreshCancel);
-
-		PlanRiskItemStore.on('deletePlanRiskItem', response => {
-			if(response.success === true) {
-				const hasMinTabsLength = this.context.tabPanel.state.tabs.length <= 1 ? true : false;
-				this.context.tabPanel.removeTabByPath(this.props.location.pathname);
-				if (hasMinTabsLength) {
-					this.context.router.push(`/forrisco/plan-risk/${this.props.params.planRiskId}/item/overview`);
-				}
-
-				this.context.toastr.addAlertSuccess('Item removido com sucesso');
-			}
-		}, this)
 	},
 
 	dispatchDelete(itemId) {
