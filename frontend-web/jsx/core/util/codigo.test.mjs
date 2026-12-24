@@ -131,3 +131,25 @@ test("todo texto usado na interface existe no backend", { skip: !existsSync(TEXT
 	assert.deepEqual([...new Set(usados)].filter((chave) => !existentes.has(chave)), []);
 	assert.deepEqual(linhas(/\b\w+=\{?["']label\./), [], "O nome do texto apareceria na tela");
 });
+
+/** Sem isso, salvar trocaria em silêncio um valor que saiu da lista, como o responsável que deixou a instituição. */
+test("toda lista com pessoas, cidades ou temas mantém o valor gravado", () => {
+	const semProtecao = arquivos.flatMap((arquivo) => {
+		const texto = readFileSync(arquivo, "utf8");
+		return [...texto.matchAll(/type: ?["']select["']/g)].filter(({ index }) => {
+			let fim = index;
+			for (let abertas = 0; abertas >= 0; fim++) {
+				abertas += texto[fim] === "{" ? 1 : texto[fim] === "}" ? -1 : 0;
+			}
+			return !texto.slice(index, fim).includes("keepValue: true");
+		}).map(() => arquivo.split("/").pop());
+	});
+	assert.deepEqual(semProtecao.sort(), [
+		"EditPlanRisk.jsx", // acrescenta a política do plano à lista
+		"FeedbackPost.jsx", "Incident.jsx", "Incident.jsx", "ReportProblem.jsx", // opções fixas
+		"Monitor.jsx", "Monitor.jsx", "Monitor.jsx", "Monitor.jsx", // probabilidade e impacto: o gravado é reenviado
+		"PolicyEdit.jsx", "PolicyEdit.jsx", "PolicyEdit.jsx", "PolicyEdit.jsx", // a matriz pede para escolher de novo
+		"RegistryPlanRisk.jsx", "UserInvite.jsx", // cadastros novos
+		"RiskRegister.jsx" // pede para escolher de novo
+	].sort());
+});
