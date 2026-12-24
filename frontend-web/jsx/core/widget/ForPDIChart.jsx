@@ -66,6 +66,7 @@ export default React.createClass({
 				</div> : undefined}
 				<div>
 					<Chart
+					 chartVersion="52"
 					 chartType= {this.props.chartType}
 					 data={this.props.data}
 					 options={this.props.options}

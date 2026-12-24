@@ -58,7 +58,7 @@ export default React.createClass({
         </div>
          {!this.state.hide ?
           <div className="performance-strategic-graph">
-             <Chart chartType="ColumnChart" data={this.state.data} options={this.state.options} graph_id="ColumnChart-PerformanceIndicators"  width={"100%"} height={"400px"} />
+             <Chart chartVersion="52" chartType="ColumnChart" data={this.state.data} options={this.state.options} graph_id="ColumnChart-PerformanceIndicators"  width={"100%"} height={"400px"} />
           </div>
         :""}
     </div>);

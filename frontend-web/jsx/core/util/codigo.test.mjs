@@ -153,3 +153,10 @@ test("toda lista com pessoas, cidades ou temas mantém o valor gravado", () => {
 		"RiskRegister.jsx" // pede para escolher de novo
 	].sort());
 });
+
+/** Sem a versão, o Google entregaria sempre a mais nova, sem que ninguém a conferisse antes. */
+test("os gráficos do Google usam uma versão fixa", () => {
+	const usos = arquivos.map((arquivo) => readFileSync(arquivo, "utf8")).join("\n").match(/<Chart\b[^>]*>/g);
+	assert.equal(usos.length, 2);
+	assert.deepEqual(usos.filter((uso) => !/chartVersion="52"/.test(uso)), []);
+});
