@@ -1,6 +1,7 @@
 package org.forpdi.core.user.auth;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -93,25 +94,57 @@ public class UserSessionTest {
 				cenario.executarBS(UserBS.class).retrieveAccessLevel(bia));
 	}
 
-	@Test
-	public void loginTrocaOIdDaSessaoELogoutRevogaOToken() {
+	private void entrar() {
 		User gravada = cenario.dao().exists(ana.getId(), User.class);
 		gravada.setPassword(PasswordHasher.hash("senha-forte"));
 		cenario.dao().persist(gravada);
-
 		cenario.em(dominioA).anonimo();
 		Resposta resposta = cenario.executar(UserController.class, "login", "ana@a.edu.br", "senha-forte");
 		assertTrue(resposta.toString(), resposta.sucesso());
+		assertFalse("O token não aparece na resposta", resposta.dados().getAsJsonObject().has("token"));
+	}
+
+	@Test
+	public void loginTrocaOIdDaSessaoELogoutRevogaOToken() {
+		entrar();
 		Mockito.verify(cenario.request()).changeSessionId();
-		String token = resposta.dados().getAsJsonObject().get("token").getAsString();
-		assertEquals(cenario.login().getTokenDigest(), SecureTokens.digest(token));
+		String resumo = cenario.login().getTokenDigest();
 		assertEquals(200, abrirUsuario());
 
 		assertTrue(cenario.executar(UserController.class, "logoutAjax").sucesso());
-		assertNull(cenario.executarBS(UserBS.class).retrieveValidToken(SecureTokens.digest(token)));
+		assertTrue(cenario.atributosDoCookie(), cenario.atributosDoCookie().contains("Max-Age=0"));
+		assertNull(cenario.executarBS(UserBS.class).retrieveValidToken(resumo));
 		assertEquals(401, abrirUsuario());
+	}
 
-		cenario.cabecalho("Authorization", token);
+	@Test
+	public void cookieDeAcessoEhProtegidoERestauraASessao() {
+		entrar();
+		for (String atributo : new String[] { "; HttpOnly", "; Secure", "; SameSite=Strict", "; Path=/plataforma-for" }) {
+			assertTrue(cenario.atributosDoCookie(), cenario.atributosDoCookie().contains(atributo));
+		}
+		String resumo = cenario.login().getTokenDigest();
+
+		cenario.sessaoExpirada();
+		assertEquals(200, abrirUsuario());
+		Mockito.verify(cenario.request()).changeSessionId();
+		assertEquals(resumo, cenario.login().getTokenDigest());
+
+		cenario.sessaoExpirada().em(dominioB);
+		assertEquals("O cookie não vale em outra instituição", 401, abrirUsuario());
+
+		cenario.anonimo().em(dominioA);
 		assertEquals(400, cenario.executar(UserController.class, "fetchSession").status());
+	}
+
+	@Test
+	public void cookieSoDeixaDeExigirHttpsPorConfiguracao() {
+		assertTrue(AccessCookie.isSecure());
+		System.setProperty("session.cookie.secure", "false");
+		try {
+			assertFalse(AccessCookie.isSecure());
+		} finally {
+			System.clearProperty("session.cookie.secure");
+		}
 	}
 }

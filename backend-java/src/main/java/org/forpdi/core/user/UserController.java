@@ -535,30 +535,17 @@ public class UserController extends AbstractController {
 	 * @param void
 	 * @return Sessão criada.
 	 */
+	/**
+	 * Retorna os dados da sessão atual, restaurada pelo cookie de acesso se necessário.
+	 */
 	@Get("/api/user/session")
 	@NoCache
 	@PublicAccess
 	public void fetchSession() {
-		try {
-			if (this.userSession.isLogged()) {
-				this.success(new SessionInfo(this.userSession));
-			} else {
-				String auth = this.request.getHeader("Authorization");
-				if (GeneralUtils.isEmpty(auth)) {
-					this.fail("Not logged in.");
-				} else {
-					UserAccessToken token = this.bs.retrieveValidToken(SecureTokens.digest(auth));
-					if (token == null) {
-						this.fail("Invalid token.");
-					} else {
-						this.userSession.login(token);
-						this.success(new SessionInfo(this.userSession));
-					}
-				}
-			}
-		} catch (Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+		if (this.userSession.isLogged()) {
+			this.success(new SessionInfo(this.userSession));
+		} else {
+			this.fail("Não há usuário autenticado.");
 		}
 	}
 

@@ -21,6 +21,7 @@ import javax.enterprise.inject.spi.CDIProvider;
 import javax.inject.Inject;
 import javax.servlet.ServletContext;
 import javax.servlet.ServletOutputStream;
+import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -83,6 +84,8 @@ public class Cenario extends BancoDeTeste {
 	private final Map<Class<?>, Object> fixos = new HashMap<>();
 	private final Map<String, String> cabecalhos = new HashMap<>();
 	private final Map<String, String> parametros = new HashMap<>();
+	private final Map<String, String> cookies = new HashMap<>();
+	private String atributosDoCookie;
 	private Map<Class<?>, Object> escopo = new HashMap<>();
 	private TenantAwareDAO daoRestrito;
 	private LoginState login;
@@ -158,7 +161,14 @@ public class Cenario extends BancoDeTeste {
 		return this.cabecalho("Host", domain == null ? "desconhecido" : domain.getHost());
 	}
 
+	/** Navegador novo: sem sessão e sem cookies. */
 	public Cenario anonimo() {
+		this.cookies.clear();
+		return this.sessaoExpirada();
+	}
+
+	/** O servidor descartou a sessão HTTP, mas o navegador continua com os cookies. */
+	public Cenario sessaoExpirada() {
 		this.login = new LoginState();
 		return this;
 	}
@@ -444,6 +454,8 @@ public class Cenario extends BancoDeTeste {
 		Mockito.when(this.request.getServletContext()).thenReturn(contexto);
 		Mockito.when(this.request.getHeader(Mockito.anyString()))
 				.thenAnswer(chamada -> this.cabecalhos.get(chamada.<String>getArgument(0)));
+		Mockito.when(this.request.getContextPath()).thenReturn("/plataforma-for");
+		Mockito.when(this.request.getCookies()).thenAnswer(chamada -> this.cookiesDoNavegador());
 
 		this.response = Mockito.mock(HttpServletResponse.class);
 		try {
@@ -454,6 +466,12 @@ public class Cenario extends BancoDeTeste {
 		}
 		Mockito.doAnswer(chamada -> this.status = chamada.<Integer>getArgument(0)).when(this.response)
 				.setStatus(Mockito.anyInt());
+		Mockito.doAnswer(chamada -> {
+			String[] partes = chamada.<String>getArgument(1).split(";")[0].split("=", 2);
+			this.cookies.put(partes[0], partes[1]);
+			this.atributosDoCookie = chamada.getArgument(1);
+			return null;
+		}).when(this.response).addHeader(Mockito.eq("Set-Cookie"), Mockito.anyString());
 
 		Result result = Mockito.mock(Result.class, Mockito.RETURNS_DEEP_STUBS);
 		Mockito.doAnswer(chamada -> this.status = 404).when(result).notFound();
@@ -462,6 +480,19 @@ public class Cenario extends BancoDeTeste {
 		this.escopo.put(HttpServletRequest.class, this.request);
 		this.escopo.put(HttpServletResponse.class, this.response);
 		this.escopo.put(Result.class, result);
+	}
+
+	private Cookie[] cookiesDoNavegador() {
+		List<Cookie> recebidos = new ArrayList<>();
+		for (Map.Entry<String, String> cookie : this.cookies.entrySet()) {
+			recebidos.add(new Cookie(cookie.getKey(), cookie.getValue()));
+		}
+		return recebidos.toArray(new Cookie[0]);
+	}
+
+	/** Cabeçalho Set-Cookie mais recente. */
+	public String atributosDoCookie() {
+		return this.atributosDoCookie;
 	}
 
 	private JSONSerialization serializacao() {

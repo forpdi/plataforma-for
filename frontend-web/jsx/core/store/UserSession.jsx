@@ -48,12 +48,9 @@ var UserSession = Backbone.Model.extend({
 	},
 	initialize() {
 		this.dispatchToken = this.$dispatcher.register(this.dispatchCallback.bind(this));
-		if (localStorage.token && (localStorage.token != "")) {
-			$.ajaxSetup({
-				headers: {
-					"Authorization": localStorage.token
-				}
-			});
+		// O token fica em um cookie que o JavaScript não lê. Aqui só se guarda que houve um login.
+		localStorage.removeItem("token");
+		if (localStorage.userId) {
 			this.set({loading: true});
 			this.refreshStatus(true);
 		} else {
@@ -75,11 +72,9 @@ var UserSession = Backbone.Model.extend({
 	},
 
 	clearStorage() {
-		localStorage.removeItem("token");
 		localStorage.removeItem("userId");
 	},
-	putStorage(token, userId) {
-		localStorage.token = token;
+	putStorage(userId) {
 		localStorage.userId = userId;
 	},
 
@@ -165,12 +160,7 @@ var UserSession = Backbone.Model.extend({
 				processData: false,
 				success(data, status, opts) {
 					if (data.success) {
-						$.ajaxSetup({
-							headers: {
-								"Authorization": data.data.token
-							}
-						});
-						me.putStorage(data.data.token, data.data.user.id);
+						me.putStorage(data.data.user.id);
 						me.set({
 							"logged": true,
 							"user": data.data.user,
@@ -196,11 +186,6 @@ var UserSession = Backbone.Model.extend({
 			dataType: 'json',
 			success(data, status, opts) {
 				me.set({logged: false, user: null});
-				$.ajaxSetup({
-					headers: {
-						"Authorization": null
-					}
-				});
 				me.clearStorage();
 				me.trigger("logout");
 				if (reloadPage) {

@@ -16,7 +16,6 @@ public class SessionInfo implements Serializable {
 	private static final long serialVersionUID = 1L;
 	
 	private UserProfile user;
-	private String token;
 	private long ttl;
 	private List<String> permissions;
 	private int accessLevel;
@@ -24,7 +23,6 @@ public class SessionInfo implements Serializable {
 	public SessionInfo(UserSession session) {
 		UserAccessToken accessToken = session.getToken();
 		this.user = UserProfile.full(accessToken.getUser(), null);
-		this.token = accessToken.getRawToken();
 		this.ttl = accessToken.getExpiration().getTime() - System.currentTimeMillis();
 		this.permissions = session.getPermissions();
 		this.accessLevel = session.getAccessLevel();
@@ -36,12 +34,6 @@ public class SessionInfo implements Serializable {
 	}
 	public void setUser(UserProfile user) {
 		this.user = user;
-	}
-	public String getToken() {
-		return token;
-	}
-	public void setToken(String token) {
-		this.token = token;
 	}
 	public long getTtl() {
 		return ttl;

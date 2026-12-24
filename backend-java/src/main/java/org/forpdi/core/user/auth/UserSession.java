@@ -7,6 +7,7 @@ import java.util.List;
 import javax.enterprise.context.RequestScoped;
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
@@ -27,6 +28,7 @@ public class UserSession {
 	@Inject private LoginState state;
 	@Inject private UserBS bs;
 	@Inject private HttpServletRequest request;
+	@Inject private HttpServletResponse response;
 
 	private boolean loaded = false;
 	private UserAccessToken accessToken;
@@ -34,15 +36,16 @@ public class UserSession {
 	private int accessLevel = AccessLevels.NONE.getLevel();
 
 	public void login(UserAccessToken token) {
-		// Troca o id da sessão HTTP para impedir a fixação de sessão.
+		this.bind(token.getToken());
+		AccessCookie.write(this.request, this.response, token);
+		this.reset();
+	}
+
+	/** Associa o token à sessão HTTP, com um id novo para impedir a fixação de sessão. */
+	private void bind(String digest) {
 		this.request.getSession();
 		this.request.changeSessionId();
-		this.state.setTokenDigest(token.getToken());
-		this.reset();
-		this.load();
-		if (this.accessToken != null) {
-			this.accessToken = token;
-		}
+		this.state.setTokenDigest(digest);
 	}
 
 	public void logout() {
@@ -51,6 +54,7 @@ public class UserSession {
 			this.bs.revokeToken(digest);
 			this.state.setTokenDigest(null);
 		}
+		AccessCookie.clear(this.request, this.response);
 		this.reset();
 	}
 
@@ -67,10 +71,7 @@ public class UserSession {
 		}
 		this.loaded = true;
 		String digest = this.state.getTokenDigest();
-		if (digest == null) {
-			return;
-		}
-		UserAccessToken token = this.bs.retrieveValidToken(digest);
+		UserAccessToken token = digest == null ? this.restore() : this.bs.retrieveValidToken(digest);
 		if (token == null) {
 			this.state.setTokenDigest(null);
 			return;
@@ -85,6 +86,17 @@ public class UserSession {
 		for (UserPermission permission : this.bs.retrievePermissions(token.getUser())) {
 			this.permissions.add(permission.getPermission());
 		}
+	}
+
+	/** A sessão HTTP expirou, mas o navegador ainda tem o cookie de acesso. */
+	private UserAccessToken restore() {
+		String rawToken = AccessCookie.read(this.request);
+		UserAccessToken token = rawToken == null ? null
+				: this.bs.retrieveValidToken(SecureTokens.digest(rawToken));
+		if (token != null) {
+			this.bind(token.getToken());
+		}
+		return token;
 	}
 
 	public boolean isLogged() {
