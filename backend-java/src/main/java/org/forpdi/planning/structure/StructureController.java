@@ -678,30 +678,33 @@ public class StructureController extends AbstractController {
 			StructureLevelInstance existentLevelInstance = this.bs.retrieveLevelInstance(levelInstance.getId());
 			if (existentLevelInstance == null) {
 				this.fail("Estrutura incorreta!");
+				return;
 			} else {
 				StructureLevelInstance indicator = this.bs.isAggregating(existentLevelInstance);
 				if (indicator != null) {
 					this.fail("Não pode ser excluído, está agregado ao indicador " + indicator.getName() + ".");
 					return;
 				}
-				for (Budget budget : this.budgetBS.listBudgetByLevelInstance(existentLevelInstance)) {
-					this.budgetBS.remove(budget);
-				}
-				existentLevelInstance.setDeleted(true);
-				this.bs.persist(existentLevelInstance);
-				this.bs.updateLevelValues(existentLevelInstance);
-
-				PaginatedList<FavoriteLevelInstance> favorites = this.bs
-						.listFavoriteByLevelInstance(existentLevelInstance);
-				for (FavoriteLevelInstance favorite : favorites.getList()) {
-					favorite.setDeleted(true);
-					this.bs.persist(favorite);
-				}
+				this.deleteLevel(existentLevelInstance);
 			}
 			this.success(existentLevelInstance);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+		}
+	}
+
+	/** Exclui o nível, devolve os orçamentos ao saldo, atualiza o desempenho e remove os favoritos. */
+	private void deleteLevel(StructureLevelInstance levelInstance) {
+		for (Budget budget : this.budgetBS.listBudgetByLevelInstance(levelInstance)) {
+			this.budgetBS.remove(budget);
+		}
+		levelInstance.setDeleted(true);
+		this.bs.persist(levelInstance);
+		this.bs.updateLevelValues(levelInstance);
+		for (FavoriteLevelInstance favorite : this.bs.listFavoriteByLevelInstance(levelInstance).getList()) {
+			favorite.setDeleted(true);
+			this.bs.persist(favorite);
 		}
 	}
 
@@ -1227,21 +1230,17 @@ public class StructureController extends AbstractController {
 	public void deleteManyGoals(PaginatedList<Double> list) {
 
 		try {
-			for (int i = 0; i < list.getTotal(); i++) {
-				Long id = list.getList().get(i).longValue();
-				StructureLevelInstance goal = this.bs.retrieveLevelInstance(id);
-				if (goal == null) {
-					this.fail("Meta com id " + id + " inválido.");
+			List<StructureLevelInstance> goals = new ArrayList<>();
+			for (Double id : list.getList()) {
+				StructureLevelInstance goal = this.bs.retrieveLevelInstance(id.longValue());
+				if (goal == null || !goal.getLevel().isGoal()) {
+					this.fail("Meta com id " + id.longValue() + " inválido.");
 					return;
 				}
-				goal.setDeleted(true);
-				this.bs.persist(goal);
-
-				PaginatedList<FavoriteLevelInstance> favorites = this.bs.listFavoriteByLevelInstance(goal);
-				for (FavoriteLevelInstance favorite : favorites.getList()) {
-					favorite.setDeleted(true);
-					this.bs.persist(favorite);
-				}
+				goals.add(goal);
+			}
+			for (StructureLevelInstance goal : goals) {
+				this.deleteLevel(goal);
 			}
 			this.success(list);
 		} catch (Throwable ex) {

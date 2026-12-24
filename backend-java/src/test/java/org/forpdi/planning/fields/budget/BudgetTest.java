@@ -8,6 +8,7 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.planning.fields.FieldsController;
 import org.forpdi.planning.structure.StructureController;
+import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
@@ -117,5 +118,22 @@ public class BudgetTest {
 		cenario.executar(StructureController.class, "deleteLevelAttributesInstance", pedido);
 		assertSaldo(1000, 0, elemento);
 		assertTrue(cenario.dao().exists(nivel.getId(), StructureLevelInstance.class).isDeleted());
+	}
+
+	@Test
+	public void excluirVariasMetasDevolveOSaldoESoAceitaMetas() {
+		Long elemento = elemento("elemento", "1000");
+		criado(elemento, "100");
+		String json = "{\"list\":{\"list\":[" + nivel.getId() + "],\"total\":1}}";
+		assertEquals("O nível não é uma meta", 400,
+				cenario.enviarJson(StructureController.class, "deleteManyGoals", json).status());
+		assertSaldo(900, 1, elemento);
+
+		StructureLevel tipo = cenario.dao().exists(nivel.getLevel().getId(), StructureLevel.class);
+		tipo.setGoal(true);
+		cenario.dao().persist(tipo);
+		Resposta resposta = cenario.enviarJson(StructureController.class, "deleteManyGoals", json);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertSaldo(1000, 0, elemento);
 	}
 }
