@@ -1,0 +1,109 @@
+package org.forpdi.system;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.forpdi.core.company.BackupAndRestoreController;
+import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyDomain;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.forpdi.testes.Resposta;
+import org.forrisco.core.process.Process;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.mockito.Mockito;
+
+import br.com.caelum.vraptor.observer.upload.UploadedFile;
+
+public class ArchiveBSTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+	@Rule
+	public TemporaryFolder pasta = new TemporaryFolder();
+
+	private Company a;
+	private CompanyDomain dominioA;
+	private CompanyDomain dominioB;
+	private User ana;
+	private User bia;
+
+	@Before
+	public void preparar() {
+		System.setProperty("store.files", pasta.getRoot().getPath() + "/privado");
+		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", pasta.getRoot().getPath());
+		a = cenario.instituicao("A");
+		Company b = cenario.instituicao("B");
+		dominioA = cenario.dominio(a, "a.edu.br");
+		dominioB = cenario.dominio(b, "b.edu.br");
+		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		bia = cenario.membro("bia@b.edu.br", b, AccessLevels.COLABORATOR);
+	}
+
+	@After
+	public void limpar() {
+		System.clearProperty("store.files");
+	}
+
+	private Resposta enviar(String nome, String conteudo) {
+		UploadedFile arquivo = Mockito.mock(UploadedFile.class);
+		Mockito.when(arquivo.getFileName()).thenReturn(nome);
+		Mockito.when(arquivo.getFile()).thenReturn(new ByteArrayInputStream(conteudo.getBytes(StandardCharsets.UTF_8)));
+		return cenario.executar(BackupAndRestoreController.class, "uploadFile", arquivo);
+	}
+
+	private int baixar(Long id) {
+		return cenario.executar(BackupAndRestoreController.class, "readFile", id).status();
+	}
+
+	@Test
+	public void anexoSoEhEntregueParaAInstituicaoDona() {
+		assertEquals(401, enviar("ata.txt", "x").status());
+
+		cenario.em(dominioA).como(ana);
+		Resposta resposta = enviar("ata.txt", "da instituição A");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertFalse(resposta.corpo(), resposta.corpo().contains("storedName"));
+		Long id = resposta.dados().getAsJsonObject().get("id").getAsLong();
+		assertEquals(200, baixar(id));
+
+		cenario.em(dominioB).como(bia);
+		assertEquals(404, baixar(id));
+		Resposta mesmoNome = enviar("ata.txt", "da instituição B");
+		assertFalse("Nomes iguais não compartilham o arquivo",
+				id.equals(mesmoNome.dados().getAsJsonObject().get("id").getAsLong()));
+	}
+
+	@Test
+	public void recusaTiposNaoPermitidos() {
+		cenario.em(dominioA).como(ana);
+		assertEquals(400, enviar("pagina.html", "<script>").status());
+	}
+
+	@Test
+	public void anexoAntigoSoEhEntregueParaQuemOUtiliza() throws Exception {
+		Files.write(new File(pasta.getRoot(), "antigo.pdf").toPath(), new byte[] { 1 });
+		Archive antigo = new Archive();
+		antigo.setName("antigo.pdf");
+		cenario.salvar(antigo);
+		Process processo = new Massa(cenario, a, ana).com("Process.file", antigo).um(Process.class);
+		assertEquals(antigo.getId(), processo.getFile().getId());
+
+		cenario.em(dominioB).como(bia);
+		assertEquals(404, baixar(antigo.getId()));
+		cenario.em(dominioA).como(ana);
+		assertEquals(200, baixar(antigo.getId()));
+	}
+}

@@ -2,7 +2,8 @@ package org.forpdi.core.company;
 
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.net.URLEncoder;
+import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -11,7 +12,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.io.FileUtils;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
@@ -19,8 +19,8 @@ import org.forpdi.core.user.authz.permission.ExportDataPermission;
 import org.forpdi.core.user.authz.permission.RestoreDataPermission;
 import org.forpdi.core.utils.Util;
 import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 
-import com.controladora.base.Controladora;
 
 import br.com.caelum.vraptor.Controller;
 import br.com.caelum.vraptor.Get;
@@ -34,6 +34,7 @@ import br.com.caelum.vraptor.observer.upload.UploadedFile;
 public class BackupAndRestoreController extends AbstractController  {
 
 	@Inject private BackupAndRestoreHelper dbbackup;
+	@Inject private ArchiveBS archiveBS;
 	@Inject @Current private CompanyDomain domain;
 	@Inject
 	private HttpServletRequest request;
@@ -182,34 +183,25 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * @param void.
 	 * @return String Url do novo link do arquivo.
 	 */
+	/**
+	 * Recebe um anexo da instituição atual.
+	 */
 	@Post("api/file/uploadlocal")
 	@NoCache
-	@UploadSizeLimit(fileSizeLimit=5 * 1024 * 1024)
+	@UploadSizeLimit(fileSizeLimit = ArchiveBS.MAX_FILE_SIZE, sizeLimit = ArchiveBS.MAX_FILE_SIZE + 64 * 1024)
 	@Permissioned
-	public void  uploadFile(UploadedFile file) {
+	public void uploadFile(UploadedFile file) {
 		try {
-			if (file == null){
-				this.fail("upload falhou");
+			if (file == null) {
+				this.fail("Nenhum arquivo foi enviado.");
 				return;
 			}
-
-			Archive archive =this.dbbackup.listFilebyName(file.getFileName());
-			if(archive != null){
-				this.success(archive);
-				return;
-			}
-
-			archive = new Archive();
-			archive.setName(file.getFileName());
-			File targetFile = new File(this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator+archive.getName());
-			FileUtils.copyInputStreamToFile(file.getFile(), targetFile);
-
-			this.dbbackup.persist(archive);
-			this.success(archive);
-
+			this.success(this.archiveBS.store(file));
+		} catch (IllegalArgumentException ex) {
+			this.fail(ex.getMessage());
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			 this.fail(ex.getMessage());
+			LOGGER.error("Erro ao gravar o anexo.", ex);
+			this.fail("Não foi possível gravar o arquivo.");
 		}
 	}
 
@@ -219,38 +211,31 @@ public class BackupAndRestoreController extends AbstractController  {
 	 * @param Id do arquivo.
 	 * 
 	 */
+	/**
+	 * Entrega um anexo da instituição atual, sempre como download.
+	 */
 	@Get("api/file/{id}")
 	@NoCache
 	@Permissioned
 	public void readFile(@NotNull Long id) {
-		
-		Archive file =this.dbbackup.exists(id, Archive.class);
-		
-		if(file ==null){
-			this.fail("(No such file or directory)");
-			return;
-		}
-		LOGGER.error("arquivo: "+ this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator +file.getName());
-		
-		try{
-			File initialFile = new File(this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator+file.getName());
-			
-			byte[] bytes = new byte[(int)initialFile.length()];
-			
-			if(initialFile.exists()){
-				FileInputStream fis = new FileInputStream(initialFile);
-				fis.read(bytes);
-				fis.close();
-				response.getOutputStream().write(bytes);
-				response.getOutputStream().close();
-				this.result.nothing();
-			}else {
-				this.fail("(No such file or directory):"+this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator+file.getName() );
-				this.fail("arquivo: "+this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator+file.getName());
+		try {
+			Archive archive = this.archiveBS.retrieve(id);
+			File content = archive == null ? null : this.archiveBS.fileOf(archive);
+			if (content == null || !content.isFile()) {
+				this.result.notFound();
+				return;
 			}
+			String name = URLEncoder.encode(archive.getName(), "UTF-8").replace("+", "%20");
+			this.response.setContentType("application/octet-stream");
+			this.response.setHeader("X-Content-Type-Options", "nosniff");
+			this.response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + name);
+			this.response.setHeader("Content-Length", String.valueOf(content.length()));
+			Files.copy(content.toPath(), this.response.getOutputStream());
+			this.response.getOutputStream().close();
+			this.result.nothing();
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail("(No such file or directory): "+this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE)+File.separator+file.getName() );
+			LOGGER.error("Erro ao ler o anexo.", ex);
+			this.fail("Não foi possível abrir o arquivo.");
 		}
 	}
 

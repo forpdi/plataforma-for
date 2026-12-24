@@ -20,6 +20,7 @@ import javax.enterprise.inject.spi.CDI;
 import javax.enterprise.inject.spi.CDIProvider;
 import javax.inject.Inject;
 import javax.servlet.ServletContext;
+import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -413,6 +414,7 @@ public class Cenario extends BancoDeTeste {
 		this.response = Mockito.mock(HttpServletResponse.class);
 		try {
 			Mockito.when(this.response.getWriter()).thenReturn(new PrintWriter(this.corpo));
+			Mockito.when(this.response.getOutputStream()).thenReturn(Mockito.mock(ServletOutputStream.class));
 		} catch (java.io.IOException ex) {
 			throw new AssertionError(ex);
 		}

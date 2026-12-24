@@ -16,6 +16,8 @@ import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
 import org.forpdi.core.utils.Consts;
+import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 import org.forrisco.core.plan.PlanRisk;
 import org.forrisco.core.process.permissions.ManageProcessPermission;
 import org.forrisco.core.unit.Unit;
@@ -38,6 +40,7 @@ public class ProcessController extends AbstractController{
 
 	@Inject @Current private CompanyDomain domain;
 	@Inject private ProcessBS processBS;
+	@Inject private ArchiveBS archiveBS;
 	@Inject private RiskBS riskBS;
 	@Inject private NotificationBS notificationBS;
 	
@@ -64,6 +67,9 @@ public class ProcessController extends AbstractController{
 			}
 			if(this.domain == null) {
 				this.fail("Instituição não definida");
+				return;
+			}
+			if (!this.resolveFile(process)) {
 				return;
 			}
 			process.setCompany(this.domain.getCompany());
@@ -217,6 +223,9 @@ public class ProcessController extends AbstractController{
 				this.fail("Processo não encontrado.");
 				return;
 			}
+			if (!this.resolveFile(process)) {
+				return;
+			}
 			List<ProcessUnit> processUnitsExistent = this.processBS.getProcessUnitsByProcess(process);
 			List<Unit> relatedUnits = process.getRelatedUnits();
 			List<ProcessUnit> newProcessUnits = new LinkedList<>();
@@ -302,6 +311,20 @@ public class ProcessController extends AbstractController{
 	
 	
 	
+	/** Troca o anexo recebido no JSON pelo registro gravado, se ele for da instituição atual. */
+	private boolean resolveFile(Process process) {
+		if (process.getFile() == null) {
+			return true;
+		}
+		Archive archive = this.archiveBS.retrieve(process.getFile().getId());
+		if (archive == null) {
+			this.fail("O arquivo anexado não foi encontrado.");
+			return false;
+		}
+		process.setFile(archive);
+		return true;
+	}
+
 	/**
 	 * Envia email de notificação de nova unidade relacionado a um processo
 	 *	@Param Unit relatedUnit
