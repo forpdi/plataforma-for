@@ -700,6 +700,11 @@ public class StructureController extends AbstractController {
 					this.fail("Não pode ser excluído, está agregado ao indicador " + indicator.getName() + ".");
 					return;
 				}
+				if (!this.bs.retrieveLevelInstanceSons(existentLevelInstance.getId()).isEmpty()) {
+					// A tela não oferece a exclusão, mas pode estar desatualizada. Os níveis de baixo ficariam soltos.
+					this.fail("Não pode ser excluído, porque há outros níveis abaixo dele. Exclua-os antes.");
+					return;
+				}
 				this.deleteLevel(existentLevelInstance);
 			}
 			this.success(existentLevelInstance);

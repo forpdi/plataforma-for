@@ -549,6 +549,10 @@ public class DashboardBS extends HibernateBusiness {
 
 	}
 
+	private StructureLevelInstance parentOf(StructureLevelInstance level) {
+		return level == null || level.getParent() == null ? null : this.sbs.retrieveLevelInstance(level.getParent());
+	}
+
 	/**
 	 * Listar todas as metas pertencentes a um indicador.
 	 * 
@@ -616,19 +620,19 @@ public class DashboardBS extends HibernateBusiness {
 
 		ArrayList<GoalsInfoTable> goalsInfoTable = new ArrayList<GoalsInfoTable>();
 		for (StructureLevelInstance s : levelInstances) {
+			StructureLevelInstance indicator = this.parentOf(s);
+			StructureLevelInstance objective = this.parentOf(indicator);
+			StructureLevelInstance strategicAxis = this.parentOf(objective);
+			if (indicator == null) {
+				continue; // nas versões anteriores, o indicador podia ser excluído sem as metas dele
+			}
 			List<Attribute> attributeList = this.sbs.retrieveLevelAttributes(s.getLevel());
 			attributeList = this.sbs.setAttributesInstances(s, attributeList);
 			s.getLevel().setAttributes(attributeList);
 			GoalsInfoTable goalAux = new GoalsInfoTable();
-
-			StructureLevelInstance indicator = this.sbs.retrieveLevelInstance(s.getParent());
 			goalAux.setIndicatorName(indicator.getName());
-
-			StructureLevelInstance objective = this.sbs.retrieveLevelInstance(indicator.getParent());
-			goalAux.setObjectiveName(objective.getName());
-
-			StructureLevelInstance strategicAxis = this.sbs.retrieveLevelInstance(objective.getParent());
-			goalAux.setStrategicAxisName(strategicAxis.getName());
+			goalAux.setObjectiveName(objective == null ? "" : objective.getName());
+			goalAux.setStrategicAxisName(strategicAxis == null ? "" : strategicAxis.getName());
 
 			goalAux.setGoalName(s.getName());
 			for (AttributeInstance a : this.sbs.listAttributeInstanceByLevel(s, false)) {

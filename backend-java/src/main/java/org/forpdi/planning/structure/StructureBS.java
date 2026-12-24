@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1117,7 +1118,11 @@ public class StructureBS extends HibernateBusiness {
 			Map<Long, Long> map = new HashMap<>(); // map para referenciar qual
 													// level original o
 													// duplicado representa
+			levels.sort(Comparator.comparing(instance -> instance.getLevel().getSequence()));
 			for (StructureLevelInstance instance : levels) {
+				if (instance.getParent() != null && !map.containsKey(instance.getParent())) {
+					continue; // nas versões anteriores, o nível de cima podia ser excluído, e este não aparece mais nas telas
+				}
 				StructureLevelInstance instanceClone = new StructureLevelInstance();
 				instanceClone.setLevel(instance.getLevel());
 				instanceClone.setName(instance.getName());
