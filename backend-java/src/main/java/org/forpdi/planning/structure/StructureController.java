@@ -525,8 +525,16 @@ public class StructureController extends AbstractController {
 						this.fail("Atributo incorreto!");
 						return;
 					}
+					this.bs.valueStringToValueType(attribute, sent.getAttributeInstance().getValue()); // recusa antes de gravar o que for inválido
 				}
 				boolean canManage = this.policy.canManage();
+				if (canManage ? levelInstance.isAggregate() : existentLevelInstance.isAggregate()) {
+					StructureLevelInstance indicator = this.bs.isAggregating(existentLevelInstance);
+					if (indicator != null) {
+						this.fail("Esse indicador já está agregado ao indicador " + indicator.getName() + ".");
+						return;
+					}
+				}
 				if (canManage && levelInstance.isAggregate()) {
 					this.bs.requireOtherIndicators(existentLevelInstance, levelInstance.getIndicatorList());
 				}
@@ -589,13 +597,6 @@ public class StructureController extends AbstractController {
 				if (canManage) {
 					existentLevelInstance.setAggregate(levelInstance.isAggregate());
 					existentLevelInstance.setCalculation(levelInstance.getCalculation());
-				}
-				if (existentLevelInstance.isAggregate()) {
-					StructureLevelInstance indicator = this.bs.isAggregating(existentLevelInstance);
-					if (indicator != null) {
-						this.fail("Esse indicador já está agregado ao indicador " + indicator.getName() + ".");
-						return;
-					}
 				}
 				this.bs.persist(existentLevelInstance);
 				attributes = this.bs.setAttributesInstances(existentLevelInstance, attributes);

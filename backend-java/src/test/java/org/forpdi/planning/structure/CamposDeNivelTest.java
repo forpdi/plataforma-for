@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.attribute.AggregateIndicator;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.attribute.types.NumberField;
@@ -109,6 +110,34 @@ public class CamposDeNivelTest {
 		assertTrue(resposta.toString(), resposta.sucesso());
 		for (String texto : textos) {
 			assertTrue(texto + " em " + resposta, resposta.corpo().contains(texto));
+		}
+	}
+
+	/** O pedido inteiro é conferido antes: uma recusa não pode deixar o nível gravado pela metade. */
+	@Test
+	public void umaRecusaNaoGravaPartesDoNivel() {
+		massa.com("AttributeInstance.value", "antigo");
+		AttributeInstance texto = massa.um(AttributeInstance.class);
+		StructureLevelInstance nivel = massa.um(StructureLevelInstance.class);
+		Attribute numero = massa.novo(Attribute.class);
+		numero.setType(NumberField.class.getCanonicalName());
+		cenario.salvar(numero);
+		StructureLevelInstance agregado = cenario.salvar(massa.novo(StructureLevelInstance.class));
+		AggregateIndicator componente = new AggregateIndicator();
+		componente.setIndicator(agregado);
+		componente.setAggregate(nivel);
+		componente.setPercentage(100.0);
+		cenario.salvar(componente);
+
+		for (boolean agregar : new boolean[] { false, true }) {
+			String json = String.format("{\"levelInstance\":{\"id\":%s,\"name\":\"Nome novo\",\"aggregate\":%s,\"indicatorList\":[],\"level\":"
+					+ "{\"id\":%s,\"attributes\":[{\"id\":%s,\"attributeInstance\":{\"value\":\"novo\"}},{\"id\":%s,\"attributeInstance\":{\"value\":\"%s\"}}]}}}",
+					nivel.getId(), agregar, nivel.getLevel().getId(), texto.getAttribute().getId(), numero.getId(), agregar ? "1" : "abc");
+			Resposta recusa = cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
+			assertEquals(recusa.toString(), 400, recusa.status());
+			cenario.novaRequisicao();
+			assertEquals("antigo", cenario.dao().exists(texto.getId(), AttributeInstance.class).getValue());
+			assertEquals(nivel.getName(), cenario.dao().exists(nivel.getId(), StructureLevelInstance.class).getName());
 		}
 	}
 
