@@ -1,4 +1,5 @@
 import S from "forpdi/jsx/core/util/string.js";
+import decodeText from "forpdi/jsx/core/util/decodeText.js";
 import React from "react";
 import {Link} from 'react-router';
 import _ from "underscore";
@@ -471,9 +472,9 @@ export default React.createClass({
 		      	var ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
 		      	if(ext == '.csv'){
 
-					reader.readAsText(file);
+					reader.readAsArrayBuffer(file);
 			      	reader.onload = function(event){
-				  		var fileArr = event.target.result.split('\n');
+				  		var fileArr = decodeText(event.target.result).split('\n');
 				  		var msg = Messages.get("label.userList");
 				  		function User() {
 			                var name;
