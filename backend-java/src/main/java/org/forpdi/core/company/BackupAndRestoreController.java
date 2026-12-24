@@ -76,6 +76,7 @@ public class BackupAndRestoreController extends AbstractController  {
 				return;
 			}
 
+			this.dbbackup.requireOwnPlans(planMacroIds); // antes de começar a enviar o arquivo
 			LOGGER.infof("Starting export company '%s'...", this.domain.getCompany().getName());
 			this.response.setHeader("Content-Disposition", String.format("attachment; filename=plans-%d-%s.fbk",
 					domain.getCompany().getId(), LocalDateTime.now().toString()));
@@ -84,8 +85,11 @@ public class BackupAndRestoreController extends AbstractController  {
 			this.dbbackup.export(this.domain.getCompany(), this.response.getOutputStream(), planMacroIds);
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
-			this.response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-			this.result.nothing();
+			if (this.response.isCommitted()) {
+				this.result.nothing();
+				return;
+			}
+			this.fail("Não foi possível exportar os planos.");
 		}
 	}
 

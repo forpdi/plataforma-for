@@ -101,6 +101,11 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	@Deprecated
 	protected BackupAndRestoreHelper() {}
 
+	/** Consultar um plano de outra instituição lança uma exceção. */
+	public void requireOwnPlans(List<Long> planMacroIds) {
+		this.planBS.listPlanMacrosByIds(planMacroIds);
+	}
+
 	/**
 	 * consulta o banco e salva as informações em um arquivo
 	 *

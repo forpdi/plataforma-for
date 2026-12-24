@@ -195,6 +195,20 @@ public class BackupAndRestoreTest {
 	}
 
 	@Test
+	public void planoDeOutraInstituicaoNaoGeraUmArquivoPelaMetade() throws Exception {
+		Long deA = new Massa(cenario, a, ana).um(PlanMacro.class).getId();
+		Long deB = new Massa(cenario, b, bia).um(PlanMacro.class).getId();
+		cenario.em(dominioA).como(ana);
+		Resposta resposta = cenario.executar(BackupAndRestoreController.class, "export", deA + "," + deB);
+		assertEquals(resposta.toString(), 400, resposta.status());
+		assertEquals(0, cenario.arquivoDaResposta().length);
+		cenario.violacoes().clear();
+		cenario.em(dominioA).como(ana);
+		cenario.executar(BackupAndRestoreController.class, "export", deA.toString());
+		assertTrue(new String(cenario.arquivoDaResposta(), StandardCharsets.ISO_8859_1).startsWith("PK"));
+	}
+
+	@Test
 	public void opcoesDeUmaColunaContinuamLigadasAEla() throws Exception {
 		Massa massa = new Massa(cenario, a, ana);
 		Long macro = massa.um(PlanMacro.class).getId();
