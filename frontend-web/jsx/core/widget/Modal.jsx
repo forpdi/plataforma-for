@@ -716,7 +716,7 @@ var Modal = {
 					}
 				}
 				else if (typeof onFailure == 'function') {
-					onFailure.call(me,opts.jqXHR.responseJSON);
+					onFailure.call(me, opts.jqXHR.responseJSON || {message: "Não foi possível enviar o arquivo."});
 				}
 			},
 			fail: function (evt,opts) {
@@ -727,7 +727,7 @@ var Modal = {
 					document.getElementById('upload-error-span').textContent =
 					"Tamanho máximo excedido, o tamanho máximo é "+maxSize/10e5 +"MB";
 				} else if (typeof onFailure == 'function') {
-	            	onFailure.call(me,opts.jqXHR.responseJSON);
+	            	onFailure.call(me, opts.jqXHR.responseJSON || {message: "Não foi possível enviar o arquivo."});
 				}
 			},
 			progressall: function (e, data) {
