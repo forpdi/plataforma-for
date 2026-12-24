@@ -65,6 +65,7 @@ public class BackupAndRestoreController extends AbstractController  {
 	}
 	
 	@Get("api/company/export-plans")
+	@Permissioned(value = AccessLevels.COMPANY_ADMIN, permissions = { ExportDataPermission.class })
 	public void export(String ids) {
 		try {
 			List<Long> planMacroIds = Util.stringListToLongList(ids);
