@@ -6,10 +6,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -781,11 +781,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			}
 
 			// O saldo do arquivo conta os orçamentos de todos os planos da origem, e não só os importados.
-			for (BudgetElement element : new LinkedHashSet<>(budgetElements.values())) {
-				if (!element.isDeleted()) {
-					BudgetBS.settle(session, element);
-				}
-			}
+			budgetElements.values().stream().distinct().sorted(Comparator.comparing(BudgetElement::getId))
+					.forEach(element -> BudgetBS.settle(session, element));
 
 			// Importando as instâncias de atributos
 			content = files.json(AttributeInstance.class);

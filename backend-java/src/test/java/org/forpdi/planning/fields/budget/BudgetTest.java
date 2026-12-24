@@ -14,6 +14,8 @@ import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.types.BudgetField;
 import org.forpdi.planning.fields.FieldsBS;
 import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.plan.PlanController;
+import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureController;
 import org.forpdi.planning.structure.StructureLevel;
@@ -239,12 +241,21 @@ public class BudgetTest {
 		assertSaldo(-50, 2, elemento);
 	}
 
-	/** As versões anteriores deixavam excluir o elemento usado pelas cópias de planos. */
+	/** As versões anteriores não contavam os orçamentos das cópias de planos e deixavam excluir o elemento deles. */
 	@Test
-	public void orcamentosDeUmElementoExcluidoPelasVersoesAnteriores() {
+	public void orcamentosNaoContadosPelasVersoesAnteriores() {
 		massa.com("Attribute.type", BudgetField.class.getCanonicalName()).um(Attribute.class);
 		Long elemento = elemento("Bolsas", "1000");
 		Long orcamento = criado(elemento, "300");
+		emOutraRequisicao(session -> {
+			session.get(BudgetElement.class, elemento).setBalanceAvailable(1000.0);
+			session.get(BudgetElement.class, elemento).setLinkedObjects(0L);
+		});
+		cenario.novaRequisicao();
+		assertEquals("Ainda tem orçamento", 400, cenario.executar(BudgetController.class, "deleteBdget", elemento).status());
+		assertTrue(atualizar(orcamento, elemento, 400.0, null).sucesso());
+		assertSaldo(600, 1, elemento);
+
 		emOutraRequisicao(session -> session.get(BudgetElement.class, elemento).setDeleted(true));
 		cenario.novaRequisicao();
 		StructureLevelInstance origem = cenario.dao().exists(nivel.getId(), StructureLevelInstance.class);
@@ -258,5 +269,22 @@ public class BudgetTest {
 	private Long ultimoOrcamento() {
 		cenario.novaRequisicao();
 		return (Long) cenario.dao().newCriteria(Budget.class).setProjection(Projections.max("id")).uniqueResult();
+	}
+
+	/** Copiar ou importar um PDI e depois excluí-lo não pode prender o saldo. */
+	@Test
+	public void excluirOPdiDevolveOSaldo() {
+		Long elemento = elemento("Bolsas", "1000");
+		criado(elemento, "600");
+		assertSaldo(400, 1, elemento);
+		User administrador = cenario.membro("admin@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		cenario.como(administrador);
+		assertTrue(cenario.executar(PlanController.class, "deleteMacro", massa.um(PlanMacro.class).getId()).sucesso());
+		assertSaldo(1000, 0, elemento);
+		cenario.como(administrador);
+		assertTrue(cenario.executar(BudgetController.class, "update", elemento, "Bolsas", 500.0).sucesso());
+		assertSaldo(500, 0, elemento);
+		cenario.como(administrador);
+		assertTrue(cenario.executar(BudgetController.class, "deleteBdget", elemento).sucesso());
 	}
 }

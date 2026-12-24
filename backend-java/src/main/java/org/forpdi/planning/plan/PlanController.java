@@ -23,6 +23,7 @@ import org.forpdi.core.user.authz.Permissioned;
 import org.forpdi.planning.attribute.AttributeInstance;
 import org.forpdi.planning.document.Document;
 import org.forpdi.planning.document.DocumentBS;
+import org.forpdi.planning.fields.budget.BudgetBS;
 import org.forpdi.planning.permissions.ManagePlanMacroPermission;
 import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.structure.Structure;
@@ -53,6 +54,8 @@ public class PlanController extends AbstractController {
 	private UserBS ubs;
 	@Inject
 	private DocumentBS dbs;
+	@Inject
+	private BudgetBS budgetBS;
 	@Inject
 	@Current
 	private CompanyDomain domain;
@@ -264,8 +267,11 @@ public class PlanController extends AbstractController {
 				this.result.notFound();
 				return;
 			}
-			existent.setDeleted(true);
-			this.bs.persist(existent);
+			this.transactions.run(() -> {
+				existent.setDeleted(true);
+				this.bs.persist(existent);
+				this.budgetBS.releasePlan(existent);
+			});
 			this.success();
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
