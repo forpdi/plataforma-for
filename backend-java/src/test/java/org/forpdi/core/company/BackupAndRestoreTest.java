@@ -39,6 +39,8 @@ import org.forpdi.planning.fields.table.TableStructure;
 import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
+import org.forpdi.planning.structure.StructureController;
+import com.google.gson.JsonArray;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.system.Archive;
 import org.forpdi.system.ArchiveBS;
@@ -290,6 +292,7 @@ public class BackupAndRestoreTest {
 		assertTrue(restaurar().sucesso());
 		assertEquals(Arrays.asList(ana.getId().toString(), carla.getId().toString(), null), responsaveisDoUltimoPlano());
 		assertEquals(carla.getId().toString(), ultimo(TableValues.class).getValue());
+		assertEquals(ana.getId().toString(), responsavelNaTela());
 
 		// Uma versão anterior só guarda um e-mail por nível, e não dá para saber de quem ele é.
 		byte[] antigo = saida.toByteArray();
@@ -416,6 +419,16 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(saida.toByteArray()).sucesso());
 		assertTrue(restaurar().sucesso());
 		assertEquals(Collections.singletonList(null), responsaveisDoUltimoPlano());
+	}
+
+	/** O primeiro responsável do último plano, como a rota da tela o devolve. */
+	private String responsavelNaTela() {
+		StructureLevelInstance nivel = ultimo(StructureLevelInstance.class);
+		cenario.em(dominioA).como(ana);
+		Resposta resposta = cenario.executar(StructureController.class, "retrieveLevelAttributes", nivel.getId());
+		assertTrue(resposta.toString(), resposta.sucesso());
+		JsonArray campos = resposta.dados().getAsJsonObject().getAsJsonObject("level").getAsJsonArray("attributes");
+		return campos.get(0).getAsJsonObject().getAsJsonObject("attributeInstance").get("value").getAsString();
 	}
 
 	private List<String> responsaveisDoUltimoPlano() {

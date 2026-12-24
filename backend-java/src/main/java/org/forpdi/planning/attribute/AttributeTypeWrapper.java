@@ -10,6 +10,14 @@ public interface AttributeTypeWrapper {
 	public Double toDatabaseNumerical(String viewValue);
 	public Date toDatabaseDate(String viewValue);
 
+	/** O valor gravado. O número só vale para os tipos numéricos: as importações o preenchiam também em outros. */
+	default String fromDatabase(String value, Double number, Date date) {
+		if (date != null) {
+			return this.fromDatabaseDate(date);
+		}
+		return number != null && this.isNumerical() ? this.fromDatabaseNumerical(number) : this.fromDatabase(value);
+	}
+
 	public boolean isNumerical();
 	public boolean isDate();
 	

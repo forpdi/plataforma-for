@@ -188,12 +188,7 @@ public class DocumentBS extends HibernateBusiness {
 		} else {
 			AttributeTypeWrapper attributeTypeWrapper = AttributeTypeFactory.getInstance().get(attr.getType())
 					.getWrapper();
-			if (attr.getValueAsDate() != null)
-				attr.setValue(attributeTypeWrapper.fromDatabaseDate(attr.getValueAsDate()));
-			else if (attr.getValueAsNumber() != null)
-				attr.setValue(attributeTypeWrapper.fromDatabaseNumerical(attr.getValueAsNumber()));
-			else
-				attr.setValue(attributeTypeWrapper.fromDatabase(attr.getValue()));
+			attr.setValue(attributeTypeWrapper.fromDatabase(attr.getValue(), attr.getValueAsNumber(), attr.getValueAsDate()));
 
 			// Carrega todos os planos de metas para exibicao no select box nos
 			// documentos
@@ -310,14 +305,8 @@ public class DocumentBS extends HibernateBusiness {
 			} else {
 				AttributeTypeWrapper attributeTypeWrapper = AttributeTypeFactory.getInstance()
 						.get(documentAttribute.getType()).getWrapper();
-				if (documentAttribute.getValueAsDate() != null)
-					documentAttribute
-							.setValue(attributeTypeWrapper.fromDatabaseDate(documentAttribute.getValueAsDate()));
-				else if (documentAttribute.getValueAsNumber() != null)
-					documentAttribute
-							.setValue(attributeTypeWrapper.fromDatabaseNumerical(documentAttribute.getValueAsNumber()));
-				else
-					documentAttribute.setValue(attributeTypeWrapper.fromDatabase(documentAttribute.getValue()));
+				documentAttribute.setValue(attributeTypeWrapper.fromDatabase(documentAttribute.getValue(),
+						documentAttribute.getValueAsNumber(), documentAttribute.getValueAsDate()));
 
 				// Carrega todos os planos de metas para exibicao no select box
 				// nos

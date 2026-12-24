@@ -698,14 +698,8 @@ public class StructureBS extends HibernateBusiness {
 				if (attributeInstance != null) {
 					AttributeTypeWrapper attributeTypeWrapper = AttributeTypeFactory.getInstance()
 							.get(attribute.getType()).getWrapper();
-					if (attributeInstance.getValueAsDate() != null)
-						attributeInstance
-								.setValue(attributeTypeWrapper.fromDatabaseDate(attributeInstance.getValueAsDate()));
-					else if (attributeInstance.getValueAsNumber() != null)
-						attributeInstance.setValue(
-								attributeTypeWrapper.fromDatabaseNumerical(attributeInstance.getValueAsNumber()));
-					else
-						attributeInstance.setValue(attributeTypeWrapper.fromDatabase(attributeInstance.getValue()));
+					attributeInstance.setValue(attributeTypeWrapper.fromDatabase(attributeInstance.getValue(),
+							attributeInstance.getValueAsNumber(), attributeInstance.getValueAsDate()));
 					attribute.setAttributeInstance(attributeInstance);
 				}
 			}

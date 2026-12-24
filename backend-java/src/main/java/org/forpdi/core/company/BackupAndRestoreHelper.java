@@ -597,7 +597,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					if (isResponsible(documentAttribute.getType())) {
 						final User user = responsibles.find(documentAttribute.getValue(), documentAttribute.getExportResponsibleMail());
 						documentAttribute.setValue(user == null ? null : user.getId().toString());
-						documentAttribute.setValueAsNumber(user == null ? null : user.getId().doubleValue());
+						documentAttribute.setValueAsNumber(null);
 					}
 					session.persist(documentAttribute);
 					documentAttributes.put(oldId, documentAttribute);
@@ -798,7 +798,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 							return;
 						}
 						attributeInstance.setValue(user.getId().toString());
-						attributeInstance.setValueAsNumber(user.getId().doubleValue());
+						attributeInstance.setValueAsNumber(null);
 					}
 					attributeInstance.setValueAsNumber(Percentage.upgrade(attributeInstance.getAttribute().getType(),
 							attributeInstance.getValue(), attributeInstance.getValueAsNumber()));

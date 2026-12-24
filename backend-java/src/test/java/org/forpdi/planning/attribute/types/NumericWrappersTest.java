@@ -31,6 +31,16 @@ public class NumericWrappersTest {
 		assertEquals(1234.56, moeda.toDatabaseNumerical(moeda.fromDatabaseNumerical(1234.56)), DELTA);
 	}
 
+	/** As importações das versões anteriores gravavam o id do responsável também como número. */
+	@Test
+	public void oNumeroSoValeParaTiposNumericos() {
+		assertEquals("7", new ResponsibleField().getWrapper().fromDatabase("7", 9.0, null));
+		assertEquals("9", new SelectPlan().getWrapper().fromDatabase("7", 9.0, null));
+		assertEquals("7", new SelectPlan().getWrapper().fromDatabase("7", null, null));
+		assertEquals("5,5%", new Percentage().getWrapper().fromDatabase("5", 5.5, null));
+		assertEquals("01/02/2026", new DateField().getWrapper().fromDatabase("x", null, java.sql.Date.valueOf("2026-02-01")));
+	}
+
 	/** A tela só deixa digitar números e vírgula. */
 	@Test
 	public void moedaEPorcentagemAceitamONumeroDigitadoNaTela() {
