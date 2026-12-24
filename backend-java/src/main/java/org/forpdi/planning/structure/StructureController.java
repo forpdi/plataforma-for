@@ -527,6 +527,9 @@ public class StructureController extends AbstractController {
 					}
 				}
 				boolean canManage = this.policy.canManage();
+				if (canManage && levelInstance.isAggregate()) {
+					this.bs.requireOtherIndicators(existentLevelInstance, levelInstance.getIndicatorList());
+				}
 				if (canManage && !existentLevelInstance.getName().equals(levelInstance.getName())) {
 					existentLevelInstance.setName(levelInstance.getName());
 					this.bs.persist(existentLevelInstance);
@@ -590,7 +593,7 @@ public class StructureController extends AbstractController {
 				existentLevelInstance.getLevel().setAttributes(attributes);
 
 				if (canManage && existentLevelInstance.isAggregate()) {
-					this.bs.saveIndicators(levelInstance.getIndicatorList());
+					this.bs.saveIndicators(existentLevelInstance, levelInstance.getIndicatorList());
 				}
 				existentLevelInstance = this.bs.retrieveLevelInstance(existentLevelInstance.getId());
 				this.bs.updateLevelValues(existentLevelInstance);

@@ -1,6 +1,9 @@
 package org.forpdi.planning.jobs;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,7 +39,18 @@ import br.com.caelum.vraptor.tasks.scheduler.Scheduled;
 @Scheduled(fixedRate = 60000, concurrent=false)
 public class OnLevelInstanceUpdateTask implements Task {
 
-	private ConcurrentLinkedQueue<StructureLevelInstance> queue;
+	/** Um nível à espera do cálculo e os indicadores que, agregados um ao outro, levaram até ele. */
+	private static class Pending {
+		private final StructureLevelInstance level;
+		private final Set<Long> origins;
+
+		Pending(StructureLevelInstance level, Set<Long> origins) {
+			this.level = level;
+			this.origins = origins;
+		}
+	}
+
+	private ConcurrentLinkedQueue<Pending> queue;
 	private static final Logger LOG = Logger.getLogger(OnLevelInstanceUpdateTask.class);
 
 	public OnLevelInstanceUpdateTask() {
@@ -49,10 +63,10 @@ public class OnLevelInstanceUpdateTask implements Task {
 	 * @param goal
 	 */
 	public void add(StructureLevelInstance level) {
-		queue.add(level);
+		queue.add(new Pending(level, Collections.emptySet()));
 	}
 	public void add(List<StructureLevelInstance> levels) {
-		queue.addAll(levels);
+		levels.forEach(this::add);
 	}
 	
 	/**
@@ -71,13 +85,13 @@ public class OnLevelInstanceUpdateTask implements Task {
 	/** Cada nível tem a própria sessão: um erro não pode impedir o cálculo dos demais. */
 	void process(SessionFactory factory) {
 		int count = 0;
-		for (StructureLevelInstance level = this.queue.poll(); level != null; level = this.queue.poll()) {
+		for (Pending pending = this.queue.poll(); pending != null; pending = this.queue.poll()) {
 			SessionManager mngr = new SessionManager(factory);
 			try {
-				this.updateLevelInstanceValues(level, new HibernateDAO(mngr));
+				this.updateLevelInstanceValues(pending, new HibernateDAO(mngr));
 				count++;
 			} catch (RuntimeException ex) {
-				LOG.errorf(ex, "Erro ao calcular o desempenho do nível %s.", level.getId());
+				LOG.errorf(ex, "Erro ao calcular o desempenho do nível %s.", pending.level.getId());
 			} finally {
 				mngr.closeSession();
 			}
@@ -88,11 +102,11 @@ public class OnLevelInstanceUpdateTask implements Task {
 	/** Realiza cálculos e atualizações para a instância de nível atual e
 	 * enfileira a instância de nível pai para ser atualizada por esta própria
 	 * task, a grosso modo, chama "recursivamente" para os pais. */
-	private void updateLevelInstanceValues(StructureLevelInstance levelInstance, HibernateDAO dao) {
+	private void updateLevelInstanceValues(Pending pending, HibernateDAO dao) {
 		StructureHelper structHelper = new StructureHelper(dao);
 		AttributeHelper attrHelper = new AttributeHelper(dao);
 		
-		levelInstance = structHelper.retrieveLevelInstance(levelInstance.getId());
+		StructureLevelInstance levelInstance = structHelper.retrieveLevelInstance(pending.level.getId());
 		StructureLevel level = levelInstance.getLevel();
 		
 		if (!level.isGoal()) {
@@ -183,7 +197,7 @@ public class OnLevelInstanceUpdateTask implements Task {
 		if (levelInstance.getParent() != null) {
 			StructureLevelInstance parent = dao.exists(levelInstance.getParent(), StructureLevelInstance.class);
 			if (parent != null)
-				this.add(parent);
+				this.queue.add(new Pending(parent, pending.origins));
 			else
 				LOG.errorf("An inconsistency on level instance with id %d, it refers to an unexistent parent id %d",
 						levelInstance.getId(), levelInstance.getParent());
@@ -199,8 +213,15 @@ public class OnLevelInstanceUpdateTask implements Task {
 		if (level.isIndicator()) {
 			List<AggregateIndicator> indicators = structHelper.getAggregatedToIndicators(levelInstance);
 			if (!GeneralUtils.isEmpty(indicators)) {
+				Set<Long> origins = new HashSet<>(pending.origins);
+				origins.add(levelInstance.getId());
 				for (AggregateIndicator indicator : indicators) {
-					this.add(indicator.getIndicator());
+					if (origins.contains(indicator.getIndicator().getId())) {
+						LOG.warnf("O indicador %s está agregado a ele mesmo e não será recalculado de novo.",
+								indicator.getIndicator().getId());
+					} else {
+						this.queue.add(new Pending(indicator.getIndicator(), origins));
+					}
 				}
 			}
 		}

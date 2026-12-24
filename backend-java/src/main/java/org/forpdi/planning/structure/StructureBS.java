@@ -25,6 +25,7 @@ import java.util.Set;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 
+import org.forpdi.core.abstractions.BusinessRuleException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
@@ -1326,17 +1327,29 @@ public class StructureBS extends HibernateBusiness {
 		this.onLevelInstanceUpdateTask.add(levelInstance);
 	}
 
+	/** Um indicador que se agregasse a si mesmo seria recalculado sem parar. */
+	public void requireOtherIndicators(StructureLevelInstance owner, List<AggregateIndicator> indicators) {
+		for (AggregateIndicator indicator : indicators) {
+			StructureLevelInstance component = indicator.getAggregate() == null ? null
+					: this.retrieveLevelInstance(indicator.getAggregate().getId());
+			if (component == null || !component.getLevel().isIndicator() || component.getId().equals(owner.getId())) {
+				throw new BusinessRuleException("Um indicador agregado só pode ser composto por outros indicadores.");
+			}
+		}
+	}
+
 	/**
 	 * Salvar as instâncias dos leveis indicador que são agregados a um level
 	 * indicador agregado.
 	 */
-	public void saveIndicators(List<AggregateIndicator> indicators) {		
+	public void saveIndicators(StructureLevelInstance owner, List<AggregateIndicator> indicators) {
 		for (AggregateIndicator indicator : indicators) {
-			AggregateIndicator existent = this.retrieveAggregateIndicator(indicator.getIndicator(),
-					indicator.getAggregate());
+			StructureLevelInstance component = this.retrieveLevelInstance(indicator.getAggregate().getId());
+			AggregateIndicator existent = this.retrieveAggregateIndicator(owner, component);
 			if (existent == null) {
 				indicator.setId(null);
-				indicator.setAggregate(this.retrieveLevelInstance(indicator.getAggregate().getId()));
+				indicator.setIndicator(owner);
+				indicator.setAggregate(component);
 				this.persist(indicator);
 			} else {
 				existent.setPercentage(indicator.getPercentage());
