@@ -272,7 +272,18 @@ public class UserBS extends HibernateBusiness {
 		companyUser.setCompany(this.domain.getCompany());
 		companyUser.setUser(user);
 		companyUser.setAccessLevel(accessLevel);
+		companyUser.setConfirmed(this.countCompanies(user) == 0);
 		this.dao.persist(companyUser);
+	}
+
+	/** Ao entrar na instituição que a vinculou, a pessoa aceita ser administrada por ela. */
+	public void confirmCurrentCompany(User user) {
+		CompanyUser companyUser = this.domain == null ? null
+				: this.retrieveCompanyUser(user, this.domain.getCompany());
+		if (companyUser != null && !companyUser.isConfirmed()) {
+			companyUser.setConfirmed(true);
+			this.dao.persist(companyUser);
+		}
 	}
 
 	/** Remove o vínculo com a instituição atual. A conta só é excluída se não restar outro vínculo. */
@@ -292,6 +303,12 @@ public class UserBS extends HibernateBusiness {
 			this.dao.persist(user);
 			this.revokeAllTokens(user);
 		}
+	}
+
+	/** A conta só existe nesta instituição, e foi criada por ela ou a própria pessoa já entrou aqui. */
+	public boolean isExclusiveAccount(User user) {
+		CompanyUser link = this.domain == null ? null : this.retrieveCompanyUser(user, this.domain.getCompany());
+		return link != null && link.isConfirmed() && this.countCompanies(user) == 1;
 	}
 
 	public long countCompanies(User user) {
@@ -528,10 +545,14 @@ public class UserBS extends HibernateBusiness {
 			return Collections.emptySet();
 		}
 		List<User> users = new ArrayList<User>(companyUsers.size());
+		Set<Long> restricted = new HashSet<Long>();
 		for (CompanyUser companyUser : companyUsers) {
 			users.add(companyUser.getUser());
+			if (!companyUser.isConfirmed()) {
+				restricted.add(companyUser.getUser().getId());
+			}
 		}
-		Set<Long> restricted = new HashSet<Long>(this.dao.findByCriteria(this.dao.newCriteria(CompanyUser.class)
+		restricted.addAll(this.dao.findByCriteria(this.dao.newCriteria(CompanyUser.class)
 				.add(Restrictions.in("user", users)).add(Restrictions.ne("company", this.domain.getCompany()))
 				.setProjection(Projections.property("user.id")), Long.class));
 		restricted.remove(administrator.getUser().getId());

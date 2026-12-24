@@ -82,12 +82,12 @@ public class UserAccessPolicy {
 			return false;
 		}
 		return this.isSelf(target) || this.isSystemAdmin() || (this.canManage(target)
-				&& this.bs.countCompanies(target) == 1 && this.hasAllPermissionsOf(target));
+				&& this.bs.isExclusiveAccount(target) && this.hasAllPermissionsOf(target));
 	}
 
-	/** Os dados pessoais de quem participa de mais de uma instituição só aparecem para a própria pessoa. */
+	/** A conta que também é de outra instituição, ou que a pessoa ainda não usou nesta, só mostra o básico. */
 	public boolean canViewPersonalData(User target) {
-		return this.isSelf(target) || this.isSystemAdmin() || this.bs.countCompanies(target) <= 1;
+		return this.isSelf(target) || this.isSystemAdmin() || this.bs.isExclusiveAccount(target);
 	}
 
 	private boolean hasAllPermissionsOf(User target) {

@@ -367,6 +367,29 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void contaVinculadaSoEhAdministradaDepoisQueAPessoaEntra() throws Exception {
+		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
+		User chefeDeB = cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN);
+		definirSenha(deFora, "senha-da-bia");
+		cenario.em(dominioA).como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "save", "Bia", deFora.getEmail(), 15).sucesso());
+		cenario.em(dominioB).como(chefeDeB);
+		assertTrue(cenario.executar(CONTROLLER, "removeUser", deFora.getId()).sucesso());
+
+		cenario.em(dominioA).como(chefe);
+		assertDadosOmitidos(cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()));
+		assertDadosOmitidos(cenario.executar(CONTROLLER, "listUsers", 1, 10));
+		assertRecusada(cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 15, "senha-do-chefe")));
+		assertTrue("O nível nesta instituição pode mudar",
+				cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 30, null)).sucesso());
+
+		assertTrue(cenario.anonimo().executar(CONTROLLER, "login", deFora.getEmail(), "senha-da-bia").sucesso());
+		cenario.como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "retrieveUserProfile", deFora.getId()).corpo().contains(deFora.getCpf()));
+		assertTrue(cenario.enviarJson(CONTROLLER, "editUser", edicao(deFora, 30, "senha-do-chefe")).sucesso());
+	}
+
+	@Test
 	public void contaExcluidaNaoLevaOsDadosPessoaisParaOutraInstituicao() {
 		CompanyDomain dominioB = cenario.dominio(b, "b.edu.br");
 		User chefeDeB = cenario.membro("chefe@b.edu.br", b, AccessLevels.COMPANY_ADMIN);

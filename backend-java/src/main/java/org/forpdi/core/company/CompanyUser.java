@@ -2,6 +2,7 @@ package org.forpdi.core.company;
 
 import java.io.Serializable;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -10,6 +11,8 @@ import jakarta.persistence.Table;
 
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+
+import br.com.caelum.vraptor.serialization.SkipSerialization;
 import org.forpdi.core.notification.NotificationSetting;;
 
 /**
@@ -34,6 +37,14 @@ public class CompanyUser implements Serializable {
 	private int accessLevel = AccessLevels.AUTHENTICATED.getLevel();
 	private int notificationSetting = NotificationSetting.DEFAULT.getSetting();	
 
+	/**
+	 * Falso enquanto quem já tinha conta em outra instituição não entra nesta. Até lá, os
+	 * administradores daqui não veem nem alteram os dados da conta. Nulo nos vínculos antigos.
+	 */
+	@SkipSerialization
+	@Column(nullable = true)
+	private Boolean confirmed;
+
 	public Company getCompany() {
 		return company;
 	}
@@ -56,6 +67,14 @@ public class CompanyUser implements Serializable {
 
 	public void setAccessLevel(int accessLevel) {
 		this.accessLevel = accessLevel;
+	}
+
+	public boolean isConfirmed() {
+		return this.confirmed == null || this.confirmed;
+	}
+
+	public void setConfirmed(boolean confirmed) {
+		this.confirmed = confirmed;
 	}
 
 	public boolean isBlocked() {

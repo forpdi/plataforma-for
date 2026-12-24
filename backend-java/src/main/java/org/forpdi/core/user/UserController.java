@@ -488,6 +488,7 @@ public class UserController extends AbstractController {
 				this.fail("Este usuário não tem acesso a esta instituição.");
 				return;
 			}
+			this.bs.confirmCurrentCompany(user);
 			this.success(new SessionInfo(this.userSession));
 		} catch (Throwable e) {
 			LOGGER.error("Erro no login.", e);
