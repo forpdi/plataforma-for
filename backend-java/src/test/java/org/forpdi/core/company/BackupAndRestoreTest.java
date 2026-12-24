@@ -40,6 +40,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.mockito.Mockito;
 
+import br.com.caelum.vraptor.observer.upload.UploadSizeLimit;
 import br.com.caelum.vraptor.observer.upload.UploadedFile;
 
 public class BackupAndRestoreTest {
@@ -198,6 +199,15 @@ public class BackupAndRestoreTest {
 		assertTrue(enviar(backup).sucesso());
 		cenario.em(dominioB);
 		assertEquals(400, restaurar().status());
+	}
+
+	/** O mesmo valor está em LimitRequestBody, conferido em frontend-web/conf/apache.test.mjs. */
+	@Test
+	public void limiteAnunciadoEhODoServidor() throws Exception {
+		UploadSizeLimit limite = BackupAndRestoreController.class.getMethod("fbkupload", UploadedFile.class)
+				.getAnnotation(UploadSizeLimit.class);
+		assertEquals(10485760, limite.sizeLimit());
+		assertEquals(10485760, limite.fileSizeLimit());
 	}
 
 	@Test

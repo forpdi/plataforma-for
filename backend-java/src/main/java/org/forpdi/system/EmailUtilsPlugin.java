@@ -16,11 +16,16 @@ public class EmailUtilsPlugin {
 	 * Envia um e-mail de texto simples.
 	 */
 	public static String sendSimpleEmail(String toEmail, String toName, String subject, String msg) throws EmailException {
-		Email email = configure(new SimpleEmail());
+		return compose(new SimpleEmail(), toEmail, toName, subject, msg).send();
+	}
+
+	static <T extends Email> T compose(T email, String toEmail, String toName, String subject, String msg)
+			throws EmailException {
+		configure(email);
 		email.addTo(toEmail, toName);
 		email.setSubject(singleLine(subject));
 		email.setMsg(msg);
-		return email.send();
+		return email;
 	}
 
 	/** Aplica as configurações de SMTP. Com SSL ou TLS, a conexão cifrada e a identidade do servidor são obrigatórias. */
@@ -51,10 +56,7 @@ public class EmailUtilsPlugin {
 	 */
 	public static String sendHtmlEmail(String toEmail, String toName, String subject, String msg, File attachment,
 			String attachmentName) throws EmailException {
-		HtmlEmail email = configure(new HtmlEmail());
-		email.addTo(toEmail, toName);
-		email.setSubject(singleLine(subject));
-		email.setMsg(msg);
+		HtmlEmail email = compose(new HtmlEmail(), toEmail, toName, subject, msg);
 		if (attachment != null) {
 			EmailAttachment part = new EmailAttachment();
 			part.setPath(attachment.getPath());

@@ -43,3 +43,11 @@ test("o Apache só carrega o necessário e envia os cabeçalhos de segurança", 
 	assert.match(regras, /X-Content-Type-Options "nosniff"/);
 	assert.match(regras, /Strict-Transport-Security "max-age=\d{8}"/);
 });
+
+test("só o caminho da aplicação chega ao backend, por HTTP", () => {
+	assert.match(servidor, /<Location "\/plataforma-for\/">\s*ProxyPreserveHost On\s*ProxyPass "http:\/\/forpdi-backend:8080\/plataforma-for\/"\s*<\/Location>/);
+	assert.equal(servidor.match(/ProxyPass/g).length, 1);
+	assert.doesNotMatch(servidor, /ajp:/);
+	// O mesmo limite está em BackupAndRestoreController.fbkupload.
+	assert.match(servidor, /^LimitRequestBody 10485760$/m);
+});

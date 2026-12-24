@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.apache.commons.mail.HtmlEmail;
 import org.apache.commons.mail.SimpleEmail;
 import org.junit.After;
 import org.junit.Test;
@@ -35,7 +36,11 @@ public class EmailUtilsPluginTest {
 	}
 
 	@Test
-	public void assuntoNaoAcrescentaCabecalhos() {
-		assertEquals("Oi Bcc: outro@x.br", EmailUtilsPlugin.singleLine("Oi\r\nBcc: outro@x.br\n"));
+	public void assuntoNaoAcrescentaCabecalhos() throws Exception {
+		String assunto = "Oi\r\nBcc: outro@x.br\n";
+		assertEquals("Oi Bcc: outro@x.br",
+				EmailUtilsPlugin.compose(new SimpleEmail(), "a@a.br", "A", assunto, "texto").getSubject());
+		assertEquals("Oi Bcc: outro@x.br",
+				EmailUtilsPlugin.compose(new HtmlEmail(), "a@a.br", "A", assunto, "texto").getSubject());
 	}
 }
