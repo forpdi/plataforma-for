@@ -22,6 +22,7 @@ import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.hibernate.Session;
+import org.hibernate.criterion.Projections;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -236,5 +237,26 @@ public class BudgetTest {
 		assertTrue(cenario.executar(BudgetController.class, "update", elemento, "outro nome", 1050.0).sucesso());
 		assertEquals(400, cenario.executar(BudgetController.class, "update", elemento, "outro nome", 1040.0).status());
 		assertSaldo(-50, 2, elemento);
+	}
+
+	/** As versões anteriores deixavam excluir o elemento usado pelas cópias de planos. */
+	@Test
+	public void orcamentosDeUmElementoExcluidoPelasVersoesAnteriores() {
+		massa.com("Attribute.type", BudgetField.class.getCanonicalName()).um(Attribute.class);
+		Long elemento = elemento("Bolsas", "1000");
+		Long orcamento = criado(elemento, "300");
+		emOutraRequisicao(session -> session.get(BudgetElement.class, elemento).setDeleted(true));
+		cenario.novaRequisicao();
+		StructureLevelInstance origem = cenario.dao().exists(nivel.getId(), StructureLevelInstance.class);
+		assertTrue("O nível é copiado por inteiro",
+				cenario.executarBS(StructureBS.class).duplicateAttributeInstance(origem, origem));
+		assertEquals(400, atualizar(orcamento, elemento, 100.0, null).status());
+		assertTrue("Pode ir para outro elemento", atualizar(orcamento, elemento("Outro", "500"), 100.0, null).sucesso());
+		assertTrue(cenario.executar(FieldsController.class, "deleteBudget", ultimoOrcamento()).sucesso());
+	}
+
+	private Long ultimoOrcamento() {
+		cenario.novaRequisicao();
+		return (Long) cenario.dao().newCriteria(Budget.class).setProjection(Projections.max("id")).uniqueResult();
 	}
 }

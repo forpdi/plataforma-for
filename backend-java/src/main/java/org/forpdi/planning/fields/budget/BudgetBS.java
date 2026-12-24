@@ -97,6 +97,7 @@ public class BudgetBS extends HibernateBusiness {
 		requireAmount(budgetLoa);
 		this.dao.execute(session -> {
 			lock(session, element);
+			requireActive(element);
 			Double committed = (Double) session.createCriteria(Budget.class).add(Restrictions.eq("deleted", false))
 					.add(Restrictions.eq("budgetElement", element)).setProjection(Projections.sum("committed"))
 					.uniqueResult();
@@ -115,6 +116,7 @@ public class BudgetBS extends HibernateBusiness {
 	public void deleteElement(BudgetElement element) {
 		this.dao.execute(session -> {
 			lock(session, element);
+			requireActive(element);
 			if (element.getLinkedObjects() > 0) {
 				throw new BusinessRuleException(
 						"Não foi possivél deletar, elemento orçamentario possui orçamento relacionado.");
@@ -178,6 +180,7 @@ public class BudgetBS extends HibernateBusiness {
 				}
 			}
 			lock(session, target);
+			requireActive(target);
 			// Com o saldo negativo por uma importação ou cópia, ainda é possível manter ou reduzir o valor.
 			if (committed > target.getBalanceAvailable() && committed > current) {
 				throw new BusinessRuleException("Valor do empenhado não pode ser maior que o saldo disponível!");
@@ -204,10 +207,16 @@ public class BudgetBS extends HibernateBusiness {
 		});
 	}
 
-	/** Refaz o saldo e a quantidade de vínculos a partir dos orçamentos gravados, com o elemento bloqueado. */
+	/**
+	 * Refaz o saldo e a quantidade de vínculos a partir dos orçamentos gravados, com o elemento
+	 * bloqueado. Um elemento excluído, que ainda pode ter orçamentos de versões anteriores, não muda.
+	 */
 	public static void settle(Session session, BudgetElement element) {
 		session.flush();
 		lock(session, element);
+		if (element.isDeleted()) {
+			return;
+		}
 		Object[] totals = (Object[]) session.createCriteria(Budget.class).add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("budgetElement", element)).setProjection(Projections.projectionList()
 						.add(Projections.sum("committed")).add(Projections.rowCount())).uniqueResult();
@@ -235,6 +244,9 @@ public class BudgetBS extends HibernateBusiness {
 	/** Relê o saldo com bloqueio, para que duas alterações simultâneas não gastem o mesmo valor. */
 	private static void lock(Session session, BudgetElement element) {
 		session.refresh(element, LockOptions.UPGRADE);
+	}
+
+	private static void requireActive(BudgetElement element) {
 		if (element.isDeleted()) {
 			throw new BusinessRuleException("Sub ação inválida!");
 		}
