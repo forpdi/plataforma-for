@@ -3,13 +3,21 @@ package org.forpdi.core.tenancy;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.io.Serializable;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.jobs.InternalTaskKey;
@@ -17,11 +25,15 @@ import org.forpdi.core.jobs.InternalTaskKeyDeTeste;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.InternalTask;
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
 import org.forpdi.testes.Rotas;
+import org.hibernate.Session;
 import org.hibernate.metadata.ClassMetadata;
+import org.hibernate.type.Type;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -29,6 +41,10 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import br.com.caelum.vraptor.Get;
+import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
+import br.com.caelum.vraptor.http.Parameter;
+import br.com.caelum.vraptor.http.ParanamerNameProvider;
+import jakarta.persistence.Transient;
 
 /**
  * Chama todos os endpoints como administrador da instituição A. Cada entidade tem
@@ -75,7 +91,8 @@ public class IsolamentoTest {
 
 	private void povoar(Massa massa) {
 		massa.com("StructureLevel.goal", true).com("StructureLevel.indicator", true).com("StructureLevel.objective", true)
-				.com("AttributeInstance.valueAsDate", new Date());
+				.com("AttributeInstance.valueAsDate", new Date()).com("Policy.description", "texto")
+				.com("PlanRisk.description", "texto").com("BudgetElement.balanceAvailable", 1000.0);
 		for (Class<? extends Serializable> tipo : entidades()) {
 			massa.um(tipo);
 		}
@@ -111,6 +128,22 @@ public class IsolamentoTest {
 		return retrato;
 	}
 
+	/** Quantos registros de cada tipo pertencem a B, para perceber os que forem criados nela. */
+	private Map<String, Long> contagemDeB() {
+		cenario.novaRequisicao();
+		Map<String, Long> contagem = new TreeMap<>();
+		for (Class<? extends Serializable> tipo : entidades()) {
+			long total = 0;
+			for (Object registro : cenario.dao().newCriteria(tipo).list()) {
+				Long dona = TenantOwnership.companyOf(registro, (documento, id) -> TenantOwnership.companyOf(documento
+						? cenario.dao().exists(id, DocumentAttribute.class) : cenario.dao().exists(id, Attribute.class), null));
+				total += Long.valueOf(ID_DE_B).equals(dona) ? 1 : 0;
+			}
+			contagem.put(tipo.getSimpleName(), total);
+		}
+		return contagem;
+	}
+
 	private Object[] argumentos(Method metodo, long id) {
 		Class<?>[] tipos = metodo.getParameterTypes();
 		Object[] args = new Object[tipos.length];
@@ -132,6 +165,181 @@ public class IsolamentoTest {
 			}
 		}
 		return args;
+	}
+
+	// ---------------------------------------------------------------- um registro alheio por vez
+
+	/** Copia o registro de A, com as associações só com o id, como chegam do JSON. */
+	private Object comoNoJson(Class<?> tipo, int alheio, int[] posicao) {
+		return comoNoJson(tipo, alheio, posicao, 0);
+	}
+
+	private Object comoNoJson(Class<?> tipo, int alheio, int[] posicao, int profundidade) {
+		try {
+			Object copia = tipo.getDeclaredConstructor().newInstance();
+			ClassMetadata metadados = cenario.factory().getClassMetadata(tipo);
+			Object gravado = metadados.getIdentifierType().isComponentType() ? null
+					: cenario.dao().exists(ID_DE_A, tipo.asSubclass(Serializable.class));
+			if (!metadados.getIdentifierType().isComponentType()) {
+				Cenario.definir(copia, "id", idDaVez(alheio, posicao));
+			}
+			String[] nomes = metadados.getPropertyNames();
+			for (int i = 0; gravado != null && i < nomes.length; i++) {
+				Type tipoDoCampo = metadados.getPropertyTypes()[i];
+				Object valor = metadados.getPropertyValue(gravado, nomes[i]);
+				if (tipoDoCampo.isEntityType() && valor != null) {
+					Cenario.definir(copia, nomes[i], referencia(tipoDoCampo.getReturnedClass(), idDaVez(alheio, posicao)));
+				} else if (!tipoDoCampo.isAssociationType()) {
+					Cenario.definir(copia, nomes[i],
+							"parent".equals(nomes[i]) && valor instanceof Long ? idDaVez(alheio, posicao) : valor);
+				}
+			}
+			for (Field campo : tipo.getDeclaredFields()) {
+				if (profundidade < 2 && !Modifier.isStatic(campo.getModifiers())) {
+					preencherAuxiliar(copia, campo, alheio, posicao, profundidade);
+				}
+			}
+			return copia;
+		} catch (ReflectiveOperationException ex) {
+			throw new AssertionError(ex);
+		}
+	}
+
+	/** Listas e campos que não são gravados junto com o registro, mas que as rotas leem do JSON. */
+	private void preencherAuxiliar(Object copia, Field campo, int alheio, int[] posicao, int profundidade) {
+		if (campo.getGenericType() instanceof ParameterizedType) {
+			java.lang.reflect.Type item = ((ParameterizedType) campo.getGenericType()).getActualTypeArguments()[0];
+			if (item instanceof Class && cenario.entidade((Class<?>) item)) {
+				List<Serializable> lista = new ArrayList<>(Collections.singletonList(
+						(Serializable) comoNoJson((Class<?>) item, alheio, posicao, profundidade + 1)));
+				Cenario.definir(copia, campo.getName(),
+						campo.getType() == PaginatedList.class ? new PaginatedList<Serializable>(lista, 1L) : lista);
+			}
+		} else if (campo.isAnnotationPresent(Transient.class) && cenario.entidade(campo.getType())
+				&& campo.getType() != copia.getClass()) {
+			Cenario.definir(copia, campo.getName(), comoNoJson(campo.getType(), alheio, posicao, profundidade + 1));
+		}
+	}
+
+	private long idDaVez(int alheio, int[] posicao) {
+		return posicao[0]++ == alheio ? ID_DE_B : ID_DE_A;
+	}
+
+	private Object valor(java.lang.reflect.Type tipo, String nome, int alheio, int[] posicao) {
+		if (tipo instanceof ParameterizedType) {
+			Class<?> colecao = (Class<?>) ((ParameterizedType) tipo).getRawType();
+			Object item = valor(((ParameterizedType) tipo).getActualTypeArguments()[0], nome, alheio, posicao);
+			List<Serializable> lista = new ArrayList<>(Collections.singletonList((Serializable) item));
+			return colecao == PaginatedList.class ? new PaginatedList<Serializable>(lista, 1L) : lista;
+		}
+		Class<?> classe = (Class<?>) tipo;
+		if (classe == Long.class || classe == long.class) {
+			return idDaVez(alheio, posicao);
+		}
+		if (classe == Long[].class) {
+			return new Long[] { idDaVez(alheio, posicao) };
+		}
+		if (classe == Double.class) {
+			return nome.toLowerCase(Locale.ROOT).contains("list") ? (Object) Double.valueOf(idDaVez(alheio, posicao)) : (Object) 1.0;
+		}
+		if (classe == double.class) {
+			return 1.0;
+		}
+		if (classe == Integer.class || classe == int.class) {
+			return 1;
+		}
+		if (classe == Boolean.class || classe == boolean.class) {
+			return true;
+		}
+		if (classe == String.class) {
+			return texto(nome.toLowerCase(Locale.ROOT), alheio, posicao);
+		}
+		if (classe == String[].class) {
+			return new String[] { "texto" };
+		}
+		if (classe == Integer[].class) {
+			return new Integer[] { 10 };
+		}
+		return cenario.entidade(classe) ? comoNoJson(classe, alheio, posicao) : null;
+	}
+
+	private String texto(String nome, int alheio, int[] posicao) {
+		if (nome.matches("begin|end|.*date.*|dt.*")) {
+			return "01/01/2026";
+		}
+		if (nome.matches(".*(id|ids|lista|macro|plan|plans|sections?|units?|itens|subitens)")) {
+			return String.valueOf(idDaVez(alheio, posicao));
+		}
+		return nome.contains("mail") ? "nova@a.edu.br" : "10";
+	}
+
+	private Object[] argumentos(Method rota, int alheio, int[] posicao) {
+		Parameter[] parametros = new ParanamerNameProvider().parametersFor(rota);
+		Object[] args = new Object[parametros.length];
+		for (int i = 0; i < args.length; i++) {
+			args[i] = valor(rota.getGenericParameterTypes()[i], parametros[i].getName(), alheio, posicao);
+		}
+		return args;
+	}
+
+	private void sql(String comando) {
+		cenario.novaRequisicao();
+		try (Session session = cenario.factory().openSession()) {
+			session.doWork(connection -> {
+				try (Statement statement = connection.createStatement()) {
+					statement.execute(comando);
+				}
+			});
+		}
+	}
+
+	@Test
+	public void umUnicoRegistroAlheioNoMeioDosPropriosNaoPassa() throws Exception {
+		File copia = new File(pasta.getRoot(), "banco.sql");
+		sql("SCRIPT DROP TO '" + copia.getPath() + "'");
+		Map<String, String> antes = retratoDeB();
+		Map<String, Long> quantidade = contagemDeB();
+		int comSucesso = 0;
+		List<String> vazamentos = new ArrayList<>();
+		for (Method rota : Rotas.todas()) {
+			if (rota.isAnnotationPresent(InternalTask.class) || rota.getName().matches("login|logoutAjax")) {
+				continue;
+			}
+			String nome = rota.getDeclaringClass().getSimpleName() + "." + rota.getName();
+			int alternativas = 0;
+			for (int alheio = -1; alheio < alternativas; alheio++) {
+				cenario.novaRequisicao();
+				int[] posicao = { 0 };
+				Object[] args = argumentos(rota, alheio, posicao);
+				alternativas = posicao[0];
+				Resposta resposta;
+				try {
+					resposta = cenario.como(chefe).executar(rota, args);
+				} catch (AssertionError erro) {
+					vazamentos.add(nome + " lançou " + erro.getCause());
+					continue;
+				}
+				comSucesso += alheio < 0 && resposta.status() == 200 ? 1 : 0;
+				if (resposta.corpo().contains(SEGREDO)) {
+					vazamentos.add(nome + " devolveu dados de B na alternativa " + alheio);
+				}
+				Map<String, String> depois = retratoDeB();
+				for (String tipo : antes.keySet()) {
+					if (!antes.get(tipo).equals(depois.get(tipo))) {
+						vazamentos.add(nome + " alterou " + tipo + " de B na alternativa " + alheio);
+					}
+				}
+				if (!rota.isAnnotationPresent(Get.class) || !antes.equals(depois)) {
+					if (!quantidade.equals(contagemDeB())) {
+						vazamentos.add(nome + " criou ou tirou registros de B na alternativa " + alheio);
+					}
+					sql("RUNSCRIPT FROM '" + copia.getPath() + "'");
+				}
+			}
+		}
+		assertEquals(new ArrayList<String>(), vazamentos);
+		// Sem isto, um erro nos argumentos faria as rotas pararem antes de chegar ao banco.
+		assertTrue("Rotas que funcionam com os próprios registros: " + comSucesso, comSucesso >= 170);
 	}
 
 	private Object referencia(Class<?> tipo, long id) {
