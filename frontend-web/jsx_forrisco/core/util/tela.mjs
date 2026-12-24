@@ -136,6 +136,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 		enviar: () => Simulate.submit(elemento.querySelector("form")),
 		textoDoLink: link => elemento.querySelector("a[href='" + link + "']").textContent.trim(),
 		renomear: (titulo, novo) => { campo(titulo).querySelector("input[type=text]").value = novo; },
+		digitar: (editor, texto) => Simulate.change(editor, { target: { value: texto } }),
 		escrever: (titulo, texto) => Simulate.change(campo(titulo).querySelector("textarea"), { target: { value: texto } }),
 		mudarTipo(titulo, tipo) {
 			const lista = campo(titulo).querySelector("select");

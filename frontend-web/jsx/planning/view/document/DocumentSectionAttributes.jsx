@@ -22,6 +22,9 @@ var Validate = Validation.validate;
 
 var VerticalForm = AttributeForm.VerticalForm;
 
+/** O editor de texto devolve um parágrafo vazio quando o texto é apagado. */
+const isBlank = html => html.replace(/<\/?p>|<br>|&nbsp;/g, "").trim() === "";
+
 export default React.createClass({
 	contextTypes: {
 		roles: React.PropTypes.object.isRequired,
@@ -310,54 +313,16 @@ export default React.createClass({
 	},
 
 	onSubmit(data) {
-
 		var me = this;
-		var documentAttributes = [];
-		var msg = Messages.get("label.msg.errorsForm");
-		var boolMsg = false;
-
-		var index = 0;
-
-		var validation = Validate.validateSectionTitle(this.refs["fieldName"],this.refs['formAlertTitleSection']);
-
-
-		for (var i=0; i<Object.keys(data).length; i++) {
-			var tr = data[Object.keys(data)[i]];
-			if(tr != null || tr != undefined) {
-				if(tr.replace("<p>","").replace("</p>","").replace("<br>","").replace("&nbsp;","").trim() ==""){
-					tr = null;
-				}
-				/*if(tr == null && this.state.model.documentAttributes[i].required == true){
-					boolMsg = true;
-					msg += this.state.fields[i].label+'<br/>';
-				}*/
-				if(!boolMsg){
-					while (this.state.model.documentAttributes[index].type == AttributeTypes.SCHEDULE_FIELD
-							|| this.state.model.documentAttributes[index].type == AttributeTypes.TABLE_FIELD) {
-						index = index+1;
-					}
-					documentAttributes.push({
-						id: this.state.model.documentAttributes[index].id,
-						value: tr
-					});
-					index = index+1;
-				}
-			}
-		}
-		if(boolMsg){
-			//Toastr.remove();
-			//Toastr.error(msg);
-			this.context.toastr.addAlertError(msg);
+		if (Validate.validateSectionTitle(this.refs["fieldName"],this.refs['formAlertTitleSection'])) {
+			this.context.toastr.addAlertError(Messages.get("label.msg.errorsForm"));
 			return;
 		}
 
-
-		if (validation) {
-			this.context.toastr.addAlertError(msg);
-			return;
-		}
-
-
+		// Cada valor vai com o id do próprio campo. O que nunca foi preenchido, ou não pode ser escolhido, não é enviado.
+		const documentAttributes = this.state.fields
+			.filter(field => data[field.name] !== undefined && data[field.name] !== null)
+			.map(field => ({ id: field.id, value: isBlank(data[field.name]) ? null : data[field.name] }));
 
 		var documentSection = {
 			id: this.state.model.id,
