@@ -374,7 +374,8 @@ public class DocumentBS extends HibernateBusiness {
 				existentDocumentAttribute.setValue(attributeTypeWrapper.toDatabase(documentAttribute.getValue()));
 				if (attributeTypeWrapper.isNumerical())
 					existentDocumentAttribute
-							.setValueAsNumber(attributeTypeWrapper.toDatabaseNumerical(documentAttribute.getValue()));
+							.setValueAsNumber(GeneralUtils.isEmpty(documentAttribute.getValue()) ? null
+									: attributeTypeWrapper.toDatabaseNumerical(documentAttribute.getValue()));
 				if (attributeTypeWrapper.isDate())
 					existentDocumentAttribute
 							.setValueAsDate(attributeTypeWrapper.toDatabaseDate(documentAttribute.getValue()));

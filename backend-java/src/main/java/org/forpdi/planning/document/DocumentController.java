@@ -99,9 +99,11 @@ public class DocumentController extends AbstractController {
 		try {
 			DocumentSection section = this.bs.retrieveSectionById(documentSection.getId());
 			if (section != null && !documentSection.getName().isEmpty()) {
-				section.setName(documentSection.getName());
-				section.setDocumentAttributes(this.bs.saveAttributes(documentSection.getDocumentAttributes()));
-				this.bs.persist(section);
+				this.transactions.run(() -> {
+					section.setName(documentSection.getName());
+					section.setDocumentAttributes(this.bs.saveAttributes(documentSection.getDocumentAttributes()));
+					this.bs.persist(section);
+				});
 			}
 			this.success(documentSection);
 		} catch (Throwable e) {

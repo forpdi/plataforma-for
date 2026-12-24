@@ -1,6 +1,7 @@
 package org.forpdi.planning.document;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -115,6 +116,50 @@ public class DocumentBSTest {
 			assertEquals(copia.getId(), copiado.getParent().getId());
 			assertEquals(copiado.getId().doubleValue(), campo.getValueAsNumber(), 0);
 		}
+	}
+
+	/** A cópia de um PDI sem os planos de metas deixa em branco o campo que os escolhe. */
+	@Test
+	public void secaoAceitaPlanoDeMetasEmBrancoEGravaTudoOuNada() {
+		Company a = cenario.instituicao("A");
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		Massa massa = new Massa(cenario, a, gerente).com("DocumentAttribute.type", TextArea.class.getCanonicalName())
+				.com("DocumentAttribute.value", "antes");
+		DocumentAttribute texto = massa.um(DocumentAttribute.class);
+		DocumentAttribute plano = massa.novo(DocumentAttribute.class);
+		plano.setType(SelectPlan.class.getCanonicalName());
+		plano.setValue("7");
+		plano.setValueAsNumber(7.0);
+		cenario.salvar(plano);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(gerente);
+		for (String vazio : new String[] { null, "" }) {
+			Resposta resposta = this.salvarSecao(texto, "depois" + vazio, plano, vazio);
+			assertTrue(resposta.toString(), resposta.sucesso());
+			assertNull(this.gravado(plano).getValueAsNumber());
+			assertEquals("depois" + vazio, this.gravado(texto).getValue());
+		}
+		assertFalse(this.salvarSecao(texto, "não pode ficar", plano, "sem número").sucesso());
+		assertEquals("depois", this.gravado(texto).getValue());
+	}
+
+	private DocumentAttribute gravado(DocumentAttribute campo) {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(campo.getId(), DocumentAttribute.class);
+	}
+
+	private Resposta salvarSecao(DocumentAttribute texto, String valor, DocumentAttribute plano, String escolhido) {
+		DocumentSection secao = new DocumentSection();
+		secao.setId(texto.getSection().getId());
+		secao.setName("Seção");
+		List<DocumentAttribute> campos = new java.util.ArrayList<>();
+		for (DocumentAttribute campo : new DocumentAttribute[] { texto, plano }) {
+			DocumentAttribute enviado = new DocumentAttribute();
+			enviado.setId(campo.getId());
+			enviado.setValue(campo == texto ? valor : escolhido);
+			campos.add(enviado);
+		}
+		secao.setDocumentAttributes(campos);
+		return cenario.executar(DocumentController.class, "saveSectionAttributes", secao);
 	}
 
 	/** Um documento importado por uma versão anterior podia citar o plano de metas de outra instituição. */
