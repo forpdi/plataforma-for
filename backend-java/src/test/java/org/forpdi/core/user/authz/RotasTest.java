@@ -1,12 +1,18 @@
 package org.forpdi.core.user.authz;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.TreeSet;
 
 import org.forpdi.core.jobs.InternalTaskKey;
@@ -16,6 +22,8 @@ import org.forpdi.testes.Rotas;
 import org.junit.Rule;
 import org.junit.Test;
 
+import br.com.caelum.vraptor.Get;
+import br.com.caelum.vraptor.Post;
 
 /** Garante que nenhum endpoint novo fique público por esquecimento. */
 public class RotasTest {
@@ -56,6 +64,38 @@ public class RotasTest {
 		assertTrue("Encontrou os controllers: " + rotas, rotas > 200);
 		assertEquals(new ArrayList<String>(), semDeclaracao);
 		assertEquals(new TreeSet<>(PUBLICOS), publicos);
+	}
+
+	/** Um link ou imagem em outra página bastaria para disparar um GET. */
+	@Test
+	public void sairDoSistemaExigePost() {
+		int encontradas = 0;
+		for (Method metodo : Rotas.todas()) {
+			if (metodo.getName().toLowerCase(Locale.ROOT).contains("logout")) {
+				encontradas++;
+				assertTrue(metodo.getName(), metodo.isAnnotationPresent(Post.class));
+				assertFalse(metodo.getName(), metodo.isAnnotationPresent(Get.class));
+			}
+			Get get = metodo.getAnnotation(Get.class);
+			assertFalse(metodo.getName(), get != null && String.join(" ", get.value()).contains("logout"));
+		}
+		assertEquals(1, encontradas);
+	}
+
+	/** Um campo estático mutável mistura os dados de requisições simultâneas. */
+	@Test
+	public void controllersNaoGuardamEstadoEntreRequisicoes() {
+		TreeSet<String> mutaveis = new TreeSet<>();
+		for (Method metodo : Rotas.todas()) {
+			for (Field campo : metodo.getDeclaringClass().getDeclaredFields()) {
+				boolean constante = Modifier.isFinal(campo.getModifiers()) && !Map.class.isAssignableFrom(campo.getType())
+						&& !Collection.class.isAssignableFrom(campo.getType()) && !campo.getType().isArray();
+				if (Modifier.isStatic(campo.getModifiers()) && !campo.isSynthetic() && !constante) {
+					mutaveis.add(campo.toString());
+				}
+			}
+		}
+		assertEquals(new TreeSet<String>(), mutaveis);
 	}
 
 	@Test

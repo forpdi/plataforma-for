@@ -13,6 +13,7 @@ import org.forpdi.core.jobs.EmailSenderTask;
 import org.forpdi.core.jobs.NotificationEmail;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.system.Archive;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -147,6 +148,15 @@ public class UnitControllerTest {
 
 	@Test
 	public void avisoDeUnidadeRelacionadaVaiParaOResponsavelGravado() throws Exception {
+		assertAvisoVaiParaOResponsavelGravado("updateProcess");
+	}
+
+	@Test
+	public void avisoDeProcessoNovoVaiParaOResponsavelGravado() throws Exception {
+		assertAvisoVaiParaOResponsavelGravado("saveProcess");
+	}
+
+	private void assertAvisoVaiParaOResponsavelGravado(String rota) throws Exception {
 		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
 		Unit origem = unidade("origem");
 		Unit nova = unidade("nova");
@@ -160,14 +170,22 @@ public class UnitControllerTest {
 		recebida.setId(nova.getId());
 		recebida.setUser(forjado);
 		Process pedido = new Process();
-		pedido.setId(processo.getId());
+		pedido.setId("updateProcess".equals(rota) ? processo.getId() : null);
 		pedido.setName("Processo");
 		pedido.setObjective("Objetivo");
 		pedido.setFileLink("");
 		pedido.setUnit(origem);
 		pedido.setRelatedUnits(new ArrayList<>(Arrays.asList(recebida)));
+		if (pedido.getId() == null) { // o cadastro exige um arquivo
+			cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", System.getProperty("java.io.tmpdir"));
+			Archive arquivo = new Archive();
+			arquivo.setName("ausente.pdf");
+			arquivo.setCompany(massa.um(Company.class));
+			pedido.setFile(cenario.salvar(arquivo));
+			pedido.setFileLink("/plataforma-for/api/file/" + arquivo.getId());
+		}
 
-		Resposta resposta = cenario.como(chefe).executar(ProcessController.class, "updateProcess", pedido);
+		Resposta resposta = cenario.como(chefe).executar(ProcessController.class, rota, pedido);
 		assertTrue(resposta.toString(), resposta.sucesso());
 		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
 		Mockito.verify(fila).add(email.capture());

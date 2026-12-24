@@ -2423,7 +2423,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	}
 	
 	/** Pasta exclusiva desta exportação. */
-	private File workspace() throws IOException {
+	File workspace() throws IOException {
 		if (this.workspace == null) {
 			String configured = SystemConfigs.getConfig("store.pdfs", null);
 			if (configured == null || configured.trim().isEmpty() || configured.startsWith("${")) {

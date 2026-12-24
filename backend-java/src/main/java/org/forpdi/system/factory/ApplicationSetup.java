@@ -11,6 +11,7 @@ import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.core.tenancy.TenantWriteListener;
 import org.forpdi.system.SafeLinkListener;
+import org.hibernate.SessionFactory;
 import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
@@ -35,6 +36,13 @@ public class ApplicationSetup {
 		}
 	}
 
+	/** Conferências feitas em toda leitura e gravação. */
+	static void registerListeners(SessionFactory factory) {
+		TenantLoadListener.register(factory);
+		TenantWriteListener.register(factory);
+		SafeLinkListener.register(factory);
+	}
+
 	public void initializeAtStartup(@Observes ServletContext context) {
 
 	}
@@ -43,9 +51,7 @@ public class ApplicationSetup {
 	public ApplicationSetup(SessionFactoryProducer factoryProducer, BeanManager beans) {
 		requireTenantIsolation(beans);
 		factoryProducer.initialize("hibernate.cfg.xml");
-		TenantLoadListener.register(factoryProducer.getInstance());
-		TenantWriteListener.register(factoryProducer.getInstance());
-		SafeLinkListener.register(factoryProducer.getInstance());
+		registerListeners(factoryProducer.getInstance());
 		
 		// Usado apenas para conferir os hashes de senha antigos.
 		CryptManager.updateSalt("@2b_A", "7-!x$");

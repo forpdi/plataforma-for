@@ -22,3 +22,24 @@ test("a política de conteúdo não permite scripts embutidos nem de outros site
 	assert.match(regras, /object-src 'none'/);
 	assert.match(regras, /frame-ancestors 'none'/);
 });
+
+test("arquivos enviados não executam código nem abrem no domínio do sistema", () => {
+	assert.match(regras, /<Location "\/upload\/">\s*Header always set Content-Security-Policy "default-src 'none'; sandbox"/);
+	const baixados = new RegExp(/<LocationMatch "([^"]+)">\s*Header always set Content-Disposition "attachment"/.exec(regras)[1]
+		.replace("(?i:", "(?:"));
+	for (const nome of ["a.pdf", "a.svg", "a.html", "a.png.html", "semextensao"]) {
+		assert.ok(baixados.test("/upload/" + nome), nome);
+	}
+	for (const nome of ["a.png", "a.jpg", "a.jpeg", "a.gif", "a.bmp"]) {
+		assert.ok(!baixados.test("/upload/" + nome), nome);
+	}
+});
+
+test("o Apache só carrega o necessário e envia os cabeçalhos de segurança", () => {
+	assert.doesNotMatch(servidor, /mod_(status|info|cgid?|autoindex|userdir|dav|proxy_ajp|php)/);
+	assert.match(servidor, /^TraceEnable Off$/m);
+	assert.match(servidor, /^ServerTokens Prod$/m);
+	assert.match(servidor, /<Directory \/>[^<]*Require all denied/);
+	assert.match(regras, /X-Content-Type-Options "nosniff"/);
+	assert.match(regras, /Strict-Transport-Security "max-age=\d{8}"/);
+});
