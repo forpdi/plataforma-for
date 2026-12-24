@@ -193,10 +193,12 @@ docker compose build
 # comando termina com erro: veja o motivo em "docker compose logs forpdi-backend" e rode de novo.
 docker compose up -d --wait forpdi-backend
 
-# Confira se todos foram movidos. Os que falharam continuam na pasta pública, e as imagens entre eles
-# abririam sem login: corrija a causa e rode "docker compose restart forpdi-backend" antes de seguir.
 docker compose logs forpdi-backend | grep -iE "anexo|arquivo"
+```
 
+Confira o log **antes de liberar o acesso**. A última linha precisa ser "Nenhum anexo antigo continua na pasta pública". Se não for, as imagens que restaram lá abririam sem login: corrija a causa, rode `docker compose restart forpdi-backend` e confira de novo.
+
+```shell
 docker compose up -d
 ```
 
