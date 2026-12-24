@@ -55,6 +55,7 @@ public class ApplicationSetup {
 		try {
 			LegacyUploads uploads = new LegacyUploads(new HibernateDAO(mngr),
 					new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage());
+			uploads.renewLinks();
 			uploads.move();
 		} catch (RuntimeException ex) {
 			LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);

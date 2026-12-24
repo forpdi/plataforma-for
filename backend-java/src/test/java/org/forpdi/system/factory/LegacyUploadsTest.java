@@ -128,6 +128,17 @@ public class LegacyUploadsTest {
 	}
 
 	@Test
+	public void linksDoEnderecoAntigoDaAplicacaoSaoRenovados() {
+		Attachment antigo = anexo(a, ana, "https://a.edu.br/forpdi/api/file/7");
+		Attachment atual = anexo(a, ana, "/plataforma-for/api/file/8");
+		cenario.novaRequisicao();
+		new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), new FileStorage(privada.getPath())).renewLinks();
+		cenario.novaRequisicao();
+		assertEquals("https://a.edu.br/plataforma-for/api/file/7", ler(antigo).getFileLink());
+		assertEquals("/plataforma-for/api/file/8", ler(atual).getFileLink());
+	}
+
+	@Test
 	public void cadaAnexoMantemOProprioNome() throws Exception {
 		arquivo("levelinstance-5_1.pdf");
 		String link = "/upload/levelinstance-5_1.pdf";

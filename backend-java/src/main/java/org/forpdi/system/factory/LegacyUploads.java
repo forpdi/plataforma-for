@@ -24,6 +24,7 @@ import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 
 /**
  * Tira da pasta pública os anexos das versões anteriores, que tinham nomes previsíveis e abriam
@@ -51,6 +52,17 @@ class LegacyUploads {
 		private final List<Archive> archives = new ArrayList<>();
 		/** Anexos dos planos: só tinham o endereço do arquivo. */
 		private final List<Attachment> attachments = new ArrayList<>();
+	}
+
+	/** O endereço da aplicação mudou de /forpdi para /plataforma-for, e os links gravados não acompanharam. */
+	void renewLinks() {
+		for (Class<? extends SimpleLogicalDeletableEntity> entity : ArchiveBS.CITING) {
+			this.dao.execute(session -> session
+					.createQuery("update " + entity.getName() + " set fileLink = replace(fileLink, :before, :after)"
+							+ " where fileLink like :legacy")
+					.setParameter("before", "/forpdi/api/file/").setParameter("after", "/plataforma-for/api/file/")
+					.setParameter("legacy", "%/forpdi/api/file/%").executeUpdate());
+		}
 	}
 
 	void move() {

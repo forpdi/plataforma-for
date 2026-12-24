@@ -43,7 +43,8 @@ public class ArchiveBS extends HibernateBusiness {
 	private static final int MAX_NAME_LENGTH = 250;
 	private static final Logger LOGGER = Logger.getLogger(ArchiveBS.class);
 	private static final Pattern SITE = Pattern.compile("^https?://[^/]+");
-	private static final List<Class<? extends SimpleLogicalDeletableEntity>> CITING = Arrays.asList(Attachment.class,
+	/** Entidades que têm um fileLink. */
+	public static final List<Class<? extends SimpleLogicalDeletableEntity>> CITING = Arrays.asList(Attachment.class,
 			Process.class, FieldItem.class, FieldSubItem.class, PlanRiskItemField.class, PlanRiskSubItemField.class);
 	private static final String LINK_PREFIX = "/plataforma-for/api/file/";
 	private static final Pattern LINK = Pattern.compile("^" + LINK_PREFIX + "(\\d{1,18})$");
