@@ -1,4 +1,4 @@
-FROM node:24.24.0-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 
 WORKDIR /usr/app
 COPY package.json yarn.lock ./
@@ -7,7 +7,7 @@ COPY . .
 RUN yarn test && yarn build
 
 
-FROM httpd:2.4.72@sha256:1d8c9f08f254f0c26dd44956602919754ee47cc82290f6ab57ea8b89ee9490fc
+FROM httpd:2.4.72@sha256:5642c166d304d04e619707ee189b69d0d0da10e5da1282139633b3ffef0093d8
 
 COPY conf/httpd.conf conf/plataforma-for.conf /usr/local/apache2/conf/
 RUN TRUSTED_PROXY=127.0.0.1 httpd -t && rm -rf /usr/local/apache2/htdocs/* /usr/local/apache2/cgi-bin
