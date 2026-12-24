@@ -1,12 +1,10 @@
 package org.forpdi.planning.fields;
 
 import org.forpdi.core.abstractions.BusinessRuleException;
-import java.io.IOException;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -37,9 +35,9 @@ import org.forpdi.planning.permissions.ManagePlanPermission;
 import org.forpdi.planning.structure.LevelAccessPolicy;
 import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevelInstance;
-import org.forpdi.system.FileStorage;
+import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 import jakarta.validation.constraints.NotEmpty;
-import com.controladora.base.Controladora;
 import br.com.caelum.vraptor.Consumes;
 import br.com.caelum.vraptor.Controller;
 import br.com.caelum.vraptor.Get;
@@ -61,6 +59,8 @@ public class FieldsController extends AbstractController {
 	private BudgetBS budgetElementBs;
 	@Inject
 	private LevelAccessPolicy policy;
+	@Inject
+	private ArchiveBS archiveBS;
 
 	/**
 	 * Salvar um novo orçamento no banco de dados, relacionando a uma instancia
@@ -707,11 +707,13 @@ public class FieldsController extends AbstractController {
 				this.forbidden();
 				return;
 			}
-			if (!new Controladora(this.request.getServletContext()).isUploadedFile(attachment.getFileLink())) {
+			Archive archive = this.archiveBS.retrieveByLink(attachment.getFileLink());
+			if (archive == null) {
 				this.fail("O arquivo anexado não foi encontrado.");
 				return;
 			}
 			attachment.setId(null);
+			attachment.setName(archive.getName());
 			attachment.setLevelInstance(levelInstance);
 			this.bs.saveAttachment(attachment);
 			this.success(attachment);
@@ -761,7 +763,7 @@ public class FieldsController extends AbstractController {
 				this.forbidden();
 				return;
 			}
-			this.deleteAttachments(Collections.singletonList(attachment));
+			this.bs.deleteAttachment(attachment);
 			this.success(attachment);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -820,27 +822,13 @@ public class FieldsController extends AbstractController {
 				}
 				list.add(attachment);
 			}
-			this.deleteAttachments(list);
+			for (Attachment attachment : list) {
+				this.bs.deleteAttachment(attachment);
+			}
 			this.success(attachmentList);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail(e);
-		}
-	}
-
-	/**
-	 * Exclui os anexos e os arquivos que nenhum outro registro utiliza. Os arquivos das versões
-	 * anteriores ficam: têm o nome original e podem ser o mesmo de um anexo de outra instituição.
-	 */
-	private void deleteAttachments(List<Attachment> attachments) throws IOException {
-		Controladora uploads = new Controladora(this.request.getServletContext());
-		for (Attachment attachment : attachments) {
-			this.bs.deleteAttachment(attachment);
-			String link = attachment.getFileLink();
-			String name = link == null ? null : link.substring(link.lastIndexOf('/') + 1);
-			if (uploads.isUploadedFile(link) && FileStorage.isGeneratedName(name) && !this.bs.isFileInUse(name)) {
-				uploads.removeArquivo(name);
-			}
 		}
 	}
 }

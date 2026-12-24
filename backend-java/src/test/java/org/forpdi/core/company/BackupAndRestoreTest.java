@@ -31,6 +31,8 @@ import org.forpdi.planning.fields.table.TableValues;
 import org.forpdi.planning.plan.Plan;
 import org.forpdi.planning.plan.PlanMacro;
 import org.forpdi.planning.structure.StructureLevelInstance;
+import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -134,6 +136,33 @@ public class BackupAndRestoreTest {
 				.createAlias("levelInstance", "levelInstance").createAlias("levelInstance.plan", "plan")
 				.createAlias("plan.parent", "macro").add(Restrictions.eq("macro.company", b)).uniqueResult();
 		assertEquals(ana.getId().toString(), valor.getValue());
+	}
+
+	@Test
+	public void anexoSoEhImportadoComOArquivoDele() throws Exception {
+		Massa massa = new Massa(cenario, a, ana);
+		Long macro = massa.um(PlanMacro.class).getId();
+		Archive arquivo = massa.com("Archive.name", "ata.pdf").um(Archive.class);
+		massa.com("Attachment.name", "ata.pdf").com("Attachment.fileLink", ArchiveBS.linkOf(arquivo)).um(Attachment.class);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		cenario.em(dominioA).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+
+		cenario.em(dominioB).como(bia);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		cenario.novaRequisicao();
+		assertEquals("Em outra instituição, o link não abriria", 1, anexosDe(arquivo));
+
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(saida.toByteArray()).sucesso());
+		assertTrue(restaurar().sucesso());
+		cenario.novaRequisicao();
+		assertEquals(2, anexosDe(arquivo));
+	}
+
+	private int anexosDe(Archive arquivo) {
+		return cenario.dao().newCriteria(Attachment.class).add(Restrictions.eq("fileLink", ArchiveBS.linkOf(arquivo)))
+				.list().size();
 	}
 
 	@Test

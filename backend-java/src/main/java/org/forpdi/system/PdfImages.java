@@ -40,7 +40,6 @@ public class PdfImages implements ImageProvider {
 	private static final Logger LOG = Logger.getLogger(PdfImages.class);
 	private static final Pattern EMBEDDED = Pattern.compile("^data:image/[\\w.+-]+;base64,(.*)$",
 			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-	private static final Pattern ARCHIVE = Pattern.compile("^/plataforma-for/api/file/(\\d{1,18})$");
 	private static final Pattern SOURCE = Pattern.compile("\\ssrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
 			Pattern.CASE_INSENSITIVE);
 
@@ -119,9 +118,8 @@ public class PdfImages implements ImageProvider {
 		if (baseUrl != null && !baseUrl.isEmpty() && path.startsWith(baseUrl)) {
 			path = path.substring(baseUrl.replaceAll("/+$", "").length());
 		}
-		Matcher archive = ARCHIVE.matcher(path);
-		if (archive.matches()) {
-			Archive stored = this.archives.retrieve(Long.valueOf(archive.group(1)));
+		if (ArchiveBS.isLink(path)) {
+			Archive stored = this.archives.retrieveByLink(path);
 			return stored == null ? null : this.archives.fileOf(stored);
 		}
 		return new Controladora(this.request.getServletContext()).fileOf(path);

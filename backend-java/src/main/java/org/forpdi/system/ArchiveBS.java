@@ -3,6 +3,8 @@ package org.forpdi.system;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.io.File;
 import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -11,6 +13,7 @@ import jakarta.servlet.ServletContext;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
 import org.forpdi.core.properties.SystemConfigs;
+import org.hibernate.criterion.Restrictions;
 
 import com.controladora.base.Controladora;
 
@@ -25,7 +28,9 @@ import br.com.caelum.vraptor.observer.upload.UploadedFile;
 public class ArchiveBS extends HibernateBusiness {
 
 	public static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
-	private static final int MAX_NAME_LENGTH = 255;
+	private static final int MAX_NAME_LENGTH = 250;
+	private static final String LINK_PREFIX = "/plataforma-for/api/file/";
+	private static final Pattern LINK = Pattern.compile("^" + LINK_PREFIX + "(\\d{1,18})$");
 
 	@Inject
 	@Current
@@ -52,11 +57,27 @@ public class ArchiveBS extends HibernateBusiness {
 	 * @return o anexo, ou null se não existir ou pertencer a outra instituição
 	 */
 	public Archive retrieve(Long id) {
-		Archive archive = this.exists(id, Archive.class);
-		if (archive == null || archive.isDeleted() || archive.getCompany() == null || this.domain == null) {
+		if (id == null || this.domain == null) {
 			return null;
 		}
-		return archive.getCompany().getId().equals(this.domain.getCompany().getId()) ? archive : null;
+		return (Archive) this.dao.newCriteria(Archive.class).add(Restrictions.eq("id", id))
+				.add(Restrictions.eq("company", this.domain.getCompany())).add(Restrictions.eq("deleted", false))
+				.uniqueResult();
+	}
+
+	/** Endereço, sem o do site, que entrega o anexo a quem participa da instituição dele. */
+	public static String linkOf(Archive archive) {
+		return LINK_PREFIX + archive.getId();
+	}
+
+	public static boolean isLink(String link) {
+		return link != null && LINK.matcher(link).matches();
+	}
+
+	/** Recupera o anexo da instituição atual a partir de {@link #linkOf(Archive)}, ou null. */
+	public Archive retrieveByLink(String link) {
+		Matcher matcher = LINK.matcher(link == null ? "" : link);
+		return matcher.matches() ? this.retrieve(Long.valueOf(matcher.group(1))) : null;
 	}
 
 	/** Localiza o conteúdo no disco. Os anexos antigos ficam na pasta de uploads, com o nome original. */

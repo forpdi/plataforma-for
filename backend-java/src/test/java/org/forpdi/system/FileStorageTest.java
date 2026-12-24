@@ -86,9 +86,10 @@ public class FileStorageTest {
 	}
 
 	@Test
-	public void removeSomenteArquivosDaPasta() throws IOException {
-		String nome = gravar("foto.png", PNG, 1024);
-		assertTrue(storage.delete(nome));
-		assertFalse(storage.delete(nome));
+	public void reconheceImagensPelaExtensao() {
+		assertTrue(FileStorage.isImage("Foto.PNG"));
+		for (String nome : new String[] { "ata.pdf", "foto.png.zip", "foto", "pagina.svg", null }) {
+			assertFalse(nome, FileStorage.isImage(nome));
+		}
 	}
 }

@@ -53,6 +53,8 @@ import org.forpdi.planning.structure.StructureBS;
 import org.forpdi.planning.structure.StructureLevel;
 import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.planning.structure.StructureLevelInstanceDetailed;
+import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
 
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
@@ -81,6 +83,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	@Inject private CompanyBS companyBS;
 	@Inject private UserBS userBS;
 	@Inject	private FieldsBS fieldsBS;
+	@Inject private ArchiveBS archiveBS;
 	@Inject @Current private CompanyDomain domain;
 	
 	@Inject
@@ -705,6 +708,11 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 			List<Attachment> attachmentsList = this.reader.fromJson(content, new TypeToken<List<Attachment>>() {}.getType());
 			if (!GeneralUtils.isEmpty(attachmentsList)) {
 				attachmentsList.forEach((attachment) -> {
+					if (!this.hasFile(attachment)) {
+						LOGGER.warnf("O anexo %s não foi importado: o arquivo dele não está nesta instituição.",
+								attachment.getName());
+						return;
+					}
 					attachment.setId(null);
 					attachment.setLevelInstance(structureLevelInstances.get(attachment.getExportStructureLevelInstanceId()));
 					final String authorEmail = attachment.getExportAuthorMail();
@@ -926,6 +934,18 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		public boolean shouldSkipClass(Class<?> type) {
 			return false;
 		}
+	}
+
+	/**
+	 * O arquivo exportado só tem o link dos anexos. Em outra instituição ou instalação, o mesmo
+	 * link não existe ou leva a um arquivo diferente.
+	 */
+	private boolean hasFile(Attachment attachment) {
+		if (!ArchiveBS.isLink(attachment.getFileLink())) {
+			return true; // anexo de uma versão anterior, na pasta pública
+		}
+		final Archive archive = this.archiveBS.retrieveByLink(attachment.getFileLink());
+		return archive != null && archive.getName().equals(attachment.getName());
 	}
 
 	/** Os registros importados só podem apontar para quem participa da instituição de destino. */

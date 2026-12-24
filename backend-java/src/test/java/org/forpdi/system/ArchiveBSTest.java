@@ -19,6 +19,9 @@ import org.forpdi.core.notification.NotificationBS;
 import org.forpdi.core.notification.NotificationType;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.fields.FieldsController;
+import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Massa;
 import org.forpdi.testes.Resposta;
@@ -140,5 +143,48 @@ public class ArchiveBSTest {
 		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
 		Mockito.verify(fila).add(email.capture());
 		assertNull(email.getValue().getAttachment());
+	}
+
+	private Resposta anexar(StructureLevelInstance nivel, String link) {
+		Attachment anexo = new Attachment();
+		anexo.setName("outro nome.pdf");
+		anexo.setFileLink(link);
+		anexo.setLevelInstance(nivel);
+		return cenario.executar(FieldsController.class, "saveAttachment", anexo);
+	}
+
+	private Long enviado(String nome) throws java.io.IOException {
+		Resposta resposta = enviar(nome, "%PDF-1.4");
+		assertTrue(resposta.toString(), resposta.sucesso());
+		return resposta.dados().getAsJsonObject().get("id").getAsLong();
+	}
+
+	@Test
+	public void anexoDoPlanoFicaNaPastaPrivada() throws Exception {
+		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.MANAGER);
+		StructureLevelInstance nivel = new Massa(cenario, a, gerente).um(StructureLevelInstance.class);
+		cenario.em(dominioB).como(bia);
+		String deOutra = "/plataforma-for/api/file/" + enviado("de b.pdf");
+
+		cenario.em(dominioA).como(gerente);
+		Long arquivo = enviado("ata.pdf");
+		Resposta resposta = anexar(nivel, "/plataforma-for/api/file/" + arquivo);
+		assertTrue(resposta.toString(), resposta.sucesso());
+		assertEquals("O nome é o do arquivo enviado", "ata.pdf",
+				resposta.dados().getAsJsonObject().get("name").getAsString());
+		for (String link : new String[] { deOutra, "/upload/ata.pdf", "https://a.edu.br/plataforma-for/api/file/" + arquivo,
+				"/plataforma-for/api/file/999", "/plataforma-for/api/file/" + arquivo + "/../1", "javascript:x", null }) {
+			assertEquals(link, 400, anexar(nivel, link).status());
+		}
+
+		assertEquals(200, baixar(arquivo));
+		assertEquals(401, cenario.anonimo().executar(BackupAndRestoreController.class, "readFile", arquivo).status());
+		cenario.em(dominioB).como(bia);
+		assertEquals(404, baixar(arquivo));
+
+		cenario.em(dominioA).como(gerente);
+		assertTrue(cenario.enviarJson(FieldsController.class, "deleteListOfAttachment", "{\"attachmentList\":{\"list\":["
+				+ resposta.dados().getAsJsonObject().get("id") + "],\"total\":1}}").sucesso());
+		assertEquals("O mesmo arquivo pode estar em outro registro", 200, baixar(arquivo));
 	}
 }

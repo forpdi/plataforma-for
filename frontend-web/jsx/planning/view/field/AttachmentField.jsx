@@ -86,7 +86,7 @@ export default React.createClass({
 				</p>
 			</div>
 		);
-		var url = FileStore.url+"/upload";
+		var url = FileStore.url+"/uploadlocal";
 		var formatsRegex = "gif|jpg|jpeg|jpg2|jp2|bmp|tiff|png|ai|psd|"+
 		"pdf|doc|docx|odt|rtf|txt|xml|xlsx|xls|ods|csv|ppt|pptx|ppsx|odp|"+
 		"mp3|wav|wma|ogg|aac|"+
@@ -98,7 +98,7 @@ export default React.createClass({
 			var file = {
 				name: Modal.fileName,
 				description: "",
-				fileLink: resp.message,
+				fileLink: "/plataforma-for/api/file/" + resp.data.id,
 				levelInstance: {
 					id: me.props.levelInstanceId
 				}
@@ -114,7 +114,7 @@ export default React.createClass({
 		};
 		var onFailure = function (resp) {
 			Modal.hide();
-			me.setState({error: resp.message});
+			me.context.toastr.addAlertError(resp.message);
 		};
 		var formats = "Imagens: gif, jpg, jpeg, jpg2, jp2, bmp, tiff, png, ai, psd\n"+
 			"Documentos: pdf, doc, docx, odt, rtf, txt, xml, xlsx, xls, ods, csv, ppt, pptx, ppsx, odp\n"+

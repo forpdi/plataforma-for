@@ -15,7 +15,8 @@ import org.apache.commons.fileupload.servlet.ServletFileUpload;
 import org.forpdi.system.FileStorage;
 
 /**
- * Recebe os arquivos publicados na pasta de uploads, como fotos de perfil e anexos.
+ * Recebe as imagens da pasta de uploads, que o servidor web publica para qualquer pessoa. Os anexos
+ * ficam em {@link org.forpdi.system.ArchiveBS}.
  */
 public class Controladora {
 
@@ -45,15 +46,6 @@ public class Controladora {
 	}
 
 	/**
-	 * Remove um arquivo da pasta de uploads.
-	 *
-	 * @return true se o arquivo existia e foi removido
-	 */
-	public boolean removeArquivo(String nomeArquivo) throws IOException {
-		return this.storage.delete(nomeArquivo);
-	}
-
-	/**
 	 * Grava o arquivo da requisição multipart com um nome gerado pelo servidor.
 	 *
 	 * @return URL do arquivo armazenado
@@ -69,6 +61,9 @@ public class Controladora {
 		for (FileItem item : upload.parseRequest(request)) {
 			try {
 				if (!item.isFormField()) {
+					if (!FileStorage.isImage(item.getName())) {
+						throw new BusinessRuleException("Envie uma imagem.");
+					}
 					try (InputStream content = item.getInputStream()) {
 						return this.downloadPath + "/"
 								+ this.storage.store(item.getName(), content, MAX_FILE_SIZE);

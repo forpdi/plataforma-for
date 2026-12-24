@@ -3,6 +3,7 @@ package com.controladora.base;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -85,6 +86,16 @@ public class ControladoraTest {
 	@Test(expected = IllegalArgumentException.class)
 	public void recusaPacoteDeAplicacao() throws Exception {
 		controladora.enviaArquivo(multipart("invasor.war", "PK..", "x", "y"));
+	}
+
+	@Test
+	public void pastaPublicaSoRecebeImagens() throws Exception {
+		try {
+			controladora.enviaArquivo(multipart("ata.pdf", "%PDF-1.4", "x", "y"));
+			fail("Aceitou um documento");
+		} catch (IllegalArgumentException ex) {
+			assertEquals("Envie uma imagem.", ex.getMessage());
+		}
 	}
 
 	@Test

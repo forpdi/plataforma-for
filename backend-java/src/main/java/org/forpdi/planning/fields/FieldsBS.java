@@ -52,7 +52,6 @@ import org.hibernate.criterion.Restrictions;
 import org.hibernate.sql.JoinType;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
-import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
@@ -994,20 +993,6 @@ public class FieldsBS extends HibernateBusiness {
 		return true;
 	}
 
-	/**
-	 * Indica se algum registro, de qualquer instituição, ainda aponta para o arquivo enviado.
-	 */
-	public boolean isFileInUse(String name) {
-		return this.countUses(Attachment.class, "fileLink", name) + this.countUses(User.class, "picture", name)
-				+ this.countUses(Company.class, "logo", name) > 0;
-	}
-
-	/** O link gravado pode ter ou não o endereço do site. */
-	private long countUses(Class<? extends SimpleLogicalDeletableEntity> entity, String property, String name) {
-		return (Long) this.dao.newCriteria(entity).add(Restrictions.like(property, "%/" + name))
-				.add(Restrictions.eq("deleted", false)).setProjection(Projections.rowCount()).uniqueResult();
-	}
-	
 	public List<ScheduleInstance> listAllScheduleInstancesBySchedules(List<Schedule> schedules) {
 		if (GeneralUtils.isEmpty(schedules)) {
 			return Collections.emptyList();
