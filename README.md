@@ -136,6 +136,9 @@ Instale o Apache 2.4 com os módulos `ssl`, `headers`, `proxy` e `proxy_http`. C
 	SSLCertificateFile /etc/ssl/for/cert.pem
 	SSLCertificateKeyFile /etc/ssl/for/chave.pem
 
+	# Os links de convite e de nova senha não podem aparecer no log.
+	CustomLog /var/log/for-acesso.log combined "expr=!(%{REQUEST_URI} =~ m#^/plataforma-for/api/user/(register|reset)/.#)"
+
 	# O navegador não pode informar outro IP de origem.
 	RequestHeader unset X-Forwarded-For early
 	RequestHeader unset X-Forwarded-Host early
