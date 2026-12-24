@@ -2,6 +2,7 @@ import _ from "underscore";
 import React from "react";
 import { sanitizeHtml } from "forpdi/jsx/core/util/Html.js";
 import MaskedInput from 'react-maskedinput';
+import { maskedText } from 'forpdi/jsx/core/util/string.js';
 import RichText from 'forpdi/jsx/vendor/FPDIRichText.jsx';
 import {Link} from 'react-router';
 import DatePicker from 'react-datepicker';
@@ -76,7 +77,7 @@ export default React.createClass({
 			}
 		}
 		if (el.mask) {
-			return el.mask.getRawValue().trim();
+			return maskedText(el.mask);
 		}
 		return el.value;
 	},

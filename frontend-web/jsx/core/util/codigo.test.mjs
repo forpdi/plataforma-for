@@ -54,3 +54,8 @@ test("só imagens de perfil vão para a pasta pública", () => {
 	const telas = linhas(/["'`]\/upload["'`]/).map((linha) => linha.split(":")[0]).sort();
 	assert.deepEqual(telas, ["jsx/core/view/user/ProfileUser.jsx", "jsx/core/view/user/UserEdit.jsx"]);
 });
+
+test("todo campo com máscara é lido sem os sublinhados", () => {
+	assert.deepEqual(linhas(/getRawValue\(/).map((linha) => linha.split(":")[0]), ["jsx/core/util/string.js"]);
+	assert.equal(linhas(/maskedText\(el\.mask\)/).length, 5);
+});
