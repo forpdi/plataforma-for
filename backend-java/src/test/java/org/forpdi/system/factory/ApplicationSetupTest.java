@@ -1,6 +1,7 @@
 package org.forpdi.system.factory;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
@@ -22,6 +23,7 @@ import org.hibernate.service.spi.ServiceRegistryImplementor;
 import org.junit.Assert;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.AdditionalAnswers;
 import org.mockito.Mockito;
 import org.mockito.invocation.Invocation;
@@ -32,11 +34,14 @@ import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.servlet.ServletContext;
 
 public class ApplicationSetupTest {
 
 	@Rule
 	public BancoDeTeste banco = new BancoDeTeste();
+	@Rule
+	public TemporaryFolder pasta = new TemporaryFolder();
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private static BeanManager comDao(Class<?> tipo) {
@@ -74,7 +79,7 @@ public class ApplicationSetupTest {
 				"pre-update SafeLinkListener")), registrados);
 	}
 
-	/** Prepara os dados das versões anteriores: senhas e instituições. */
+	/** Prepara os dados das versões anteriores: senhas, instituições e arquivos. */
 	@Test
 	public void inicializacaoAtualizaOsDadosAntigos() throws Exception {
 		Company a = banco.salvar(instituicao());
@@ -90,16 +95,27 @@ public class ApplicationSetupTest {
 		Archive antigo = new Archive();
 		antigo.setName("contrato.pdf");
 		banco.salvar(antigo);
-		SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
-		SessionFactoryImplementor factory = Mockito.mock(SessionFactoryImplementor.class,
-				AdditionalAnswers.delegatesTo(banco.factory()));
-		Mockito.doReturn(servicosCom(Mockito.mock(EventListenerRegistry.class))).when(factory).getServiceRegistry();
-		Mockito.when(factories.getInstance()).thenReturn(factory);
-		new ApplicationSetup(factories, comDao(TenantAwareDAO.class));
+		File publica = pasta.newFolder("publica");
+		Files.write(new File(publica, "contrato.pdf").toPath(), new byte[] { 1 });
+		System.setProperty("store.files", pasta.newFolder("privada").getPath());
+		try {
+			SessionFactoryProducer factories = Mockito.mock(SessionFactoryProducer.class);
+			SessionFactoryImplementor factory = Mockito.mock(SessionFactoryImplementor.class,
+					AdditionalAnswers.delegatesTo(banco.factory()));
+			Mockito.doReturn(servicosCom(Mockito.mock(EventListenerRegistry.class))).when(factory).getServiceRegistry();
+			Mockito.when(factories.getInstance()).thenReturn(factory);
+			ServletContext contexto = Mockito.mock(ServletContext.class);
+			Mockito.when(contexto.getInitParameter("ARQUIVO_UPLOAD_FORPDI")).thenReturn(publica.getPath());
+			new ApplicationSetup(factories, comDao(TenantAwareDAO.class)).initializeAtStartup(contexto);
+		} finally {
+			System.clearProperty("store.files");
+		}
 
 		banco.novaRequisicao();
 		Assert.assertEquals(a.getId(), banco.dao().exists(ana.getId(), User.class).getPasswordCompany());
 		Assert.assertTrue(banco.dao().exists(antigo.getId(), Archive.class).getOwnerSearched());
+		Assert.assertNotNull(banco.dao().exists(antigo.getId(), Archive.class).getStoredName());
+		Assert.assertEquals(0, publica.list().length);
 	}
 
 	private static ServiceRegistryImplementor servicosCom(EventListenerRegistry registro) {

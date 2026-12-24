@@ -938,12 +938,10 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 	/**
 	 * O arquivo exportado só tem o link dos anexos. Em outra instituição ou instalação, o mesmo
-	 * link não existe ou leva a um arquivo diferente.
+	 * link não existe ou leva a um arquivo diferente. Os links das versões anteriores apontavam para
+	 * a pasta pública e não valem mais: aceitá-los permitiria citar o arquivo de outra instituição.
 	 */
 	private boolean hasFile(Attachment attachment) {
-		if (!ArchiveBS.isLink(attachment.getFileLink())) {
-			return true; // anexo de uma versão anterior, na pasta pública
-		}
 		final Archive archive = this.archiveBS.retrieveByLink(attachment.getFileLink());
 		return archive != null && archive.getName().equals(attachment.getName());
 	}

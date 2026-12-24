@@ -10,9 +10,13 @@ import jakarta.servlet.ServletContext;
 import org.forpdi.core.tenancy.TenantAwareDAO;
 import org.forpdi.core.tenancy.TenantLoadListener;
 import org.forpdi.core.tenancy.TenantWriteListener;
+import org.forpdi.system.ArchiveBS;
+import org.forpdi.system.FileStorage;
 import org.forpdi.system.SafeLinkListener;
 import org.hibernate.SessionFactory;
 import org.jboss.logging.Logger;
+
+import com.controladora.base.Controladora;
 
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 import br.com.caelum.vraptor.boilerplate.factory.SessionFactoryProducer;
@@ -24,6 +28,8 @@ import br.com.caelum.vraptor.boilerplate.util.CryptManager;
 public class ApplicationSetup {
 
 	private static final Logger LOG = Logger.getLogger(ApplicationSetup.class);
+
+	private SessionFactory sessionFactory;
 
 	protected ApplicationSetup() {
 	}
@@ -44,19 +50,29 @@ public class ApplicationSetup {
 	}
 
 	public void initializeAtStartup(@Observes ServletContext context) {
-
+		SessionManager mngr = new SessionManager(this.sessionFactory);
+		try {
+			new LegacyUploads(new HibernateDAO(mngr),
+					new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage())
+							.move();
+		} catch (RuntimeException ex) {
+			LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);
+		} finally {
+			mngr.closeSession();
+		}
 	}
 
 	@Inject
 	public ApplicationSetup(SessionFactoryProducer factoryProducer, BeanManager beans) {
 		requireTenantIsolation(beans);
 		factoryProducer.initialize("hibernate.cfg.xml");
-		registerListeners(factoryProducer.getInstance());
+		this.sessionFactory = factoryProducer.getInstance();
+		registerListeners(this.sessionFactory);
 		
 		// Usado apenas para conferir os hashes de senha antigos.
 		CryptManager.updateSalt("@2b_A", "7-!x$");
 
-		SessionManager mngr = new SessionManager(factoryProducer.getInstance());
+		SessionManager mngr = new SessionManager(this.sessionFactory);
 		HibernateDAO dao = new HibernateDAO(mngr);
 		InitialAccounts accounts = new InitialAccounts(dao);
 		accounts.setup();

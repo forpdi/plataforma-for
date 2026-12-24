@@ -73,7 +73,8 @@ public class BackupAndRestoreTest {
 				.com("AttributeInstance.value", ana.getId().toString());
 		Long macro = massa.um(PlanMacro.class).getId();
 		massa.um(AttributeInstance.class);
-		massa.um(Attachment.class);
+		Archive arquivo = massa.com("Archive.name", "ata.pdf").um(Archive.class);
+		massa.com("Attachment.name", "ata.pdf").com("Attachment.fileLink", ArchiveBS.linkOf(arquivo)).um(Attachment.class);
 		massa.um(TableValues.class);
 		massa.um(ScheduleValues.class);
 		ByteArrayOutputStream saida = new ByteArrayOutputStream();
@@ -105,7 +106,12 @@ public class BackupAndRestoreTest {
 
 	@Test
 	public void restauraEmOutraInstituicaoSemTrazerPessoasDaOrigem() throws Exception {
-		byte[] backup = exportarDeA();
+		Archive arquivoDeB = new Archive();
+		arquivoDeB.setName("ata.pdf");
+		arquivoDeB.setCompany(b);
+		cenario.salvar(arquivoDeB);
+		byte[] backup = alterar(exportarDeA(), "Attachment.json",
+				json -> json.replaceAll("/plataforma-for/api/file/\\d+", ArchiveBS.linkOf(arquivoDeB)));
 		cenario.em(dominioB).como(bia);
 		assertTrue(enviar(backup).sucesso());
 		Resposta resposta = restaurar();
@@ -158,6 +164,17 @@ public class BackupAndRestoreTest {
 		assertTrue(restaurar().sucesso());
 		cenario.novaRequisicao();
 		assertEquals(2, anexosDe(arquivo));
+	}
+
+	@Test
+	public void linkDaPastaPublicaNaoEhImportado() throws Exception {
+		byte[] backup = alterar(exportarDeA(), "Attachment.json",
+				json -> json.replaceAll("/plataforma-for/api/file/\\d+", "/upload/levelinstance-5_0.pdf"));
+		cenario.em(dominioA).como(ana);
+		assertTrue(enviar(backup).sucesso());
+		assertTrue(restaurar().sucesso());
+		assertEquals(0, cenario.dao().newCriteria(Attachment.class).add(Restrictions.like("fileLink", "/upload/%")).list()
+				.size());
 	}
 
 	private int anexosDe(Archive arquivo) {

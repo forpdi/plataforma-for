@@ -59,7 +59,6 @@ public class ArchiveBSTest {
 	@Before
 	public void preparar() {
 		System.setProperty("store.files", pasta.getRoot().getPath() + "/privado");
-		cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", pasta.getRoot().getPath());
 		a = cenario.instituicao("A");
 		b = cenario.instituicao("B");
 		dominioA = cenario.dominio(a, "a.edu.br");
@@ -129,9 +128,12 @@ public class ArchiveBSTest {
 	}
 
 	private Archive anexoAntigo(Company dona) throws java.io.IOException {
-		Files.write(new File(pasta.getRoot(), "antigo.pdf").toPath(), new byte[] { 1 });
+		File privada = new File(pasta.getRoot(), "privado");
+		privada.mkdir();
+		Files.write(new File(privada, "x.antigo").toPath(), new byte[] { 1 });
 		Archive antigo = new Archive();
 		antigo.setName("antigo.pdf");
+		antigo.setStoredName("x.antigo");
 		antigo.setCompany(dona);
 		return cenario.salvar(antigo);
 	}

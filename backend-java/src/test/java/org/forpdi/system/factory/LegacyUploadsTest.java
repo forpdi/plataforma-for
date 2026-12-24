@@ -1,0 +1,178 @@
+package org.forpdi.system.factory;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.forpdi.core.company.BackupAndRestoreController;
+import org.forpdi.core.company.Company;
+import org.forpdi.core.user.User;
+import org.forpdi.core.user.authz.AccessLevels;
+import org.forpdi.planning.fields.attachment.Attachment;
+import org.forpdi.system.Archive;
+import org.forpdi.system.ArchiveBS;
+import org.forpdi.system.FileStorage;
+import org.forpdi.testes.Cenario;
+import org.forpdi.testes.Massa;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+public class LegacyUploadsTest {
+
+	@Rule
+	public Cenario cenario = new Cenario();
+	@Rule
+	public TemporaryFolder pasta = new TemporaryFolder();
+
+	private File publica;
+	private File privada;
+	private Company a;
+	private Company b;
+	private User ana;
+	private User bia;
+
+	@Before
+	public void preparar() throws IOException {
+		publica = pasta.newFolder("publica");
+		privada = pasta.newFolder("privada");
+		System.setProperty("store.files", privada.getPath());
+		a = cenario.instituicao("A");
+		b = cenario.instituicao("B");
+		cenario.dominio(a, "a.edu.br");
+		cenario.dominio(b, "b.edu.br");
+		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.MANAGER);
+		bia = cenario.membro("bia@b.edu.br", b, AccessLevels.MANAGER);
+	}
+
+	@After
+	public void limpar() {
+		System.clearProperty("store.files");
+	}
+
+	private void mover() {
+		cenario.novaRequisicao();
+		new LegacyUploads(cenario.dao(), new FileStorage(publica.getPath()), new FileStorage(privada.getPath())).move();
+		cenario.novaRequisicao();
+	}
+
+	private void arquivo(String nome) throws IOException {
+		Files.write(new File(publica, nome).toPath(), nome.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private Attachment anexo(Company dona, User autor, String link) {
+		return cenario.salvar(new Massa(cenario, dona, autor).com("Attachment.name", "ata.pdf")
+				.com("Attachment.fileLink", link).novo(Attachment.class));
+	}
+
+	private Archive anexoDoForRisco(String nome, Company dona) {
+		Archive archive = new Archive();
+		archive.setName(nome);
+		archive.setCompany(dona);
+		return cenario.salvar(archive);
+	}
+
+	private Attachment ler(Attachment anexo) {
+		return cenario.dao().exists(anexo.getId(), Attachment.class);
+	}
+
+	private Archive arquivoDe(Attachment anexo) {
+		String link = ler(anexo).getFileLink();
+		assertTrue(link, ArchiveBS.isLink(link));
+		return cenario.dao().exists(Long.valueOf(link.substring(link.lastIndexOf('/') + 1)), Archive.class);
+	}
+
+	private String conteudo(Archive archive) throws IOException {
+		return new String(Files.readAllBytes(new File(privada, archive.getStoredName()).toPath()), StandardCharsets.UTF_8);
+	}
+
+	private int baixar(String host, User user, Archive archive) {
+		return cenario.cabecalho("Host", host).como(user)
+				.executar(BackupAndRestoreController.class, "readFile", archive.getId()).status();
+	}
+
+	@Test
+	public void anexoDoPlanoSaiDaPastaPublica() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		Attachment original = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		Attachment copia = anexo(a, ana, "https://a.edu.br/upload/levelinstance-5_0.pdf");
+		mover();
+
+		assertArrayEquals(new String[0], publica.list());
+		Archive archive = arquivoDe(original);
+		assertEquals("As cópias do plano usam o mesmo arquivo", archive.getId(), arquivoDe(copia).getId());
+		assertEquals("ata.pdf", archive.getName());
+		assertEquals("levelinstance-5_0.pdf", conteudo(archive));
+		assertEquals(200, baixar("a.edu.br", ana, archive));
+		assertEquals(404, baixar("b.edu.br", bia, archive));
+	}
+
+	@Test
+	public void anexoDoForRiscoSaiDaPastaPublica() throws Exception {
+		arquivo("contrato.pdf");
+		arquivo("sem dono.pdf");
+		Archive comDono = anexoDoForRisco("contrato.pdf", a);
+		Archive semDono = anexoDoForRisco("sem dono.pdf", null);
+		mover();
+
+		assertArrayEquals(new String[0], publica.list());
+		assertEquals("contrato.pdf", conteudo(cenario.dao().exists(comDono.getId(), Archive.class)));
+		assertEquals("sem dono.pdf", conteudo(cenario.dao().exists(semDono.getId(), Archive.class)));
+		assertEquals(200, baixar("a.edu.br", ana, comDono));
+		assertEquals(404, baixar("a.edu.br", ana, semDono));
+	}
+
+	@Test
+	public void arquivoCitadoPorDuasInstituicoesNaoEhEntregue() throws Exception {
+		arquivo("levelinstance-5_0.pdf");
+		arquivo("contrato.pdf");
+		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		anexo(b, bia, "/upload/levelinstance-5_0.pdf");
+		Archive contratoDeA = anexoDoForRisco("contrato.pdf", a);
+		anexoDoForRisco("contrato.pdf", b);
+		mover();
+
+		assertArrayEquals(new String[0], publica.list());
+		assertNull(arquivoDe(deA).getCompany());
+		assertNull(cenario.dao().exists(contratoDeA.getId(), Archive.class).getCompany());
+	}
+
+	@Test
+	public void fotosContinuamNaPastaPublica() throws Exception {
+		arquivo("imageicon-5");
+		arquivo("logo.png");
+		ana.setPicture("/upload/imageicon-5");
+		cenario.salvar(ana);
+		a.setLogo("https://a.edu.br/upload/logo.png");
+		cenario.salvar(a);
+		anexo(a, ana, "/upload/logo.png");
+		mover();
+		assertEquals(2, publica.list().length);
+	}
+
+	@Test
+	public void arquivoCopiadoDepoisEhMovidoNaInicializacaoSeguinte() throws Exception {
+		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		Attachment estranho = anexo(a, ana, "/upload/..");
+		mover();
+		assertEquals("/upload/levelinstance-5_0.pdf", ler(anexo).getFileLink());
+		assertEquals("/upload/..", ler(estranho).getFileLink());
+
+		arquivo("levelinstance-5_0.pdf");
+		mover();
+		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(anexo)));
+		String link = ler(anexo).getFileLink();
+		mover();
+		assertEquals("Só é movido uma vez", link, ler(anexo).getFileLink());
+		assertFalse(new File(publica, "levelinstance-5_0.pdf").exists());
+	}
+}

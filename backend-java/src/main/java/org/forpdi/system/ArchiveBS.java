@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
-import jakarta.servlet.ServletContext;
 
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.event.Current;
@@ -28,7 +27,6 @@ import org.hibernate.criterion.Projections;
 import org.hibernate.criterion.Restrictions;
 import org.jboss.logging.Logger;
 
-import com.controladora.base.Controladora;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
 import br.com.caelum.vraptor.observer.upload.UploadedFile;
@@ -56,7 +54,7 @@ public class ArchiveBS extends HibernateBusiness {
 		if (this.domain == null) {
 			throw new BusinessRuleException("Não há instituição definida para este endereço.");
 		}
-		String storedName = this.privateStorage().store(upload.getFileName(), upload.getFile(), MAX_FILE_SIZE);
+		String storedName = privateStorage().store(upload.getFileName(), upload.getFile(), MAX_FILE_SIZE);
 		// O banco não aceita caracteres fora do plano básico, como os emojis.
 		String name = upload.getFileName().replaceAll("[\\x{10000}-\\x{10FFFF}]", "");
 		Archive archive = new Archive();
@@ -98,8 +96,7 @@ public class ArchiveBS extends HibernateBusiness {
 	}
 
 	/**
-	 * Exclui o anexo e o arquivo dele, se nenhum registro da instituição os citar. O arquivo das
-	 * versões anteriores fica, porque o nome original pode ser o de outro anexo.
+	 * Exclui o anexo e o arquivo dele, se nenhum registro da instituição os citar.
 	 */
 	public void deleteIfUnused(String link) {
 		Archive archive = this.retrieveByLink(link);
@@ -110,7 +107,7 @@ public class ArchiveBS extends HibernateBusiness {
 		this.persist(archive);
 		try {
 			if (archive.getStoredName() != null) {
-				this.privateStorage().delete(archive.getStoredName());
+				privateStorage().delete(archive.getStoredName());
 			}
 		} catch (IOException ex) {
 			LOGGER.warnf(ex, "O arquivo do anexo %s não foi apagado do disco.", archive.getId());
@@ -137,16 +134,16 @@ public class ArchiveBS extends HibernateBusiness {
 		return (Long) (filter == null ? criteria : criteria.add(filter)).uniqueResult() > 0;
 	}
 
-	/** Localiza o conteúdo no disco. Os anexos antigos ficam na pasta de uploads, com o nome original. */
+	/**
+	 * Localiza o conteúdo no disco.
+	 *
+	 * @return o arquivo, ou null se for de uma versão anterior e ainda não tiver sido encontrado
+	 */
 	public File fileOf(Archive archive) throws IOException {
-		if (archive.getStoredName() != null) {
-			return this.privateStorage().resolve(archive.getStoredName());
-		}
-		ServletContext context = this.request.getServletContext();
-		return new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)).resolve(archive.getName());
+		return archive.getStoredName() == null ? null : privateStorage().resolve(archive.getStoredName());
 	}
 
-	private FileStorage privateStorage() {
+	public static FileStorage privateStorage() {
 		return new FileStorage(SystemConfigs.getConfig("store.files", null));
 	}
 }

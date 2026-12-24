@@ -164,6 +164,14 @@ public class FileStorage {
 		return file;
 	}
 
+	/** Copia um arquivo das versões anteriores com um nome aleatório, sem conferir o tipo nem o tamanho. */
+	public String copyOf(File legacy) throws IOException {
+		Files.createDirectories(this.baseDir.toPath());
+		String storedName = UUID.randomUUID().toString() + ".antigo";
+		Files.copy(legacy.toPath(), this.resolve(storedName).toPath());
+		return storedName;
+	}
+
 	public boolean delete(String storedName) throws IOException {
 		return Files.deleteIfExists(this.resolve(storedName).toPath());
 	}
