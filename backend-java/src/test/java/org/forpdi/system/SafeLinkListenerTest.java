@@ -92,4 +92,30 @@ public class SafeLinkListenerTest {
 		return resposta.dados().getAsJsonObject().get("id").getAsLong();
 	}
 
+	@Test
+	public void anexoSoApontaParaArquivoEnviado() {
+		for (String link : new String[] { "javascript:x", "https://outro.br/a.pdf", "/upload/../../etc/passwd",
+				"/upload/a/b.pdf", null }) {
+			assertEquals(link, 400, anexar(link).status());
+		}
+	}
+
+	@Test
+	public void arquivoSoEhApagadoQuandoNinguemMaisOUtiliza() throws Exception {
+		File arquivo = pasta.newFile("a.pdf");
+		File foto = pasta.newFile("foto.png");
+		Long primeiro = anexado("/upload/a.pdf");
+		Long segundo = anexado("/upload/a.pdf");
+		User dono = cenario.usuario("outra@pessoa.br", AccessLevels.NONE);
+		dono.setPicture("/upload/foto.png");
+		cenario.dao().persist(dono);
+		Long daFoto = anexado("/upload/foto.png");
+
+		assertTrue(cenario.executar(FieldsController.class, "deleteAttachment", primeiro).sucesso());
+		assertTrue("Ainda usado pelo segundo anexo", arquivo.exists());
+		assertTrue(cenario.enviarJson(FieldsController.class, "deleteListOfAttachment",
+				"{\"attachmentList\":{\"list\":[" + segundo + "," + daFoto + "],\"total\":2}}").sucesso());
+		assertFalse(arquivo.exists());
+		assertTrue("A foto de outra pessoa continua", foto.exists());
+	}
 }

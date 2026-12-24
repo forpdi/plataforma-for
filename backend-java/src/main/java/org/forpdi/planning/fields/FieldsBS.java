@@ -52,6 +52,7 @@ import org.hibernate.criterion.Restrictions;
 import org.hibernate.sql.JoinType;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
+import br.com.caelum.vraptor.boilerplate.SimpleLogicalDeletableEntity;
 import br.com.caelum.vraptor.boilerplate.bean.PaginatedList;
 import br.com.caelum.vraptor.boilerplate.util.GeneralUtils;
 
@@ -997,10 +998,17 @@ public class FieldsBS extends HibernateBusiness {
 	 * 
 	 * @param list
 	 */
-	public void deleteAttachmentList(List<Attachment> list) {
-		for (Attachment attachment : list) {
-			this.deleteAttachment(attachment);
-		}
+	/**
+	 * Indica se algum registro, de qualquer instituição, ainda aponta para o arquivo enviado.
+	 */
+	public boolean isFileInUse(String fileLink) {
+		return this.countUses(Attachment.class, "fileLink", fileLink) + this.countUses(User.class, "picture", fileLink)
+				+ this.countUses(Company.class, "logo", fileLink) > 0;
+	}
+
+	private long countUses(Class<? extends SimpleLogicalDeletableEntity> entity, String property, String fileLink) {
+		return (Long) this.dao.newCriteria(entity).add(Restrictions.eq(property, fileLink))
+				.add(Restrictions.eq("deleted", false)).setProjection(Projections.rowCount()).uniqueResult();
 	}
 	
 	public List<ScheduleInstance> listAllScheduleInstancesBySchedules(List<Schedule> schedules) {

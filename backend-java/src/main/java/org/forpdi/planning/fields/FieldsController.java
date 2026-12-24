@@ -1,9 +1,11 @@
 package org.forpdi.planning.fields;
 
+import java.io.IOException;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -703,6 +705,10 @@ public class FieldsController extends AbstractController {
 				this.forbidden();
 				return;
 			}
+			if (!new Controladora(this.request.getServletContext()).isUploadedFile(attachment.getFileLink())) {
+				this.fail("O arquivo anexado não foi encontrado.");
+				return;
+			}
 			attachment.setId(null);
 			attachment.setLevelInstance(levelInstance);
 			this.bs.saveAttachment(attachment);
@@ -753,20 +759,8 @@ public class FieldsController extends AbstractController {
 				this.forbidden();
 				return;
 			}
-			String nomeArquivo = attachment.getFileLink().substring(attachment.getFileLink().lastIndexOf("/")+1);
-			if (this.bs.deleteAttachment(attachment)) {				
-				Controladora control = new Controladora(this.request.getServletContext());
-				boolean tst = control.removeArquivo(nomeArquivo);
-				if(!tst) {
-					this.fail("Erro ao remover o anexo do arquivo");	
-					LOGGER.error("Unexpected runtime error");					
-					return;
-				}
-				
-				this.success(attachment);
-			} else {
-				this.fail("Não foi possível excluir o anexo.");
-			}
+			this.deleteAttachments(Collections.singletonList(attachment));
+			this.success(attachment);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
@@ -824,7 +818,7 @@ public class FieldsController extends AbstractController {
 				}
 				list.add(attachment);
 			}
-			this.bs.deleteAttachmentList(list);
+			this.deleteAttachments(list);
 			this.success(attachmentList);
 		} catch (Throwable e) {
 			LOGGER.error("Unexpected runtime error", e);
@@ -832,4 +826,15 @@ public class FieldsController extends AbstractController {
 		}
 	}
 
+	/** Exclui os anexos e os arquivos que nenhum outro registro utiliza. */
+	private void deleteAttachments(List<Attachment> attachments) throws IOException {
+		Controladora uploads = new Controladora(this.request.getServletContext());
+		for (Attachment attachment : attachments) {
+			this.bs.deleteAttachment(attachment);
+			String link = attachment.getFileLink();
+			if (uploads.isUploadedFile(link) && !this.bs.isFileInUse(link)) {
+				uploads.removeArquivo(link.substring(link.lastIndexOf('/') + 1));
+			}
+		}
+	}
 }
