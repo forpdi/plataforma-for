@@ -57,7 +57,7 @@ async function doPlano(arquivo, evento, item, campos) {
 	return tela;
 }
 
-const resumo = campos => campos.map(({ name, description, isText, fileLink }) => ({ name, description, isText, fileLink: fileLink || null }));
+const resumo = campos => campos.map(({ name, description, isText, fileLink }) => ({ name, description, isText: !!isText, fileLink: fileLink || null }));
 
 for (const [nome, abrirTela] of Object.entries(TELAS)) {
 	const naEdicao = async () => {
@@ -143,12 +143,98 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		assert.deepEqual(resumo(tela.salvar()), CAMPOS);
 	});
 
+	test(nome + ": esvaziar um texto não tira o campo da tela", async () => {
+		const tela = await naEdicao();
+		tela.editar("Texto");
+		tela.escrever("Texto", "");
+		tela.confirmar("Texto");
+		tela.editar("Texto");
+		tela.escrever("Texto", "<p>depois</p>");
+		tela.confirmar("Texto");
+		assert.deepEqual(resumo(tela.salvar()), [{ ...TEXTO, description: "<p>depois</p>" }, A, B]);
+	});
+
 	test(nome + ": trocar o tipo para anexo sem enviar arquivo é recusado", async () => {
 		const tela = await naEdicao();
 		tela.editar("Texto");
 		tela.mudarTipo("Texto", tipos.ATTACHMENT_FIELD);
 		tela.confirmar("Texto");
 		assert.deepEqual(tela.avisos, ["label.error.file"]);
+	});
+}
+
+/** Cada tela de cadastro, com o que ela envia ao salvar. */
+const CADASTROS = {
+	"item da política": () => cadastroDaPolitica("ItemRegister", { policyId: 1 }, "newItem"),
+	"subitem da política": () => cadastroDaPolitica("SubItemRegister", { policyId: 1, itemId: 5 }, "newSubItem"),
+	"item do plano de risco": () => cadastroDoPlano("PlanRiskRegistryItem", "planRiskItemField"),
+	"subitem do plano de risco": () => cadastroDoPlano("subitem/PlanRiskRegistrySubItem", "planRiskSubItemField")
+};
+
+async function cadastroDaPolitica(arquivo, params, evento) {
+	const tela = await abrir(VISOES + "policy/item/" + arquivo + ".jsx", { ...local, params });
+	const store = tela.store("Item");
+	store.responder("retrieveItem", { attributes: { id: 5, name: "Item" } });
+	if (arquivo === "ItemRegister") { // no cadastro, não há item carregado
+		tela.instancia.setState({ itemModel: null, vizualization: false });
+	}
+	tela.novoCampo = () => tela.instancia.tweakNewField();
+	tela.salvar = () => {
+		tela.elemento.querySelector("#field-description").value = "Novo";
+		tela.instancia.onSubmit();
+		store.enviados.splice(0);
+		store.responder(evento, { data: { id: 9 } });
+		return store.enviados.map(pedido => pedido.data);
+	};
+	return tela;
+}
+
+async function cadastroDoPlano(arquivo, lista) {
+	const tela = await abrir(VISOES + "plan/item/" + arquivo + ".jsx", { ...local, params: { planRiskId: 1, itemId: 5 } });
+	tela.novoCampo = () => tela.instancia.toggleFields();
+	tela.salvar = () => {
+		tela.elemento.querySelector("#field-description").value = "Novo";
+		tela.enviar();
+		return tela.store("PlanRiskItem").enviados.pop().data[lista];
+	};
+	return tela;
+}
+
+for (const [nome, abrirTela] of Object.entries(CADASTROS)) {
+	const comCampos = async () => {
+		const tela = await abrirTela();
+		for (const campo of CAMPOS) {
+			tela.novoCampo();
+			tela.renomear("", campo.name);
+			tela.mudarTipo("", campo.isText ? tipos.TEXT_AREA_FIELD : tipos.ATTACHMENT_FIELD);
+			campo.isText ? tela.escrever("", campo.description) : tela.anexar("", campo.fileLink.slice(-1), campo.description);
+			tela.confirmar("");
+		}
+		return tela;
+	};
+
+	test("cadastro de " + nome + ": os campos são enviados como foram preenchidos", async () => {
+		assert.deepEqual(resumo((await comCampos()).salvar()), CAMPOS);
+	});
+
+	test("cadastro de " + nome + ": excluir outro campo durante a edição não perde o arquivo enviado", async () => {
+		const tela = await comCampos();
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.excluir("Texto");
+		tela.confirmar("A");
+		assert.deepEqual(resumo(tela.salvar()), [{ ...A, description: "c.pdf", fileLink: "/api/file/3" }, B]);
+	});
+
+	test("cadastro de " + nome + ": trocar o arquivo de um campo e excluí-lo não afeta o seguinte", async () => {
+		const tela = await comCampos();
+		tela.editar("A");
+		tela.anexar("A", 3, "c.pdf");
+		tela.confirmar("A");
+		tela.excluir("A");
+		tela.editar("B");
+		tela.confirmar("B");
+		assert.deepEqual(resumo(tela.salvar()), [TEXTO, B]);
 	});
 }
 
