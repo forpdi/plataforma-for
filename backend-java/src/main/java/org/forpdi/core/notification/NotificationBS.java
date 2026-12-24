@@ -63,11 +63,16 @@ public class NotificationBS extends HibernateBusiness {
 	@Inject
 	private UserBS userBS;
 
-	/** Os registros antigos ainda citam quem já saiu da instituição, que não deve ser avisado. */
-	private boolean isRecipient(User user) {
+	/** Os registros antigos ainda citam quem já saiu da instituição, e quem foi bloqueado pode continuar responsável por um nível. */
+	private boolean isRecipient(NotificationType type, User user) {
 		boolean recipient = user != null && this.userBS.existsByUser(user.getId()) != null;
+		if (recipient && this.domain != null && type != NotificationType.RECOVER_PASSWORD) { // a conta pode ser de outra também
+			CompanyUser link = this.userBS.retrieveCompanyUser(user, this.domain.getCompany());
+			recipient = link == null || !link.isBlocked();
+		}
 		if (!recipient) {
-			LOGGER.warnf("E-mail ignorado: o usuário %s não participa da instituição.", user == null ? null : user.getId());
+			LOGGER.warnf("E-mail ignorado: o usuário %s não participa da instituição ou está bloqueado.",
+					user == null ? null : user.getId());
 		}
 		return recipient;
 	}
@@ -140,7 +145,7 @@ public class NotificationBS extends HibernateBusiness {
 	 */
 	public void sendNotificationEmail(NotificationType type, String text, String aux, User user, String url)
 			throws EmailException {
-		if (!this.isRecipient(user)) {
+		if (!this.isRecipient(type, user)) {
 			return;
 		}
 		if (url == null) {
@@ -186,7 +191,7 @@ public class NotificationBS extends HibernateBusiness {
 	 */
 	public void sendAttachedNotificationEmail(NotificationType type, String text, String aux, User user, String url,
 			Archive attachment) throws EmailException {
-		if (!this.isRecipient(user)) {
+		if (!this.isRecipient(type, user)) {
 			return;
 		}
 		if (url == null) {

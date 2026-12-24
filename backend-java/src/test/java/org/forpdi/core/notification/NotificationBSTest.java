@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.forpdi.core.company.Company;
+import org.forpdi.core.company.CompanyUser;
 import org.forpdi.core.jobs.EmailSenderTask;
 import org.forpdi.core.jobs.NotificationEmail;
 import org.forpdi.core.user.User;
+import org.forpdi.core.user.UserBS;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
 import org.forpdi.testes.Resposta;
@@ -25,6 +27,7 @@ public class NotificationBSTest {
 	public Cenario cenario = new Cenario();
 
 	private EmailSenderTask fila;
+	private Company a;
 	private User ana;
 	private User leo;
 	private User bia;
@@ -32,7 +35,7 @@ public class NotificationBSTest {
 	@Before
 	public void preparar() {
 		fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
-		Company a = cenario.instituicao("A");
+		a = cenario.instituicao("A");
 		cenario.em(cenario.dominio(a, "a.edu.br"));
 		ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
 		leo = cenario.membro("leo@a.edu.br", a, AccessLevels.COLABORATOR);
@@ -107,5 +110,20 @@ public class NotificationBSTest {
 		assertEquals(400,
 				cenario.executar(NotificationController.class, "sendMessage", "Assunto", "Oi", bia.getId()).status());
 		Mockito.verifyNoInteractions(fila);
+	}
+
+	/** Quem responde por um nível não pode ser removido da instituição, só bloqueado. */
+	@Test
+	public void quemFoiBloqueadoNaoRecebeOsAvisos() throws Exception {
+		CompanyUser vinculo = cenario.executarBS(UserBS.class).retrieveCompanyUser(leo, a);
+		vinculo.setBlocked(true);
+		cenario.salvar(vinculo);
+		for (NotificationType tipo : new NotificationType[] { NotificationType.LATE_GOAL, NotificationType.FORRISCO_RISK_CLOSE_TO_MATURITY }) {
+			cenario.executarBS(NotificationBS.class).sendNotificationEmail(tipo, "Meta", "", leo, null);
+		}
+		Mockito.verify(fila, Mockito.never()).add(Mockito.any());
+		// A senha é da conta, que pode ser de outra instituição também.
+		cenario.executarBS(NotificationBS.class).sendNotificationEmail(NotificationType.RECOVER_PASSWORD, "link", "", leo, null);
+		Mockito.verify(fila).add(Mockito.any());
 	}
 }
