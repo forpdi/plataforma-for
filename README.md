@@ -247,10 +247,12 @@ Confira também:
 - O saldo dos elementos orçamentários é refeito na inicialização com os orçamentos em uso. As versões anteriores não contavam os das cópias de planos nem devolviam os dos PDIs excluídos, e por isso ele pode mudar e até ficar negativo.
 - Se o MySQL não for o do `docker-compose.yml`, o `binlog_format` precisa ser `ROW`, que é o padrão, ou `MIXED`.
 - Só em estruturas próprias com campos do tipo porcentagem: as versões anteriores gravavam `5%` de duas formas, que nem sempre se distinguem. As que puderam ser reconhecidas são convertidas na inicialização, e o log informa quantas foram. Confira os valores.
-- Três telas das versões anteriores mudavam dados sem avisar, e o sistema não tem como desfazer. Confira:
+- Estas telas das versões anteriores mudavam dados sem avisar, e o sistema não tem como desfazer. Confira:
   - na tabela de metas, confirmar um alcançado de 1.000 ou mais, mesmo sem mudá-lo, gravava o valor dividido por 1.000;
   - editar um risco com mais de uma atividade ligava todas ao processo da última;
-  - editar um plano de ação concluído o reabria.
+  - editar um plano de ação concluído o reabria;
+  - nas tabelas, passar a editar outra linha sem fechar a primeira podia gravar na segunda os valores da primeira;
+  - no plano de metas, as datas escolhidas eram descartadas, com aviso de sucesso.
 - Gravar uma seção do documento do PDI com um campo vazio podia passar o texto de cada campo seguinte para o anterior. O sistema não tem como desfazer a troca: confira os textos das seções.
 - Nos PDIs copiados por versões anteriores, os indicadores agregados continuam compostos pelos do original, e os dois mudam juntos. O log da inicialização diz quais conferir: refaça a composição com os indicadores da própria cópia. Eles também impedem a exclusão dos indicadores do original.
 - Nos documentos de PDIs copiados ou importados por versões anteriores, o campo de plano de metas continua apontando para o plano do original. A tela mostra que o valor não está na lista, e o PDF sai sem as tabelas desse plano. Escolha o plano de novo em cada campo.

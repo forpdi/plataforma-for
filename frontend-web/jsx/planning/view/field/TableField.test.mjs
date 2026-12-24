@@ -136,6 +136,19 @@ test("uma linha nova avisa da opção em branco e soma o total", async () => {
 	assert.deepEqual(enviados[0].tableValues.map(({ value }) => value), ["Aberta", "1,5", "1.5"]);
 });
 
+test("trocar de linha em edição mostra e envia os valores da nova linha", async () => {
+	const situacao = { ...coluna(2, "Situação", tipos.SELECT_FIELD), optionsField: [{ label: "Aberta" }, { label: "Fechada" }] };
+	const colunas = [coluna(1, "Nome", tipos.TEXT_FIELD), situacao];
+	const linha = (id, ...valores) => [id, ...valores.map((value, i) => ({ value, tableStructure: colunas[i] }))];
+	const { tela, enviados } = await abrirLinhas(colunas, linha(5, "Primeira", "Aberta"), linha(6, "Segunda", "Fechada"));
+	tela.clicarEm("[id=edit-table-button-5]");
+	tela.instancia.refs["edit-tabValue0"].refs["field-Nome"].value = "mudou de ideia";
+	tela.clicarEm("[id=edit-table-button-6]");
+	assert.equal(tela.linhas()[0], "Primeira|Aberta");
+	tela.clicarEm(".accepted-budget");
+	assert.deepEqual([enviados[0].id, ...enviados[0].tableValues.map(({ value }) => value)], [6, "Segunda", "Fechada"]);
+});
+
 test("uma pessoa em branco não vira a primeira da lista", async () => {
 	const pessoa = coluna(1, "Responsável", tipos.RESPONSIBLE_FIELD);
 	for (const value of [undefined, ""]) {

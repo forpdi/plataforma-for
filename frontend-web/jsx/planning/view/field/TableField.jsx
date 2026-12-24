@@ -249,7 +249,7 @@ export default React.createClass({
 	renderEditing(row){
 		this.state.totalCountFields = [];		
 		return(			
-			<tr key='new-table'>
+			<tr key={'edit-' + row.id}>
 				{this.state.tableFields.tableStructures.length >0 ?
 					this.state.tableFields.tableStructures.map((model, idx) => {
 						if(model.isInTotal){
