@@ -6,7 +6,6 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import org.apache.commons.io.IOUtils;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.core.user.authz.Permissioned;
@@ -243,24 +242,12 @@ public class DocumentController extends AbstractController {
 	@Permissioned
 	public void exportDocument(String author, String title, String lista) {
 		try {
-			InputStream in = this.pdf.exportDocument(author, title, lista);
-			OutputStream out;
-
-			this.response.reset();
-			this.response.setHeader("Content-Type", "application/pdf");
-			this.response.setHeader("Content-Disposition", "inline; filename=\"" + title + ".pdf\"");
-			out = this.response.getOutputStream();
-			IOUtils.copy(in, out);
-			// out.flush();
-			out.close();
-			in.close();
-			this.result.nothing();
-
-		} catch (
-
-		Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			try (InputStream pdf = this.pdf.exportDocument(author, title, lista)) {
+				this.sendPdf(pdf, title);
+			}
+		} catch (Throwable e) {
+			LOGGER.error("Erro ao exportar o PDF.", e);
+			this.fail("Não foi possível exportar o documento.");
 		}
 		// return null;
 
@@ -277,24 +264,12 @@ public class DocumentController extends AbstractController {
 	@Permissioned
 	public void exportLevelAttributes(Long levelId) {
 		try {
-			InputStream in = this.pdf.exportLevelAttributes(levelId);
-			OutputStream out;
-
-			this.response.reset();
-			this.response.setHeader("Content-Type", "application/pdf");
-			this.response.setHeader("Content-Disposition", "inline; filename=\"exportLevel" + levelId + ".pdf\"");
-			out = this.response.getOutputStream();
-			IOUtils.copy(in, out);
-			// out.flush();
-			out.close();
-			in.close();
-			this.result.nothing();
-
-		} catch (
-
-		Throwable e) {
-			LOGGER.error("Unexpected runtime error", e);
-			this.fail("Ocorreu um erro inesperado: " + e.getMessage());
+			try (InputStream pdf = this.pdf.exportLevelAttributes(levelId)) {
+				this.sendPdf(pdf, "exportLevel" + levelId);
+			}
+		} catch (Throwable e) {
+			LOGGER.error("Erro ao exportar o PDF.", e);
+			this.fail("Não foi possível exportar o documento.");
 		}
 	}
 

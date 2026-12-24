@@ -1,9 +1,8 @@
 package org.forrisco.core.unit;
 
-import java.io.File;
 import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -14,7 +13,6 @@ import javax.inject.Inject;
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang.ArrayUtils;
 import org.forpdi.core.abstractions.AbstractController;
 import org.forpdi.core.company.CompanyDomain;
@@ -639,24 +637,12 @@ public class UnitController extends AbstractController {
 		try {
 		
 			//adicionar os arquivos anexos aos processos?
-			File pdf = this.pdf.exportUnitReport(title, author, units, subunits);
-
-			OutputStream out;
-			FileInputStream fis= new FileInputStream(pdf);
-			this.response.reset();
-			this.response.setHeader("Content-Type", "application/pdf");
-			this.response.setHeader("Content-Disposition", "inline; filename=\"" + title + ".pdf\"");
-			out = this.response.getOutputStream();
-			
-			IOUtils.copy(fis, out);
-			out.close();
-			fis.close();
-			pdf.delete();
-			this.result.nothing();
-			
+			try (InputStream pdf = new FileInputStream(this.pdf.exportUnitReport(title, author, units, subunits))) {
+				this.sendPdf(pdf, title);
+			}
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail(ex.getMessage());
+			LOGGER.error("Erro ao exportar o PDF.", ex);
+			this.fail("Não foi possível exportar o documento.");
 		}
 	}
 }

@@ -1,8 +1,14 @@
 package org.forpdi.core.abstractions;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URLEncoder;
+
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletResponse;
 
+import org.apache.commons.io.IOUtils;
 import org.forpdi.core.tenancy.Transactions;
 import org.forpdi.core.user.auth.UserSession;
 
@@ -26,4 +32,22 @@ public abstract class AbstractController extends br.com.caelum.vraptor.boilerpla
 
 	/** Use para gravações que precisam valer todas ou nenhuma. */
 	@Inject protected Transactions transactions;
+
+	/**
+	 * Envia um PDF para ser aberto no navegador.
+	 *
+	 * @param title
+	 *            nome sugerido para o arquivo, que pode vir do usuário
+	 */
+	protected void sendPdf(InputStream content, String title) throws IOException {
+		String name = (title == null ? "" : title.replaceAll("\\p{Cntrl}", "").trim());
+		name = URLEncoder.encode((name.isEmpty() ? "documento" : name) + ".pdf", "UTF-8").replace("+", "%20");
+		// Sem reset(), que descartaria os cabeçalhos de segurança já definidos.
+		this.httpResponse.setContentType("application/pdf");
+		this.httpResponse.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + name);
+		try (OutputStream out = this.httpResponse.getOutputStream()) {
+			IOUtils.copy(content, out);
+		}
+		this.result.nothing();
+	}
 }

@@ -1,12 +1,10 @@
 package org.forrisco.core.plan;
 
-import org.apache.commons.io.IOUtils;
 import org.forpdi.core.abstractions.AbstractController;
 
-import java.io.File;
 import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.List;
 
 import javax.inject.Inject;
@@ -265,24 +263,12 @@ public class PlanRiskController extends AbstractController {
 	public void exportreport(String title, String author, boolean pre,Long planId, String itens, String subitens) throws IOException, DocumentException{
 		try {
 		
-			File pdf = this.pdf.exportPlanRiskReport(title, author,planId, itens,subitens);
-
-			OutputStream out;
-			FileInputStream fis= new FileInputStream(pdf);
-			this.response.reset();
-			this.response.setHeader("Content-Type", "application/pdf");
-			this.response.setHeader("Content-Disposition", "inline; filename=\"" + title + ".pdf\"");
-			out = this.response.getOutputStream();
-			
-			IOUtils.copy(fis, out);
-			out.close();
-			fis.close();
-			pdf.delete();
-			this.result.nothing();
-			
+			try (InputStream pdf = new FileInputStream(this.pdf.exportPlanRiskReport(title, author,planId, itens,subitens))) {
+				this.sendPdf(pdf, title);
+			}
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail(ex.getMessage());
+			LOGGER.error("Erro ao exportar o PDF.", ex);
+			this.fail("Não foi possível exportar o documento.");
 		}
 	}
 	
@@ -305,24 +291,12 @@ public class PlanRiskController extends AbstractController {
 	public void exportBoardReport(String title, String author, boolean pre,Long planId, String selecao) throws IOException, DocumentException{
 		try {
 		
-			File pdf = this.pdf.exportBoardReport(title, author,planId, selecao);
-
-			OutputStream out;
-			FileInputStream fis= new FileInputStream(pdf);
-			this.response.reset();
-			this.response.setHeader("Content-Type", "application/pdf");
-			this.response.setHeader("Content-Disposition", "inline; filename=\"" + title + ".pdf\"");
-			out = this.response.getOutputStream();
-			
-			IOUtils.copy(fis, out);
-			out.close();
-			fis.close();
-			pdf.delete();
-			this.result.nothing();
-			
+			try (InputStream pdf = new FileInputStream(this.pdf.exportBoardReport(title, author,planId, selecao))) {
+				this.sendPdf(pdf, title);
+			}
 		} catch (Throwable ex) {
-			LOGGER.error("Error while proxying the file upload.", ex);
-			this.fail(ex.getMessage());
+			LOGGER.error("Erro ao exportar o PDF.", ex);
+			this.fail("Não foi possível exportar o documento.");
 		}
 	}
 	
