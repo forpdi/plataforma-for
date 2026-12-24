@@ -387,6 +387,7 @@ public class ItensTest {
 		Unit subunidade = massa.novo(Unit.class);
 		subunidade.setParent(unidade);
 		assertEspera(PlanRisk.class, UnitController.class, "saveSub", subunidade);
+		assertEspera(PlanRisk.class, UnitController.class, "updateUnit", unidade);
 		assertEspera(PlanRisk.class, UnitController.class, "duplicateUnit", Arrays.asList(unidade), massa.um(PlanRisk.class));
 		Method salvarRisco = RiskController.class.getMethod("save", Risk.class);
 		Long plano = massa.um(PlanRisk.class).getId();
@@ -430,6 +431,10 @@ public class ItensTest {
 		assertEquals(400, durante(outra -> outra.get(Policy.class, politica.getId(), LockOptions.UPGRADE).setDeleted(true),
 				PolicyController.class, "Policy", politica).status());
 		assertEquals(0, ativos(Policy.class));
+		Unit unidade = massa.um(Unit.class);
+		assertEquals(400, durante(outra -> outra.get(Unit.class, unidade.getId(), LockOptions.UPGRADE).setDeleted(true),
+				UnitController.class, "updateUnit", unidade).status());
+		assertEquals(0, ativos(Unit.class));
 	}
 
 	@Test

@@ -511,12 +511,13 @@ public class UnitController extends AbstractController {
 				return;
 			}
 
-			existent.setName(unit.getName());
-			existent.setAbbreviation(unit.getAbbreviation());
-			existent.setUser(user);
-			existent.setDescription(unit.getDescription());
-			
-			this.unitBS.persist(existent);
+			this.transactions.runExclusively(existent.getPlanRisk(), existent, () -> {
+				existent.setName(unit.getName());
+				existent.setAbbreviation(unit.getAbbreviation());
+				existent.setUser(user);
+				existent.setDescription(unit.getDescription());
+				this.unitBS.persist(existent);
+			});
 			
 			this.success(existent);
 		} catch (Throwable ex) {
