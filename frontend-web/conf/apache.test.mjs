@@ -45,7 +45,8 @@ test("o Apache só carrega o necessário e envia os cabeçalhos de segurança", 
 });
 
 test("só o caminho da aplicação chega ao backend, por HTTP", () => {
-	assert.match(servidor, /<Location "\/plataforma-for\/">\s*ProxyPreserveHost On\s*ProxyPass "http:\/\/forpdi-backend:8080\/plataforma-for\/"\s*<\/Location>/);
+	assert.match(servidor, /<Location "\/plataforma-for\/">\s*ProxyPreserveHost On\s*ProxyPass "http:\/\/forpdi-backend:8080\/plataforma-for\/"\s*(?:#.*\s*)?SetEnv proxy-sendcl 1\s*<\/Location>/);
+	assert.match(servidor, /^LoadModule env_module /m);
 	assert.equal(servidor.match(/ProxyPass/g).length, 1);
 	assert.doesNotMatch(servidor, /ajp:/);
 	// O mesmo limite está em BackupAndRestoreController.fbkupload.

@@ -150,6 +150,8 @@ Instale o Apache 2.4.72 ou mais novo com os módulos `ssl`, `headers`, `proxy` e
 	<Location "/plataforma-for/">
 		ProxyPreserveHost On
 		ProxyPass http://127.0.0.1:8080/plataforma-for/
+		# O corpo chega ao WildFly sempre com o tamanho definido.
+		SetEnv proxy-sendcl 1
 	</Location>
 </VirtualHost>
 ```
