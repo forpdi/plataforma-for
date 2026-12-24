@@ -1,6 +1,10 @@
 package org.forpdi.testes;
 
 import java.io.Serializable;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -41,6 +45,7 @@ public class BancoDeTeste extends ExternalResource {
 	protected void before() {
 		String url = "jdbc:h2:mem:" + UUID.randomUUID()
 				+ ";MODE=LEGACY;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000;NON_KEYWORDS=END,VALUE,USER,KEY,YEAR,MONTH,DAY";
+		compararComoOMysql(url);
 		Configuration config = new Configuration().configure("hibernate.cfg.xml");
 		config.setProperty("hibernate.connection.url", url);
 		config.setProperty("hibernate.connection.username", "sa");
@@ -70,6 +75,15 @@ public class BancoDeTeste extends ExternalResource {
 		TenantWriteListener.register(this.factory);
 		SafeLinkListener.register(this.factory);
 		this.novaRequisicao();
+	}
+
+	/** Sem diferenciar maiúsculas nem acentos, como o utf8mb3_general_ci. Só dá para definir com o banco vazio. */
+	private static void compararComoOMysql(String url) {
+		try (Connection conexao = DriverManager.getConnection(url, "sa", ""); Statement comando = conexao.createStatement()) {
+			comando.execute("SET COLLATION PORTUGUESE STRENGTH PRIMARY");
+		} catch (SQLException ex) {
+			throw new IllegalStateException(ex);
+		}
 	}
 
 	@Override

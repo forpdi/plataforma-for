@@ -88,12 +88,8 @@ public class UserBS extends HibernateBusiness {
 	 * @return User Usuário existe e tem acesso ao sistema.
 	 */
 	public User authenticate(String email, String pwd) {
-		User user = null;
-		if (!GeneralUtils.isEmpty(email)) {
-			user = (User) this.dao.newCriteria(User.class).add(Restrictions.eq("deleted", false))
-					.add(Restrictions.eq("email", email)).uniqueResult();
-		}
-		if (!PasswordHasher.matches(pwd, user == null ? null : user.getPassword())) {
+		User user = GeneralUtils.isEmpty(email) ? null : this.existsByEmail(email);
+		if (!PasswordHasher.matches(pwd, user == null || user.isDeleted() ? null : user.getPassword())) {
 			return null;
 		}
 		if (PasswordHasher.needsRehash(user.getPassword())) {
@@ -354,8 +350,16 @@ public class UserBS extends HibernateBusiness {
 	 * @return User Usuário que contém o e-mail.
 	 */
 	public User existsByEmail(String email) {
-		Criteria criteria = this.dao.newCriteria(User.class).add(Restrictions.eq("email", email));
-		return (User) criteria.uniqueResult();
+		User user = this.existsBySimilarEmail(email);
+		return user != null && user.getEmail().trim().equalsIgnoreCase(email.trim()) ? user : null;
+	}
+
+	/**
+	 * O MySQL ignora os acentos ao comparar, e o cadastro não aceita dois e-mails que só diferem por
+	 * eles. São caixas postais diferentes: a conta de uma não serve para a outra.
+	 */
+	public User existsBySimilarEmail(String email) {
+		return (User) this.dao.newCriteria(User.class).add(Restrictions.eq("email", email)).uniqueResult();
 	}
 
 	/**

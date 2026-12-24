@@ -111,6 +111,10 @@ public class UserController extends AbstractController {
 			return false;
 		}
 		User existent = this.bs.existsByEmail(email);
+		if (existent == null && this.bs.existsBySimilarEmail(email) != null) {
+			this.fail("Já existe uma conta com um e-mail quase igual, com outros acentos. Confira o endereço.");
+			return false;
+		}
 		if (existent != null && existent.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel()
 				&& !this.policy.isSystemAdmin()) {
 			this.fail("Este usuário não pode ser vinculado à instituição.");
@@ -308,7 +312,7 @@ public class UserController extends AbstractController {
 		if (GeneralUtils.isEmpty(data.getEmail())) {
 			return "O e-mail é obrigatório.";
 		}
-		if (this.belongsToAnother(this.bs.existsByEmail(data.getEmail()), owner)) {
+		if (this.belongsToAnother(this.bs.existsBySimilarEmail(data.getEmail()), owner)) {
 			return "Verifique se o campo E-MAIL já está cadastrado no sistema";
 		}
 		if (!GeneralUtils.isEmpty(data.getCpf())

@@ -13,7 +13,7 @@ public class EmailAvailableValidator implements ConstraintValidator<EmailAvailab
 
     @Override
     public boolean isValid(User user, ConstraintValidatorContext context) {
-        return this.userBS.existsByEmail(user.getEmail()) == null;
+        return this.userBS.existsBySimilarEmail(user.getEmail()) == null;
     }
 
 	@Override

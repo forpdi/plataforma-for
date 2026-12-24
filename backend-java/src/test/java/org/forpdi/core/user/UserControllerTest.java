@@ -448,6 +448,30 @@ public class UserControllerTest {
 		assertTrue(cenario.executarBS(UserBS.class).existsByEmail("leo@exemplo.br").hasOwnPassword());
 	}
 
+	/** Para o MySQL, "vitima@" e "vítima@" são iguais, mas são caixas postais diferentes. */
+	@Test
+	public void contaComEmailQuaseIgualNaoEhConfundida() {
+		User outra = cenario.membro("vítima@a.edu.br", b, AccessLevels.COLABORATOR);
+		definirSenha(outra, "senha-da-outra");
+		cenario.em(dominioA).como(chefe);
+		for (Resposta resposta : new Resposta[] { cenario.executar(CONTROLLER, "save", "Vítima", "vitima@a.edu.br", 50),
+				cenario.executar(CONTROLLER, "register", "Vítima", "vitima@a.edu.br", "senha-forte", 50) }) {
+			assertRecusada(resposta);
+			assertTrue(resposta.toString(), resposta.corpo().contains("quase igual"));
+		}
+		assertEquals(-1, nivelEm(outra, a));
+		UserBS bs = cenario.executarBS(UserBS.class);
+		assertNull(bs.existsByEmail("vitima@a.edu.br"));
+		assertNull(bs.authenticate("vitima@a.edu.br", "senha-da-outra"));
+		assertNotNull("Maiúsculas não importam", bs.authenticate("VÍTIMA@a.edu.br ", "senha-da-outra"));
+
+		definirSenha(colaborador, "senha-atual");
+		cenario.como(colaborador);
+		assertRecusada(trocarEmail("vitima@a.edu.br", "senha-atual"));
+		assertRecusada(trocarEmail("vítima@a.edu.br", "senha-atual"));
+		assertTrue("Pode corrigir os acentos do próprio e-mail", trocarEmail("aná@a.edu.br", "senha-atual").sucesso());
+	}
+
 	/** Qualquer pessoa pode pôr na própria conta um endereço que não é dela, à espera de um convite. */
 	@Test
 	public void contaComEmailNaoComprovadoSoEntraNaOutraInstituicaoPeloLinkDoEmail() throws Exception {
