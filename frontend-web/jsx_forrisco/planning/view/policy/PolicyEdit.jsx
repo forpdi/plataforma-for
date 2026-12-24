@@ -849,8 +849,10 @@ export default React.createClass({
 				document.getElementById("field-risk_cor_" + (i)).value = document.getElementById("field-risk_cor_" + (i + 1)).value;
 			}
 		}
+		// Esconde a matriz: as células ficariam com o grau que passou para o lugar do excluído.
 		this.setState({
-			color: this.state.color - 1
+			color: this.state.color - 1,
+			hide: true
 		})
 	},
 

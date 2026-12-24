@@ -53,3 +53,15 @@ test("espaços em volta dos nomes não chegam à matriz", async () => {
 	assert.equal(enviado.impact, POLITICA.impact);
 	assert.deepEqual(enviado.risk_level[0], ["Baixo", "Moderado", "Alto"]);
 });
+
+test("excluir um grau esconde a matriz, para que as células dele sejam escolhidas de novo", async () => {
+	const { campo, tela } = await editar();
+	assert.ok(campo("[0,1]"));
+	tela.instancia.deleteGrauRisco(1);
+	assert.equal(tela.instancia.state.hide, true);
+	tela.instancia.generateMatrix();
+	tela.instancia.forceUpdate();
+	assert.equal(campo("[0,1]").value, "", "era Baixo, que foi excluído");
+	assert.equal(campo("[1,1]").value, "Moderado");
+	assert.equal(campo("[0,2]").value, "Alto");
+});
