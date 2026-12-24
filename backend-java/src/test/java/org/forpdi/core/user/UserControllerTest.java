@@ -509,6 +509,20 @@ public class UserControllerTest {
 	}
 
 	@Test
+	public void umaLinhaRepetidaNaImportacaoGeraUmConviteSo() {
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		cenario.em(dominioA).como(chefe);
+		String[] nomes = { "Léo", "Léo", "Eva" };
+		String[] emails = { "leo@a.edu.br", " LEO@a.edu.br", "eva@a.edu.br" };
+		Resposta recusa = cenario.executar(CONTROLLER, "importUsers", nomes, emails, new Integer[] { 15, 30, 15 });
+		assertRecusada(recusa);
+		assertTrue(recusa.toString(), recusa.corpo().contains("dois níveis de acesso"));
+		Mockito.verify(fila, Mockito.never()).add(Mockito.any());
+		assertTrue(cenario.executar(CONTROLLER, "importUsers", nomes, emails, new Integer[] { 15, 15, 15 }).sucesso());
+		Mockito.verify(fila, Mockito.times(2)).add(Mockito.any());
+	}
+
+	@Test
 	public void emailsSoSaoIguaisComAsMesmasLetras() {
 		assertTrue(UserBS.isSameEmail(" ANA@a.edu.br", "ana@a.edu.br"));
 		assertFalse(UserBS.isSameEmail("aná@a.edu.br", "ana@a.edu.br"));

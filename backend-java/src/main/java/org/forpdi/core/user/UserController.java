@@ -1,7 +1,8 @@
 package org.forpdi.core.user;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -1042,22 +1043,26 @@ public class UserController extends AbstractController {
 				this.fail("A lista de usuários é inválida ou tem mais de " + MAX_IMPORTED_USERS + " linhas.");
 				return;
 			}
-			Map<String, String> emails = new HashMap<>();
+			Map<String, Integer> lines = new LinkedHashMap<>(); // a linha de cada e-mail
 			for (int i = 0; i < nameList.length; i++) {
 				if (GeneralUtils.isEmpty(nameList[i]) || GeneralUtils.isEmpty(emailList[i])) {
 					this.fail("O nome e o e-mail são obrigatórios em todas as linhas.");
 					return;
 				}
-				String repeated = emails.putIfAbsent(AccessAttempts.simplify(emailList[i]), emailList[i]);
-				if (repeated != null && !UserBS.isSameEmail(repeated, emailList[i])) {
-					this.fail("Os e-mails " + repeated + " e " + emailList[i] + " são quase iguais. Confira os endereços.");
+				Integer first = lines.putIfAbsent(AccessAttempts.simplify(emailList[i]), i);
+				if (first != null && !UserBS.isSameEmail(emailList[first], emailList[i])) {
+					this.fail("Os e-mails " + emailList[first] + " e " + emailList[i] + " são quase iguais. Confira os endereços.");
+					return;
+				}
+				if (first != null && !Objects.equals(accessList[first], accessList[i])) {
+					this.fail("O e-mail " + emailList[i] + " aparece com dois níveis de acesso. Deixe só um.");
 					return;
 				}
 				if (!this.canAddUser(emailList[i], accessList[i])) {
 					return;
 				}
 			}
-			for (int i = 0; i < nameList.length; i++) {
+			for (int i : lines.values()) { // um segundo convite invalidaria o link do primeiro
 				this.bs.inviteUser(nameList[i], emailList[i], accessList[i]);
 			}
 			this.success();
