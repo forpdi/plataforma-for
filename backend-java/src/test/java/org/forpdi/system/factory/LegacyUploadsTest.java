@@ -70,14 +70,15 @@ public class LegacyUploadsTest {
 		System.clearProperty("store.files");
 	}
 
-	private void mover() {
-		this.mover(new FileStorage(publica.getPath()));
+	private int mover() {
+		return this.mover(new FileStorage(publica.getPath()));
 	}
 
-	private void mover(FileStorage publicados) {
+	private int mover(FileStorage publicados) {
 		cenario.novaRequisicao();
-		new LegacyUploads(cenario.dao(), publicados, new FileStorage(privada.getPath())).move();
+		int restantes = new LegacyUploads(cenario.dao(), publicados, new FileStorage(privada.getPath())).move();
 		cenario.novaRequisicao();
+		return restantes;
 	}
 
 	private void arquivo(String nome) throws IOException {
@@ -182,7 +183,7 @@ public class LegacyUploadsTest {
 		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
 		FileStorage bloqueada = Mockito.spy(new FileStorage(publica.getPath()));
 		Mockito.doReturn(false).when(bloqueada).canDelete();
-		mover(bloqueada);
+		assertEquals(1, mover(bloqueada));
 		assertEquals("/upload/levelinstance-5_0.pdf", ler(anexo).getFileLink());
 		assertEquals(0, privada.list().length);
 		mover();
@@ -231,13 +232,13 @@ public class LegacyUploadsTest {
 		anexo(a, ana, "/upload/logo.png");
 		FileStorage parou = Mockito.spy(new FileStorage(publica.getPath()));
 		Mockito.doThrow(new IOException("parou")).when(parou).delete(Mockito.anyString());
-		mover(parou);
+		assertEquals("Copiado, mas ainda público", 2, mover(parou));
 		String link = ler(doPlano).getFileLink();
 		assertTrue("Já foi copiado", ArchiveBS.isLink(link));
 		assertEquals(3, publica.list().length);
 		assertEquals("organograma.png", cenario.dao().exists(doForRisco.getId(), Archive.class).getPublishedName());
 
-		mover();
+		assertEquals(0, mover());
 		assertArrayEquals("Só o logotipo continua público", new String[] { "logo.png" }, publica.list());
 		assertEquals("Não copia de novo", 3, privada.list().length);
 		assertEquals(link, ler(doPlano).getFileLink());
@@ -253,7 +254,7 @@ public class LegacyUploadsTest {
 		semCopia.setStoredName("sumiu.antigo");
 		semCopia.setPublishedName("contrato.pdf");
 		cenario.salvar(semCopia);
-		mover();
+		assertEquals(1, mover());
 		assertEquals(1, publica.list().length);
 		assertEquals("contrato.pdf", cenario.dao().exists(semCopia.getId(), Archive.class).getPublishedName());
 	}
@@ -307,15 +308,20 @@ public class LegacyUploadsTest {
 		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
 		cenario.novaRequisicao();
 		HibernateDAO semResposta = new HibernateDAO(cenario.sessionManager()) {
+			private int quedas = 2; // o lote e a tentativa arquivo por arquivo
+
 			@Override
 			public void execute(TransactionalOperation operation) {
 				super.execute(operation);
-				if (publica.list().length == 1 && privada.list().length > 0) {
+				if (privada.list().length > 0 && this.quedas-- > 0) {
 					throw new IllegalStateException("A conexão caiu");
 				}
 			}
 		};
-		new LegacyUploads(semResposta, new FileStorage(publica.getPath()), new FileStorage(privada.getPath())).move();
+		int restantes = new LegacyUploads(semResposta, new FileStorage(publica.getPath()), new FileStorage(privada.getPath()))
+				.move();
+		assertTrue("Ainda está na pasta pública", restantes > 0);
+		assertEquals(1, publica.list().length);
 		cenario.novaRequisicao();
 		assertEquals("levelinstance-5_0.pdf", conteudo(arquivoDe(anexo)));
 		mover();
@@ -371,7 +377,7 @@ public class LegacyUploadsTest {
 		File ilegivel = new File(publica, "levelinstance-5_3.pdf");
 		Files.setPosixFilePermissions(ilegivel.toPath(), Collections.emptySet());
 		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(ilegivel.toPath()));
-		mover();
+		assertEquals(1, mover());
 
 		assertArrayEquals(new String[] { ilegivel.getName() }, publica.list());
 		assertEquals("As cópias do lote desfeito foram apagadas", 204, privada.list().length);
@@ -400,7 +406,7 @@ public class LegacyUploadsTest {
 	public void arquivoCopiadoDepoisEhMovidoNaInicializacaoSeguinte() throws Exception {
 		Attachment anexo = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
 		Attachment estranho = anexo(a, ana, "/upload/..");
-		mover();
+		assertEquals("O que não está na pasta não está público", 0, mover());
 		assertEquals("/upload/levelinstance-5_0.pdf", ler(anexo).getFileLink());
 		assertEquals("/upload/..", ler(estranho).getFileLink());
 

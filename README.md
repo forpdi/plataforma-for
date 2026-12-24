@@ -208,7 +208,7 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 2. Instale o MySQL 8.4 e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42 com Java 25. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
-5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log se todos os anexos antigos foram movidos: os que falharam continuam na pasta que o Apache publica, e as imagens entre eles abririam sem login. Corrija a causa e reinicie o WildFly antes de seguir.
+5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log a linha "Nenhum anexo antigo continua na pasta pública". Se ela não aparecer, as imagens que restaram lá abririam sem login: corrija a causa e reinicie o WildFly antes de seguir.
 6. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima, inicie-o e feche as portas 8009, 8080, 9990 e 3306 para a rede.
 7. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
 

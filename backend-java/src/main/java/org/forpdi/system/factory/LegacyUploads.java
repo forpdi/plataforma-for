@@ -98,17 +98,15 @@ class LegacyUploads {
 		this.stopped = true;
 	}
 
-	void move() {
+	/** @return quantos arquivos continuam na pasta pública */
+	int move() {
 		Map<String, LegacyFile> cited = this.citedFiles();
 		Map<String, List<Copy>> pending = this.pendingDeletions();
 		pending.keySet().removeAll(cited.keySet()); // será copiado de novo antes de ser apagado
-		if (cited.isEmpty() && pending.isEmpty()) {
-			return;
-		}
-		if (!this.published.canDelete()) {
+		if (!(cited.isEmpty() && pending.isEmpty()) && !this.published.canDelete()) {
 			LOG.error("Os anexos antigos continuam na pasta pública, porque o sistema não tem permissão para"
 					+ " alterá-la. Corrija a permissão e reinicie.");
-			return;
+			return cited.size() + pending.size();
 		}
 		Set<String> pictures = this.pictures();
 		this.deletePublished(pending, pictures);
@@ -122,9 +120,14 @@ class LegacyUploads {
 			LOG.warnf("%s arquivos de anexos antigos não estão na pasta de uploads. Se você os copiar para lá,"
 					+ " reinicie o sistema.", cited.size() - found.size());
 		}
-		if (!found.isEmpty()) {
-			this.moveAll(found, pictures);
+		int moved = found.isEmpty() ? 0 : this.moveAll(found, pictures);
+		int left = found.size() - moved + this.pendingDeletions().size();
+		if (left > 0) {
+			LOG.errorf("%s anexos antigos continuam na pasta pública. Corrija a causa e reinicie.", left);
+		} else {
+			LOG.info("Nenhum anexo antigo continua na pasta pública."); // o README manda procurar esta linha
 		}
+		return left;
 	}
 
 	private static boolean exists(FileStorage storage, String name) {
@@ -135,7 +138,7 @@ class LegacyUploads {
 		}
 	}
 
-	private void moveAll(List<LegacyFile> files, Set<String> pictures) {
+	private int moveAll(List<LegacyFile> files, Set<String> pictures) {
 		LOG.infof("Movendo %s anexos antigos para a pasta privada. O sistema só atende depois do fim.", files.size());
 		int moved = 0;
 		for (int start = 0; start < files.size() && !this.stopped; start += BATCH_SIZE) {
@@ -152,6 +155,7 @@ class LegacyUploads {
 			}
 		}
 		LOG.infof("%s de %s anexos antigos foram movidos.", moved, files.size());
+		return moved;
 	}
 
 	private boolean moveBatch(List<LegacyFile> files, Set<String> pictures) {
