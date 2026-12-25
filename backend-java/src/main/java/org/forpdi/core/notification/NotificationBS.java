@@ -176,6 +176,12 @@ public class NotificationBS extends HibernateBusiness {
 				new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody()));
 	}
 
+	/** Envia o convite na hora. Se não for possível, lança a exceção. */
+	public void sendInvitationNow(User user, String url) throws EmailException {
+		EmailBuilder builder = new EmailBuilder(NotificationType.INVITE_USER, Html.escape(user.getName()), url);
+		this.emailTask.sendNow(new NotificationEmail(user.getEmail(), user.getName(), builder.getSubject(), builder.getBody()));
+	}
+
 	/**
 	 * Enviar notificação do sistema para o email do usuário com arquivo anexado.
 	 * 

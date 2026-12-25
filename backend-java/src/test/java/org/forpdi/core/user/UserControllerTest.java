@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.commons.mail.EmailException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
 import org.forpdi.core.company.CompanyUser;
@@ -743,7 +744,7 @@ public class UserControllerTest {
 
 	/** O código dos convites antigos era previsível e ficava no banco como foi enviado. */
 	@Test
-	public void quemAbreUmConviteAntigoRecebeOutroNoEmail() {
+	public void quemAbreUmConviteAntigoRecebeOutroNoEmail() throws Exception {
 		User nova = cenario.membro("nova@a.edu.br", a, AccessLevels.COLABORATOR);
 		nova.setActive(false);
 		nova.setInviteToken("codigo-da-versao-antiga");
@@ -755,8 +756,12 @@ public class UserControllerTest {
 		bloquear(nova, true);
 		assertTrue("Bloqueada", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		bloquear(nova, false);
+		Mockito.doThrow(new EmailException("sem servidor")).when(fila).sendNow(Mockito.any());
+		assertTrue("Sem e-mail, o link antigo não é gasto", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo()
+				.contains("não foi possível enviar"));
+		Mockito.doNothing().when(fila).sendNow(Mockito.any());
 		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("Enviamos um novo link"));
-		Mockito.verify(fila, Mockito.times(1)).add(Mockito.any());
+		Mockito.verify(fila, Mockito.times(2)).sendNow(Mockito.any());
 		String resumo = ler(nova).getInviteToken();
 		assertTrue("Já trocado", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		assertTrue("O resumo guardado não serve de código", cenario.executar(CONTROLLER, "canRegister", resumo).corpo().contains("inválida"));

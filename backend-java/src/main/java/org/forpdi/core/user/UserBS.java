@@ -337,11 +337,18 @@ public class UserBS extends HibernateBusiness {
 	 */
 	public void sendInvitationEmail(User user) throws EmailException {
 		String token = SecureTokens.generate();
+		this.saveInvitation(user, token);
+		this.notificationBS.sendNotificationEmail(NotificationType.INVITE_USER, this.invitationUrl(token), "", user, null);
+	}
+
+	private void saveInvitation(User user, String token) {
 		user.setInviteToken(SecureTokens.digest(token));
 		user.setInviteExpiration(new Date(System.currentTimeMillis() + INVITE_TTL));
 		this.dao.persist(user);
-		String url = this.domain.getBaseUrl() + "#/register/" + token;
-		this.notificationBS.sendNotificationEmail(NotificationType.INVITE_USER, url, "", user, null);
+	}
+
+	private String invitationUrl(String token) {
+		return this.domain.getBaseUrl() + "#/register/" + token;
 	}
 
 	/**
@@ -436,21 +443,29 @@ public class UserBS extends HibernateBusiness {
 	/**
 	 * Os links dos convites das versões anteriores eram previsíveis. Quem abre um deles recebe outro, no e-mail convidado.
 	 *
-	 * @return false se o código não for de um convite antigo ainda pendente
+	 * @return a mensagem para a tela, ou null se o código não for de um convite antigo ainda pendente
 	 */
-	public boolean renewOldInvitation(String token) throws EmailException {
+	public String renewOldInvitation(String token) {
 		if (GeneralUtils.isEmpty(token) || this.domain == null) {
-			return false;
+			return null;
 		}
 		User user = (User) this.dao.newCriteria(User.class).add(Restrictions.eq("inviteToken", token))
 				.add(Restrictions.isNull("inviteExpiration")).add(Restrictions.eq("active", false))
 				.add(Restrictions.eq("deleted", false)).uniqueResult();
 		CompanyUser link = user == null ? null : this.retrieveCompanyUser(user, this.domain.getCompany());
 		if (link == null || link.isBlocked()) {
-			return false;
+			return null;
 		}
-		this.sendInvitationEmail(user);
-		return true;
+		String renewed = SecureTokens.generate();
+		try {
+			this.notificationBS.sendInvitationNow(user, this.invitationUrl(renewed));
+		} catch (EmailException | RuntimeException ex) {
+			// O código antigo continua valendo para pedir outro quando o e-mail voltar a funcionar.
+			LOGGER.error("Não foi possível enviar o novo link de um convite antigo.", ex);
+			return "Este convite é de uma versão anterior do sistema, e não foi possível enviar um novo link por e-mail. Peça ajuda a quem administra o sistema.";
+		}
+		this.saveInvitation(user, renewed);
+		return "Este convite é de uma versão anterior do sistema. Enviamos um novo link para o seu e-mail.";
 	}
 
 	/**

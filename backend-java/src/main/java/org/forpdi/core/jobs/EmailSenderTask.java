@@ -50,6 +50,12 @@ public class EmailSenderTask implements Task {
 		queue.add(email);
 	}
 
+	/** Envia sem passar pela fila, para quem precisa saber se o envio deu certo. */
+	public void sendNow(NotificationEmail email) throws EmailException {
+		EmailUtilsPlugin.sendHtmlEmail(email.getEmail(), email.getName(), email.getSubject(), email.getBody(),
+				email.getAttachment(), email.getAttachmentName());
+	}
+
 	/**
 	 * Método que é executado a cada minuto, verificando se existe e-mail na
 	 * fila e os enviando.
@@ -59,8 +65,7 @@ public class EmailSenderTask implements Task {
 		LOG.infof("Executando envio de %d emails...", this.queue.size());
 		for (NotificationEmail email = this.queue.poll(); email != null; email = this.queue.poll()) {
 			try {
-				EmailUtilsPlugin.sendHtmlEmail(email.getEmail(), email.getName(), email.getSubject(), email.getBody(),
-						email.getAttachment(), email.getAttachmentName());
+				this.sendNow(email);
 			} catch (EmailException | RuntimeException e) {
 				LOG.error("Falha ao enviar e-mail.", e);
 			}

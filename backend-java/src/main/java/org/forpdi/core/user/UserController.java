@@ -714,10 +714,9 @@ public class UserController extends AbstractController {
 	public void canRegister(String token) {
 		try {
 			User user = this.bs.existsByInviteToken(token);
-			if (user == null && this.bs.renewOldInvitation(token)) {
-				this.fail("Este convite é de uma versão anterior do sistema. Enviamos um novo link para o seu e-mail.");
-			} else if (user == null) {
-				this.fail("Token de registro inválida.");
+			if (user == null) {
+				String oldInvitation = this.bs.renewOldInvitation(token);
+				this.fail(oldInvitation == null ? "Token de registro inválida." : oldInvitation);
 			} else {
 				this.success();
 			}

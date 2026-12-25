@@ -3,6 +3,7 @@ package org.forpdi.system;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.Duration;
 
 import org.apache.commons.mail.Email;
 import org.apache.commons.mail.EmailAttachment;
@@ -46,6 +47,7 @@ public class EmailUtilsPlugin {
 		boolean ssl = "true".equals(SystemConfigs.getConfig("smtp.ssl"));
 		boolean tls = "true".equals(SystemConfigs.getConfig("smtp.tls"));
 		email.setCharset("UTF-8");
+		email.setSocketConnectionTimeout(Duration.ofSeconds(10));
 		email.setFrom(SystemConfigs.getConfig("smtp.from.email"), SystemConfigs.getConfig("smtp.from.name"));
 		email.setHostName(SystemConfigs.getConfig("smtp.host"));
 		email.setSmtpPort(Integer.parseInt(SystemConfigs.getConfig("smtp.port")));
