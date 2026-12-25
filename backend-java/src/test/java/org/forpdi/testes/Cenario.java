@@ -283,6 +283,10 @@ public class Cenario extends BancoDeTeste {
 			try {
 				method.setAccessible(true);
 				method.invoke(this.obter(controller), args);
+				// Sem isto, o VRaptor procura uma página JSP com o nome do método, e a resposta vira um erro 404.
+				if (Mockito.mockingDetails(this.escopo.get(Result.class)).getInvocations().isEmpty()) {
+					throw new AssertionError("A rota não encerrou a resposta: " + method);
+				}
 			} catch (InvocationTargetException ex) {
 				throw new AssertionError("O controller lançou uma exceção", ex.getCause());
 			} catch (IllegalAccessException | IllegalArgumentException ex) {

@@ -87,6 +87,7 @@ public class BackupAndRestoreController extends AbstractController  {
 		
 			this.response.setContentLength(backup.size());
 			backup.writeTo(this.response.getOutputStream());
+			this.result.nothing();
 		} catch (Throwable ex) {
 			LOGGER.error("Unexpected runtime error", ex);
 			if (this.response.isCommitted()) {
