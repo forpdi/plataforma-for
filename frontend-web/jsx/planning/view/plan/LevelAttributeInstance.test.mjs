@@ -124,8 +124,11 @@ test("a resposta atrasada do nível aberto antes não aparece neste", async () =
 	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", { location: { pathname: "/x" }, params: { id: 1, levelInstanceId: "6" } });
 	const resposta = id => ({ data: { id, name: "Nível " + id, aggregate: false, parents: [], sons: { list: [] },
 		plan: { id: 2, name: "Plano", begin: "01/01/2026", end: "31/12/2026", parent: { id: 1, name: "PDI" } }, level: { id: 3, name: "Eixo", attributes: [] } } });
+	const abas = [];
+	tela.instancia.context.tabPanel.addTab = (caminho, titulo) => abas.push(titulo);
 	for (const id of [6, 5]) {
 		tela.store("Structure").responder("levelAttributeRetrieved", resposta(id));
 		assert.equal(tela.instancia.state.subTitle, "Nível 6");
 	}
+	assert.deepEqual(abas, ["Nível 6"]);
 });

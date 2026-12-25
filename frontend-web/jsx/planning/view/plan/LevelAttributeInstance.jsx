@@ -341,8 +341,8 @@ export default React.createClass({
 					favoriteExistent: model.data.favoriteExistent,
 					favoriteTotal: model.data.favoriteTotal
 				});
+				me.context.tabPanel.addTab(me.state.tabPath, model.data.name);
 			}
-			me.context.tabPanel.addTab(me.state.tabPath, model.data.name);
 		}, me);
 
 		StructureStore.on("levelAttributeNoRetrieved", (model) => {
