@@ -82,9 +82,42 @@ public class AccessAttemptsTest {
 	@Test
 	public void acertarASenhaDevolveATentativa() {
 		for (int i = 0; i < 200; i++) {
-			assertTrue("Tentativa " + i, tentar("ana@a.edu.br"));
-			cenario.executarBS(AccessAttempts.class).loginSucceeded(ana);
+			AccessAttempts tentativas = cenario.executarBS(AccessAttempts.class);
+			assertTrue("Tentativa " + i, tentativas.startLogin("ana@a.edu.br"));
+			tentativas.loginSucceeded(ana);
 		}
 		assertEquals(0, limites.size());
+	}
+
+	/** Um endereço pode ser de uma instituição inteira, ou alguém pode ter informado o de outra pessoa. */
+	@Test
+	public void osErrosDeOutrosNaoBloqueiamQuemJaUsaOEndereco() {
+		cenario.como(ana);
+		cenario.usuario("bia@a.edu.br", AccessLevels.NONE);
+		for (int i = 0; i < 100; i++) {
+			assertTrue(tentar("pessoa" + i + "@a.edu.br"));
+		}
+		assertFalse("Nunca entrou por este endereço", tentar("bia@a.edu.br"));
+		AccessAttempts tentativas = cenario.executarBS(AccessAttempts.class);
+		assertTrue(tentativas.startLogin("ana@a.edu.br"));
+		tentativas.loginSucceeded(ana);
+		assertFalse("Quem acerta só devolve o que reservou", tentar("bia@a.edu.br"));
+		for (int i = 0; i < 5; i++) {
+			assertTrue(tentar("ana@a.edu.br"));
+		}
+		assertFalse("Os próprios erros continuam contando", tentar("ana@a.edu.br"));
+	}
+
+	@Test
+	public void quemJaUsaOEnderecoTambemTemUmLimiteEmConjunto() {
+		for (int i = 0; i < 100; i++) {
+			assertTrue(tentar("pessoa" + i + "@a.edu.br"));
+		}
+		for (int i = 0; i < 21; i++) {
+			cenario.como(cenario.usuario("conhecida" + i + "@a.edu.br", AccessLevels.NONE));
+			for (int j = 0; j < 5; j++) {
+				assertEquals("Pessoa " + i, i < 20, tentar("conhecida" + i + "@a.edu.br"));
+			}
+		}
 	}
 }

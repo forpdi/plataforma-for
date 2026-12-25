@@ -1,6 +1,8 @@
 package org.forpdi.core.user.auth;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -32,35 +34,43 @@ public class AccessAttempts {
 	@Inject private UserBS bs;
 	@Inject private HttpServletRequest request;
 
+	/** O que esta requisição reservou. */
+	private final List<String> reserved = new ArrayList<>();
+
 	/** @return false se algum limite foi atingido e a senha nem deve ser conferida */
 	public boolean startLogin(String email) {
 		User user = this.bs.existsByEmail(email);
 		String ip = this.request.getRemoteAddr();
 		String account = accountKey(user, email);
-		if (!this.limiter.tryAcquire("login-ip:" + ip, MAX_FAILURES_PER_IP, LOGIN_WINDOW)) {
-			return false;
-		}
-		if (!this.limiter.tryAcquire("login:" + ip + ":" + account, MAX_FAILURES_PER_ACCOUNT_AND_IP, LOGIN_WINDOW)) {
-			this.limiter.release("login-ip:" + ip);
-			return false;
-		}
 		// Tentativas de terceiros não podem bloquear quem já usa a conta neste endereço.
-		if (!this.limiter.tryAcquire("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT, LOGIN_WINDOW)
-				&& (user == null || !this.bs.hasRecentAccessFrom(user, ip))) {
-			this.limiter.release("login:" + ip + ":" + account);
-			this.limiter.release("login-ip:" + ip);
-			return false;
+		boolean allowed = (this.reserve("login-ip:" + ip, MAX_FAILURES_PER_IP)
+				|| this.isKnown(user, ip) && this.reserve("login-ip-conhecido:" + ip, MAX_FAILURES_PER_IP))
+				&& this.reserve("login:" + ip + ":" + account, MAX_FAILURES_PER_ACCOUNT_AND_IP)
+				&& (this.reserve("login-conta:" + account, MAX_FAILURES_PER_ACCOUNT) || this.isKnown(user, ip));
+		if (!allowed) {
+			this.giveBack();
 		}
-		return true;
+		return allowed;
+	}
+
+	private boolean isKnown(User user, String ip) {
+		return user != null && this.bs.hasRecentAccessFrom(user, ip);
+	}
+
+	private boolean reserve(String key, int limit) {
+		return this.limiter.tryAcquire(key, limit, LOGIN_WINDOW) && this.reserved.add(key);
+	}
+
+	private void giveBack() {
+		this.reserved.forEach(this.limiter::release);
+		this.reserved.clear();
 	}
 
 	/** A senha estava certa: a tentativa reservada não conta como falha. */
 	public void loginSucceeded(User user) {
-		String ip = this.request.getRemoteAddr();
-		String account = accountKey(user, user.getEmail());
-		this.limiter.reset("login:" + ip + ":" + account);
-		this.limiter.release("login-ip:" + ip);
-		this.limiter.release("login-conta:" + account);
+		String attempt = "login:" + this.request.getRemoteAddr() + ":" + accountKey(user, user.getEmail());
+		this.giveBack();
+		this.limiter.reset(attempt);
 	}
 
 	/** Quem abriu o link enviado ao próprio e-mail e trocou a senha não precisa esperar para entrar com ela. */
