@@ -17,9 +17,15 @@ if [ -n "$(montado $VOLUME)" ]; then
 		pasta=$VOLUME
 	fi
 fi
-if [ $pasta = $VOLUME ] && [ ! -e $VOLUME/completo ]; then
-	cp -r --preserve=mode,timestamps $ANTERIOR/. $VOLUME/ || falha "não foi possível copiar os arquivos de $ANTERIOR."
-	touch $VOLUME/completo
+if [ $pasta = $VOLUME ]; then
+	agora=$(mktemp)
+	if [ ! -e $VOLUME/completo ]; then
+		cp -r --preserve=mode,timestamps $ANTERIOR/. $VOLUME/ || falha "não foi possível copiar os arquivos de $ANTERIOR."
+	else # os que a versão antiga gravou, se voltou a ser usada
+		(cd $ANTERIOR && find . -type f -newer $VOLUME/completo -exec cp --parents --preserve=mode,timestamps {} $VOLUME/ \;)
+	fi
+	touch -r "$agora" $VOLUME/completo
+	rm "$agora"
 fi
 export STORE_FILES="${STORE_FILES:-$pasta/files}" STORE_PDFS="${STORE_PDFS:-$pasta/pdfs}"
 mkdir -p "$STORE_FILES" "$STORE_PDFS" || echo "[arquivos] Sem permissão para gravar em $pasta: os anexos novos serão recusados." >&2
