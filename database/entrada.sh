@@ -49,20 +49,6 @@ if [ "$1" != mysqld ] && mysqladmin --no-defaults --connect-timeout=3 --host=for
 	falha "o sistema está no ar. Rode antes 'docker compose stop'."
 fi
 
-case "$1" in
-	usar-banco-antigo)
-		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
-		rm -f $PRONTO
-		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficou guardado em $VOLUME."
-		exit
-		;;
-	manter-banco-atual)
-		touch $MANTER
-		aviso "O banco atual continua valendo. O antigo não será alterado."
-		exit
-		;;
-esac
-
 mysql57() {
 	local programa=$1
 	shift
@@ -71,14 +57,19 @@ mysql57() {
 
 consulta57() { mysql --no-defaults --socket=$SOCKET57 --skip-column-names --batch --execute="$1"; }
 
+tamanho57() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
+
+confere_espaco() {
+	local falta
+	falta=$(($(tamanho57) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
+	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e tente de novo, sem usar 'docker compose down'."
+}
+
 # Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
 exporta57() {
-	local tamanho livre banco pid
-	tamanho=$(du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1)
-	livre=$(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')
-	[ "$livre" -gt $((tamanho * 3)) ] || falha "faltam $((tamanho * 3 - livre)) MB livres para trazer os dados da versão anterior. Libere espaço e rode de novo 'docker compose up -d', sem usar 'down'."
-
-	aviso "Lendo os dados da versão anterior (${tamanho} MB). Os arquivos do MySQL 5.7 não são alterados."
+	local banco pid
+	confere_espaco
+	aviso "Lendo os dados da versão anterior ($(tamanho57) MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
 	chown -R mysql:mysql "$COPIA"
@@ -114,6 +105,30 @@ exporta57() {
 	rm -rf "$COPIA"
 }
 
+case "$1" in
+	usar-banco-antigo)
+		[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README."
+		[ -f $ANTERIOR/mysql.ibd ] || confere_espaco
+		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
+		rm -f $PRONTO
+		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficou guardado em $VOLUME."
+		exit
+		;;
+	manter-banco-atual)
+		if [ ! -e $PRONTO ]; then # desfaz o usar-banco-antigo, se ele não chegou ao fim
+			guardado=$(find $VOLUME -maxdepth 1 -name 'dados-ate-*' | sort | tail -1)
+			[ -n "$guardado" ] || falha "não há um banco desta versão para manter."
+			rm -rf "$DADOS"
+			mv "$guardado" "$DADOS"
+			sync
+			touch $PRONTO
+		fi
+		touch $MANTER
+		aviso "O banco atual continua valendo. O antigo não será alterado."
+		exit
+		;;
+esac
+
 if [ -n "${DB_PASSWORD:-}" ]; then
 	senha=$DB_PASSWORD
 elif [ -s $SEGREDO ]; then
@@ -128,6 +143,7 @@ mv $SEGREDO.novo $SEGREDO
 
 chown mysql:mysql $VOLUME
 rm -rf "$COPIA" $VOLUME/anterior.sql
+[ -d "$DADOS" ] || rm -f $PRONTO # o usar-banco-antigo foi interrompido
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
 	# Abrir a versão antiga já muda a marca. Só importa se ela gravou algo.
 	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ] && [ "$(marca)" != "$(cat $CONFERIDA 2> /dev/null)" ]; then

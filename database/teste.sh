@@ -87,6 +87,11 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	docker rm -f $NOME > /dev/null
 	no57 "UPDATE fpdi_user SET name = 'Outra volta';"
 	roda usar-banco-antigo --rm > /dev/null
+	roda manter-banco-atual --rm > /dev/null
+	inicia || erro "não iniciou depois de desfazer usar-banco-antigo"
+	confere "≥ 1" "manter-banco-atual desfaz usar-banco-antigo"
+	docker rm -f $NOME > /dev/null
+	roda usar-banco-antigo --rm > /dev/null
 	inicia || erro "não iniciou depois de usar-banco-antigo"
 	confere "Outra volta" "usar-banco-antigo"
 done
@@ -118,6 +123,7 @@ no57 "SELECT 1;"
 ! inicia || erro "o espaço deveria ter faltado"
 docker logs $NOME 2>&1 | grep -q "manter-banco-atual" || erro "não disse como seguir sem espaço"
 ok "diz como seguir se faltar espaço para conferir o banco antigo"
+! roda usar-banco-antigo --rm > /dev/null 2>&1 || erro "aceitou usar o banco antigo sem espaço para ele"
 roda manter-banco-atual --rm > /dev/null
 inicia || erro "não iniciou depois de manter-banco-atual"
 confere "Conceição" "segue sem espaço para conferir"
@@ -128,6 +134,8 @@ inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com aspas na senha"
 ok "aceita qualquer senha"
 [ -z "$(docker exec $NOME ls -A /var/lib/mysql)" ] || erro "deixou arquivos no volume antigo"
 docker rm -f $NOME > /dev/null
+! roda usar-banco-antigo --rm > /dev/null 2>&1 || erro "aceitou usar um banco antigo que não existe"
+ok "recusa um banco antigo que não existe"
 no57 "SELECT 1;"
 ok "a versão antiga ainda inicia no volume dela"
 echo "Tudo certo."
