@@ -45,6 +45,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
 - No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
 - O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
+- Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
 - Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly.
@@ -150,7 +151,7 @@ Instale o Apache 2.4.72 ou mais novo com os módulos `ssl`, `headers`, `proxy` e
 
 	<Location "/plataforma-for/">
 		ProxyPreserveHost On
-		ProxyPass http://127.0.0.1:8080/plataforma-for/
+		ProxyPass http://127.0.0.1:8080/plataforma-for/ timeout=900
 	</Location>
 </VirtualHost>
 ```
