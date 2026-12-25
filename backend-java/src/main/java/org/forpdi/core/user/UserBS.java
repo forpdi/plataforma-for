@@ -1,5 +1,6 @@
 package org.forpdi.core.user;
 
+import org.forpdi.core.user.auth.PasswordPolicy;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -609,6 +610,12 @@ public class UserBS extends HibernateBusiness {
 		this.dao.persist(req);
 		// TODO Send the recovering email.
 		return req;
+	}
+
+	/** @return o código para criar uma senha, se esta for a que as versões anteriores davam ao administrador, ou null */
+	public String requirePasswordChange(User user, String password) {
+		boolean published = user.getAccessLevel() >= AccessLevels.SYSTEM_ADMIN.getLevel() && PasswordPolicy.PUBLISHED.equals(password);
+		return published ? this.requestRecover(user).getRawToken() : null;
 	}
 
 	/**

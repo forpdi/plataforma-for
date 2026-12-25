@@ -159,7 +159,11 @@ var UserSession = Backbone.Model.extend({
 				contentType: 'application/json',
 				processData: false,
 				success(data, status, opts) {
-					if (data.success) {
+					if (data.success && data.data.passwordToken) {
+						// A senha padrão das versões anteriores só serve para criar outra.
+						Toastr.warning("A senha padrão é pública. Crie uma nova para entrar.");
+						location.assign("#/reset-password/" + data.data.passwordToken);
+					} else if (data.success) {
 						me.putStorage(data.data.user.id);
 						me.set({
 							"logged": true,

@@ -722,4 +722,22 @@ public class UserControllerTest {
 		assertEquals("(35) 99999-0000", salvo.getCellphone());
 		assertEquals("novo@perfil.edu.br", salvo.getEmail());
 	}
+
+	/** Uma instalação antiga não pode exigir nada de quem a atualiza, mas a senha pública não pode abrir o sistema. */
+	@Test
+	public void aSenhaPadraoSoServeParaCriarOutra() {
+		User raiz = cenario.usuario("raiz@forpdi.org", AccessLevels.SYSTEM_ADMIN);
+		raiz.setPassword(PasswordHasher.hash("12345"));
+		cenario.salvar(raiz);
+		cenario.em(dominioA).anonimo();
+		Resposta login = cenario.executar(CONTROLLER, "login", raiz.getEmail(), "12345");
+		assertTrue(login.toString(), login.sucesso());
+		assertNull("Não entra", cenario.login().getTokenDigest());
+		String codigo = login.dados().getAsJsonObject().get("passwordToken").getAsString();
+		assertRecusada(cenario.executar(CONTROLLER, "resetUserPassword", "12345", codigo));
+		assertTrue(cenario.executar(CONTROLLER, "resetUserPassword", "senha-nova", codigo).sucesso());
+		assertRecusada(cenario.executar(CONTROLLER, "login", raiz.getEmail(), "12345"));
+		assertTrue(cenario.executar(CONTROLLER, "login", raiz.getEmail(), "senha-nova").sucesso());
+		assertNotNull(cenario.login().getTokenDigest());
+	}
 }

@@ -3,6 +3,9 @@ package org.forpdi.core.user.auth;
 /** Regras mínimas para as senhas escolhidas pelos usuários. */
 public final class PasswordPolicy {
 
+	/** A senha que as versões anteriores davam ao administrador e publicavam no README. */
+	public static final String PUBLISHED = "12345";
+
 	public static final int MIN_LENGTH = 8;
 	/** Limita o custo de calcular o hash de entradas enormes. */
 	public static final int MAX_LENGTH = 128;

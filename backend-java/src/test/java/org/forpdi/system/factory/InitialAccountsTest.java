@@ -65,7 +65,7 @@ public class InitialAccountsTest {
 	}
 
 	@Test
-	public void trocaASenhaPublicadaEmInstalacoesAntigas() {
+	public void aSenhaPublicadaEncerraAsSessoesEAsContasDosDesenvolvedores() {
 		User admin = cenario.usuario(InitialAccounts.ADMIN_EMAIL, AccessLevels.SYSTEM_ADMIN);
 		admin.setPassword(CryptManager.passwordHash("12345"));
 		admin.setActive(false);
@@ -80,13 +80,23 @@ public class InitialAccountsTest {
 
 		iniciar();
 
-		assertFalse(PasswordHasher.matches("12345", buscar(InitialAccounts.ADMIN_EMAIL).getPassword()));
+		assertTrue("O login pede outra senha", PasswordHasher.matches("12345", buscar(InitialAccounts.ADMIN_EMAIL).getPassword()));
 		assertTrue("Um convite não pode reabrir o cadastro dela", buscar(InitialAccounts.ADMIN_EMAIL).isActive());
 		assertNull("Encerra as sessões abertas", cenario.dao().exists(token.getToken(), UserAccessToken.class));
 		assertNull(buscar("gustavo@forpdi.org").getPassword());
 		assertEquals(0, buscar("gustavo@forpdi.org").getAccessLevel());
 		assertTrue("Quem já trocou a senha mantém o acesso",
 				PasswordHasher.matches("senha-pessoal", buscar("everton@forpdi.org").getPassword()));
+	}
+
+	@Test
+	public void aSenhaConfiguradaSubstituiAPublicada() {
+		User admin = cenario.usuario(InitialAccounts.ADMIN_EMAIL, AccessLevels.SYSTEM_ADMIN);
+		admin.setPassword(CryptManager.passwordHash("12345"));
+		cenario.dao().persist(admin);
+		System.setProperty(InitialAccounts.PASSWORD_CONFIG, "senha-do-ambiente");
+		iniciar();
+		assertTrue(PasswordHasher.matches("senha-do-ambiente", buscar(InitialAccounts.ADMIN_EMAIL).getPassword()));
 	}
 
 	@Test

@@ -17,14 +17,13 @@ import org.jboss.logging.Logger;
 import br.com.caelum.vraptor.boilerplate.HibernateDAO;
 
 /**
- * Cria o administrador do sistema na primeira execução e desativa a senha padrão
- * que as versões anteriores publicavam no código e no README.
+ * Cria o administrador do sistema na primeira execução. Se ele ainda usar a senha padrão das versões
+ * anteriores, que é pública, ela só serve para criar outra no próximo acesso (UserController.login).
  */
 class InitialAccounts {
 
 	static final String PASSWORD_CONFIG = "admin.initial.password";
 	static final String ADMIN_EMAIL = "admin@forpdi.org";
-	private static final String PUBLISHED_PASSWORD = "12345";
 	/** Contas de desenvolvedores que as versões anteriores criavam em toda instalação. */
 	private static final String[] OLD_ACCOUNTS = { "gustavo@forpdi.org", "everton@forpdi.org", "guilherme@forpdi.org" };
 	private static final Logger LOG = Logger.getLogger(InitialAccounts.class);
@@ -43,10 +42,12 @@ class InitialAccounts {
 			admin.setName("Administrador ForPDI");
 			admin.setCreation(new Date());
 			admin.setAccessLevel(AccessLevels.SYSTEM_ADMIN.getLevel());
-			this.replacePassword(admin, this.initialPassword());
-		} else if (PasswordHasher.matches(PUBLISHED_PASSWORD, admin.getPassword())) {
-			LOG.warn("O administrador do sistema ainda usava a senha padrão, que é pública. Ela foi trocada.");
-			this.replacePassword(admin, this.initialPassword());
+			String configured = this.configuredPassword();
+			this.replacePassword(admin, configured == null ? this.generatePassword() : configured);
+		} else if (PasswordHasher.matches(PasswordPolicy.PUBLISHED, admin.getPassword())) {
+			LOG.warnf("%s ainda usa a senha padrão, que é pública. Entre com ela o quanto antes: o sistema vai pedir outra.", ADMIN_EMAIL);
+			String configured = this.configuredPassword();
+			this.replacePassword(admin, configured == null ? PasswordPolicy.PUBLISHED : configured); // encerra as sessões abertas
 		}
 		if (!admin.isActive()) { // as versões anteriores deixavam esta conta com o cadastro pendente
 			admin.setActive(true);
@@ -54,7 +55,7 @@ class InitialAccounts {
 		}
 		for (String email : OLD_ACCOUNTS) {
 			User user = this.find(email);
-			if (user != null && PasswordHasher.matches(PUBLISHED_PASSWORD, user.getPassword())) {
+			if (user != null && PasswordHasher.matches(PasswordPolicy.PUBLISHED, user.getPassword())) {
 				LOG.warnf("A conta %s usava a senha padrão, que é pública. O acesso dela foi removido.", email);
 				user.setAccessLevel(AccessLevels.NONE.getLevel());
 				this.replacePassword(user, null);
@@ -95,15 +96,21 @@ class InitialAccounts {
 		});
 	}
 
-	private String initialPassword() {
+	/** @return a senha definida por quem instalou, ou null se não houver uma aceitável */
+	private String configuredPassword() {
 		String configured = SystemConfigs.getConfig(PASSWORD_CONFIG, null);
-		if (configured != null) {
-			String error = PUBLISHED_PASSWORD.equals(configured) ? "É a senha padrão." : PasswordPolicy.validate(configured);
-			if (error == null) {
-				return configured;
-			}
-			LOG.errorf("A configuração %s foi ignorada: %s", PASSWORD_CONFIG, error);
+		if (configured == null) {
+			return null;
 		}
+		String error = PasswordPolicy.PUBLISHED.equals(configured) ? "É a senha padrão." : PasswordPolicy.validate(configured);
+		if (error != null) {
+			LOG.errorf("A configuração %s foi ignorada: %s", PASSWORD_CONFIG, error);
+			return null;
+		}
+		return configured;
+	}
+
+	private String generatePassword() {
 		String generated = SecureTokens.generate().substring(0, 24);
 		LOG.warnf("Senha inicial de %s: %s. Troque-a no primeiro acesso.", ADMIN_EMAIL, generated);
 		return generated;

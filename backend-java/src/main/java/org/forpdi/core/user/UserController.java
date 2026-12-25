@@ -4,6 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 
 import org.forpdi.core.user.authz.PublicAccess;
@@ -501,6 +503,11 @@ public class UserController extends AbstractController {
 				return;
 			}
 			this.attempts.loginSucceeded(user);
+			String passwordToken = this.bs.requirePasswordChange(user, password);
+			if (passwordToken != null) {
+				this.success(new HashMap<>(Collections.singletonMap("passwordToken", passwordToken)));
+				return;
+			}
 			if (user.getAccessLevel() < AccessLevels.SYSTEM_ADMIN.getLevel()) {
 				if (this.domain == null) {
 					this.fail("Este endereço foi desativado. Entre em contato com o administrador da instituição para mais informações.");
