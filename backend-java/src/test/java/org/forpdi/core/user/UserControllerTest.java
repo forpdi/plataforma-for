@@ -522,6 +522,22 @@ public class UserControllerTest {
 		Mockito.verify(fila, Mockito.times(2)).add(Mockito.any());
 	}
 
+	/** Quem está bloqueado não recebe e-mails, e um convite novo invalidaria o link que a pessoa já tem. */
+	@Test
+	public void oConviteDeQuemEstaBloqueadoNaoEhReenviado() {
+		cenario.em(dominioA).como(chefe);
+		assertTrue(cenario.executar(CONTROLLER, "save", "Léo", "leo@a.edu.br", 15).sucesso());
+		User leo = cenario.executarBS(UserBS.class).existsByEmail("leo@a.edu.br");
+		assertTrue(cenario.executar(CONTROLLER, "resendInvitation", leo.getId()).sucesso());
+		String convite = ler(leo).getInviteToken();
+		CompanyUser vinculo = cenario.executarBS(UserBS.class).retrieveCompanyUser(leo, a);
+		vinculo.setBlocked(true);
+		cenario.salvar(vinculo);
+		cenario.como(chefe);
+		assertRecusada(cenario.executar(CONTROLLER, "resendInvitation", leo.getId()));
+		assertEquals(convite, ler(leo).getInviteToken());
+	}
+
 	/** Quem errou a senha até ser bloqueado e a redefiniu pelo e-mail entra na hora. */
 	@Test
 	public void redefinirASenhaLiberaOLogin() throws Exception {

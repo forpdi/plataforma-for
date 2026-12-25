@@ -231,6 +231,11 @@ public class UserController extends AbstractController {
 				this.fail("Este usuário já concluiu o cadastro.");
 				return;
 			}
+			CompanyUser link = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+			if (link != null && link.isBlocked()) {
+				this.fail("Este usuário está bloqueado. Desbloqueie-o antes de reenviar o convite.");
+				return;
+			}
 			this.bs.sendInvitationEmail(user);
 			this.success("Convite reenviado com sucesso.");
 		} catch (Throwable e) {
