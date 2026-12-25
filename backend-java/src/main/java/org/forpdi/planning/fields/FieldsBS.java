@@ -168,12 +168,17 @@ public class FieldsBS extends HibernateBusiness {
 	 * 
 	 * @param schedule
 	 *            Cronograma para buscar o número de instâncias.
+	 * @param level
+	 *            Nível em que as linhas aparecem, ou null em um documento.
 	 * 
 	 * @return Long Número de instâncias.
 	 */
-	public Long getScheduleInstanceNumber(Schedule schedule) {
+	public Long getScheduleInstanceNumber(Schedule schedule, Long level) {
 		Criteria criteria = this.dao.newCriteria(ScheduleInstance.class).setProjection(Projections.max("number"))
 				.add(Restrictions.eq("deleted", false)).add(Restrictions.eq("schedule", schedule));
+		if (level != null) {
+			criteria.add(isOf(level));
+		}
 		Number number = (Number) criteria.uniqueResult();
 		if (number == null)
 			number = 0;
@@ -892,17 +897,17 @@ public class FieldsBS extends HibernateBusiness {
 	/** As linhas do cronograma que aparecem neste nível. */
 	public List<ScheduleInstance> listScheduleInstance(Schedule schedule, StructureLevelInstance level) {
 		return this.dao.findByCriteria(this.dao.newCriteria(ScheduleInstance.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("schedule", schedule)).add(isOf(level)).addOrder(Order.asc("id")), ScheduleInstance.class);
+				.add(Restrictions.eq("schedule", schedule)).add(isOf(level.getId())).addOrder(Order.asc("id")), ScheduleInstance.class);
 	}
 
 	/** As linhas da tabela que aparecem neste nível. */
 	public List<TableInstance> listTableInstance(TableFields table, StructureLevelInstance level) {
 		return this.dao.findByCriteria(this.dao.newCriteria(TableInstance.class).add(Restrictions.eq("deleted", false))
-				.add(Restrictions.eq("tableFields", table)).add(isOf(level)).addOrder(Order.asc("id")), TableInstance.class);
+				.add(Restrictions.eq("tableFields", table)).add(isOf(level.getId())).addOrder(Order.asc("id")), TableInstance.class);
 	}
 
-	private static Criterion isOf(StructureLevelInstance level) {
-		return Restrictions.or(Restrictions.isNull("levelInstanceId"), Restrictions.eq("levelInstanceId", level.getId()));
+	private static Criterion isOf(Long level) {
+		return Restrictions.or(Restrictions.isNull("levelInstanceId"), Restrictions.eq("levelInstanceId", level));
 	}
 
 	/** Copia as linhas de cronogramas e tabelas que são só deste nível. As das versões anteriores já aparecem na cópia. */

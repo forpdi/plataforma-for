@@ -255,8 +255,8 @@ public class FieldsController extends AbstractController {
 			if (scheduleInstance.getId() != null && scheduleInstance.getId() != 0)
 				existentScheduleInstance = this.bs.retrieveScheduleInstance(scheduleInstance.getId());
 			else {
-				existentScheduleInstance.setNumber(this.bs.getScheduleInstanceNumber(schedule));
 				existentScheduleInstance.setLevelInstanceId(this.levelOf(levelInstanceId, schedule.isDocument()));
+				existentScheduleInstance.setNumber(this.bs.getScheduleInstanceNumber(schedule, existentScheduleInstance.getLevelInstanceId()));
 			}
 			if (scheduleInstance.getDescription().length() > 4000) {
 				this.fail("Texto muito longo para descrição (Limite 4000 caracteres)");

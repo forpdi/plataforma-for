@@ -141,6 +141,12 @@ public class CamposDeNivelTest {
 			}
 		}
 		cenario.novaRequisicao();
+		linha.setScheduleValues(Collections.emptyList());
+		assertTrue(cenario.executar(FieldsController.class, "saveSchedule", linha, cronogramaAntigo.getSchedule().getId(), "01/02/2026", "02/02/2026", niveis[1]).sucesso());
+		cenario.novaRequisicao();
+		java.util.List<ScheduleInstance> linhas = cenario.dao().findByCriteria(cenario.dao().newCriteria(ScheduleInstance.class)
+				.add(org.hibernate.criterion.Restrictions.isNotNull("levelInstanceId")), ScheduleInstance.class);
+		assertEquals("A numeração não pula as linhas de outro nível", linhas.get(0).getNumber(), linhas.get(1).getNumber());
 		StructureLevelInstance excluido = cenario.dao().exists(niveis[1], StructureLevelInstance.class);
 		excluido.setDeleted(true);
 		cenario.salvar(excluido);
