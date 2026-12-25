@@ -19,6 +19,10 @@ O frontend **não** é empacotado no WAR. O Apache serve os arquivos estáticos 
 
 Commits seguem o Conventional Commits, com tipo em inglês e descrição curta em pt-BR: `fix(auth): valida a expiração do token de acesso`. Faça um commit por correção.
 
+## Atualizações
+
+**Atualizar precisa ser só trocar a versão, com os mesmos volumes.** Nada pode exigir um passo manual, uma configuração nova ou uma migração feita por quem instalou, nem deixar de abrir dados gravados por versões anteriores. O que os dados antigos precisarem é feito na inicialização (`ApplicationSetup`, `database/entrada.sh` e `backend-java/conf/entrada.sh`). Uma mudança de segurança que altere o que já funcionava precisa manter o uso de quem atualiza.
+
 ## Comandos
 
 Tudo roda em containers sobre a cópia de trabalho. Execute a partir da raiz do repositório.
@@ -51,18 +55,18 @@ Não há linter. **Toda correção leva teste.**
 ### Subir o ambiente
 
 ```bash
-cp .env.exemplo .env                          # defina DB_PASSWORD e ADMIN_INITIAL_PASSWORD
 docker compose up -d --build                  # http://localhost
 
 # Frontend com recarga automática, em http://localhost:8081
-docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8081 -u "$(id -u):$(id -g)" \
+docker run -d --name forpdi-web --network plataforma-for_default -p 127.0.0.1:8081:8081 -u "$(id -u):$(id -g)" \
   -e HOME=/tmp -e BACKEND=http://forpdi-backend:8080 -v "$PWD/frontend-web:/app" -w /app \
   "$NODE" yarn dev --host 0.0.0.0             # NODE: definida em "Testes e build"
 ```
 
 - **Mudou o backend:** `docker compose up -d --build forpdi-backend`.
 - **Banco novo:** entre com `admin@forpdi.org`, cadastre uma instituição em `#/system/companies` e um domínio em `#/system/domains` com o host do navegador (`localhost`, ou `localhost:8081` no servidor de desenvolvimento). Sem isso não há tenant, e só o administrador de sistema consegue entrar.
-- **Sem `localhost` nem HTTPS**, o login não persiste, porque os cookies são `Secure`. Em rede de testes, use `SESSION_COOKIE_SECURE=false`.
+- **A imagem do banco** (`database/`) leva junto o MySQL 5.7, só para ler os dados das versões anteriores em uma cópia do volume antigo. A senha do banco fica no volume `segredos`. Sem ele, o `docker-compose.yml` é o antigo, e valem o usuário e a senha do `docker.dev.properties`.
+- **Mudou algo em `database/` ou em um `entrada.sh`:** teste com um volume do MySQL 5.7, inclusive interrompendo no meio.
 
 ### Testes do backend
 
@@ -74,6 +78,8 @@ docker run -d --name forpdi-web --network plataforma-for_web -p 127.0.0.1:8081:8
 ### Dependências
 
 - Fixe versões exatas, publicadas há mais de duas semanas. No Docker, fixe também o digest, de uma imagem enviada há mais de duas semanas: o histórico está em `docker-library/repo-info`, no GitHub.
+- As correções dos pacotes do sistema que as imagens de base ainda não têm ficam nos `Dockerfile` e em `backend-java/conf/pacotes.txt`, com a versão exata. Retire-as ao trocar a imagem de base por uma que já as tenha.
+- `libs/hibernate` tira do Hibernate a estratégia vulnerável à CVE-2026-0603.
 - `libs/` recompila VRaptor, vraptor-tasks, vraptor-boilerplate e commons-fileupload a partir dos fontes do Maven Central, trocando `javax` por `jakarta`. Ajustes nessas bibliotecas são feitos nos `pom.xml` de lá, e o código novo fica em `libs/tasks/src`.
 - O WAR leva o próprio Hibernate, porque o do WildFly não tem mais a API `Criteria`. Veja `jboss-deployment-structure.xml`.
 - Não regenere o `yarn.lock` sem necessidade: há versões seguradas de propósito em `resolutions`.
@@ -117,7 +123,7 @@ Para substituir um componente de biblioteca, use `@Specializes`, ou `@Alternativ
 
 ### Autenticação
 
-- O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`). O frontend nunca vê o token, e o banco guarda só o resumo dele.
+- O login grava o cookie `plataforma_for_acesso` (HttpOnly, `SameSite=Strict`), que só exige HTTPS de quem acessa por HTTPS. O `undertow-handlers.conf` completa a proteção dos cookies. O frontend nunca vê o token, e o banco guarda só o resumo dele.
 - Trocar a senha encerra as sessões. Senhas usam `PasswordHasher` e tokens usam `SecureTokens`: não crie outro mecanismo.
 - A senha definida por um administrador só vale na instituição dele (`User.passwordCompany`), até a pessoa criar outra pelo link do e-mail. A definida pelo administrador do sistema vale em todas.
 - Quem já tem conta em outra instituição pode ser vinculado sem aceitar. Até entrar (`CompanyUser.confirmed`), os administradores só veem nome, e-mail, foto e setor. Podem mudar o nível de acesso e bloquear a conta na instituição, mas não os dados dela.
@@ -179,7 +185,7 @@ A `Policy` guarda a matriz de risco como strings delimitadas. O nível do risco 
 - Datas digitadas ou exibidas usam `BrazilianDate`. `GeneralUtils.DATE_FORMAT` mudou de formato nas versões novas do Java.
 - `SafeLinkListener` recusa a gravação de links com esquemas diferentes de `http` e `https`.
 - `BackupAndRestoreHelper` exporta e importa **somente dados do ForPDI**, entidade por entidade. Uma entidade nova ligada a `PlanMacro` precisa ser incluída à mão na exportação e na importação.
-- `PDFgenerate` gera os PDFs dos dois módulos. As imagens passam por `PdfImages`, que não acessa endereços externos.
+- `PDFgenerate` gera os PDFs dos dois módulos. As imagens passam por `PdfImages`, e as de outros sites, por `ExternalImages`, que não deixa o texto de alguém alcançar a rede interna. As fontes vêm de `PdfFonts`.
 
 ## Frontend
 
@@ -214,6 +220,6 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 
 - O histórico de monitoramento (`MonitorHistory`) conta os meses de 0 a 11, e o de riscos (`RiskHistory`), de 1 a 12. Cada gráfico espera o formato do seu.
 - Colaboradores podem registrar, editar e excluir monitoramentos, incidentes e contingências de qualquer risco da instituição. É o comportamento previsto na tela.
-- Bootstrap 3 e Quill 1 têm alertas sem correção disponível. A `sanitizeHtml` e a CSP reduzem o risco.
+- Bootstrap 3 e Quill 1 têm alertas sem correção disponível. O `app.js` só carrega os componentes do Bootstrap que as telas usam, e o HTML colado no editor passa pela `sanitizeHtml`.
 - React 15, Bootstrap 3, Quill 1, Hibernate 5.6, iText 5 e VRaptor 4 não têm mais suporte dos autores. Falhas novas neles não terão correção: a saída é substituí-los.
 - O carregador dos gráficos (`www.gstatic.com/charts/loader.js`) é o único código de fora e não tem integridade conferida. A versão dos gráficos é fixa (`chartVersion`).
