@@ -2570,7 +2570,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 					haveContent = true;
 					
 					if (!secTitlePrinted) {
-						Chunk c = new Chunk(String.format("%d. %s", secIndex , secName));
+						Chunk c = new Chunk(String.format("%d. %s", secIndex , secName), PdfFonts.regular(12f));
 						c.setGenericTag(String.format("%d. %s", secIndex, secName));
 						Paragraph secTitle = new Paragraph(c);
 						secTitle.setLeading(interLineSpacing);
@@ -2661,9 +2661,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							attTitle.setSpacingBefore(paragraphSpacing);
 							document.add(attTitle);
 						}
-						Chunk linkToImg = new Chunk(fielditem.getDescription());
-						Font fontBlue = new Font(linkToImg.getFont().getBaseFont(), linkToImg.getFont().getSize(), Font.NORMAL, BaseColor.BLUE);
-						linkToImg.setFont(fontBlue);
+						Chunk linkToImg = new Chunk(fielditem.getDescription(), PdfFonts.regular(12f, BaseColor.BLUE));
 						linkToImg.setAnchor(fielditem.getFileLink());
 						linkToImg.setUnderline(0.1F, -2F);
 						Paragraph attLinkField = new Paragraph();
@@ -2776,9 +2774,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 								attTitle.setSpacingBefore(paragraphSpacing);
 								document.add(attTitle);
 							}
-							Chunk linkToImg = new Chunk(fieldsub.getDescription());
-							Font fontBlue = new Font(linkToImg.getFont().getBaseFont(), linkToImg.getFont().getSize(), Font.NORMAL, BaseColor.BLUE);
-							linkToImg.setFont(fontBlue);
+							Chunk linkToImg = new Chunk(fieldsub.getDescription(), PdfFonts.regular(12f, BaseColor.BLUE));
 							linkToImg.setAnchor(fieldsub.getFileLink());
 							linkToImg.setUnderline(0.1F, -2F);
 							Paragraph attLinkField = new Paragraph();
@@ -2801,7 +2797,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 
 	private void generatePolicyGeneralInformation(Long policyId, Document document, File outputDir, String prefix) 
 			throws DocumentException, IOException {
-		Chunk c = new Chunk("1. Informações Gerais");
+		Chunk c = new Chunk("1. Informações Gerais", PdfFonts.regular(12f));
 		c.setGenericTag("1. Informações Gerais");
 		Paragraph secTitle = new Paragraph(c);
 		secTitle.setLeading(interLineSpacing);
@@ -2814,7 +2810,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		document.add(attTitle);
 
 		Policy policy = this.policyBS.exists(policyId, Policy.class);
-		Paragraph description = new Paragraph(policy.getDescription());
+		Paragraph description = new Paragraph(policy.getDescription(), PdfFonts.regular(12f));
 		description.setIndentationLeft(firstLineIndent);
 		description.setSpacingAfter(paragraphSpacing);
 		document.add(description);
@@ -2830,7 +2826,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 				String.format("%s à %s", 
 					BrazilianDate.format(policy.getValidityBegin()),
 					BrazilianDate.format(policy.getValidityEnd())
-				)
+				), PdfFonts.regular(12f)
 			);
 			validity.setIndentationLeft(firstLineIndent);
 			validity.setSpacingAfter(paragraphSpacing);
@@ -3126,15 +3122,15 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 					}
 				}
 				
-				cell = new PdfPCell(new Phrase(processes.get(k).getName()));
+				cell = new PdfPCell(new Phrase(processes.get(k).getName(), PdfFonts.regular(12f)));
 				table.addCell(cell);
-				cell = new PdfPCell(new Phrase(processes.get(k).getObjective()));
+				cell = new PdfPCell(new Phrase(processes.get(k).getObjective(), PdfFonts.regular(12f)));
 				table.addCell(cell);
-				cell = new PdfPCell(new Phrase(related));
+				cell = new PdfPCell(new Phrase(related, PdfFonts.regular(12f)));
 				table.addCell(cell);
 				
 				if (GeneralUtils.isEmpty(processes.get(k).getFileLink())) {
-					table.addCell(new PdfPCell(new Phrase("-")));
+					table.addCell(new PdfPCell(new Phrase("-", PdfFonts.regular(12f))));
 					continue;
 				}
 				Chunk c = new Chunk(processes.get(k).getFile() != null ? processes.get(k).getFile().getName() : "(link)", 
@@ -3497,7 +3493,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 			attTitle.setSpacingAfter(paragraphSpacing);
 			//secTitle.setSpacingBefore(paragraphSpacing);
 			document.add(attTitle);
-			description = new Paragraph(plan.getDescription());
+			description = new Paragraph(plan.getDescription(), PdfFonts.regular(12f));
 			description.setIndentationLeft(firstLineIndent);
 			description.setSpacingAfter(paragraphSpacing);
 			document.add(description);
@@ -3512,7 +3508,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 					String.format("%s à %s",
 						BrazilianDate.format(plan.getValidityBegin()),
 						BrazilianDate.format(plan.getValidityEnd())
-					)
+					), PdfFonts.regular(12f)
 				);
 				description.setIndentationLeft(firstLineIndent);
 				description.setSpacingAfter(paragraphSpacing);
@@ -3525,7 +3521,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 			attTitle.setSpacingAfter(paragraphSpacing);
 			//secTitle.setSpacingBefore(paragraphSpacing);
 			document.add(attTitle);
-			description = new Paragraph(plan.getPolicy().getName());
+			description = new Paragraph(plan.getPolicy().getName(), PdfFonts.regular(12f));
 			description.setIndentationLeft(firstLineIndent);
 			description.setSpacingAfter(paragraphSpacing);
 			document.add(description);
@@ -3652,9 +3648,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 						
 						//melhorar isso e adicionar subitem na url de exportacao
 						//
-						Chunk linkToImg = new Chunk(fielditem.getDescription());
-						Font fontBlue = new Font(linkToImg.getFont().getBaseFont(), linkToImg.getFont().getSize(), Font.NORMAL, BaseColor.BLUE);
-						linkToImg.setFont(fontBlue);
+						Chunk linkToImg = new Chunk(fielditem.getDescription(), PdfFonts.regular(12f, BaseColor.BLUE));
 						linkToImg.setAnchor(fielditem.getFileLink());
 						linkToImg.setUnderline(0.1F, -2F);
 						Paragraph attLinkField = new Paragraph();
@@ -3760,9 +3754,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 							lastAttWasPlan = false;
 						}else {
 							
-							Chunk linkToImg = new Chunk(fieldsub.getDescription());
-							Font fontBlue = new Font(linkToImg.getFont().getBaseFont(), linkToImg.getFont().getSize(), Font.NORMAL, BaseColor.BLUE);
-							linkToImg.setFont(fontBlue);
+							Chunk linkToImg = new Chunk(fieldsub.getDescription(), PdfFonts.regular(12f, BaseColor.BLUE));
 							linkToImg.setAnchor(fieldsub.getFileLink());
 							linkToImg.setUnderline(0.1F, -2F);
 							Paragraph attLinkField = new Paragraph();

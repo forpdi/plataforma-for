@@ -52,6 +52,9 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import com.itextpdf.text.Document;
+import com.itextpdf.text.pdf.PdfDictionary;
+import com.itextpdf.text.pdf.PdfName;
+import com.itextpdf.text.pdf.PdfObject;
 import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.PdfWriter;
@@ -91,8 +94,20 @@ public class PDFgenerateTest {
 		for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
 			texto.append(PdfTextExtractor.getTextFromPage(leitor, pagina)).append('\n');
 		}
+		assertFontes(leitor);
 		leitor.close();
 		return texto.toString();
+	}
+
+	/** As fontes padrão do PDF não têm símbolos como ≥, e o iText os apaga sem aviso. */
+	private static void assertFontes(PdfReader leitor) {
+		for (int i = 0; i < leitor.getXrefSize(); i++) {
+			PdfObject objeto = leitor.getPdfObject(i);
+			if (objeto != null && objeto.isDictionary() && PdfName.FONT.equals(((PdfDictionary) objeto).getAsName(PdfName.TYPE))) {
+				PdfName fonte = ((PdfDictionary) objeto).getAsName(PdfName.BASEFONT);
+				assertTrue("Texto sem uma fonte de PdfFonts: " + fonte, fonte.toString().contains("LiberationSerif"));
+			}
+		}
 	}
 
 	@Test
@@ -351,6 +366,31 @@ public class PDFgenerateTest {
 		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(massa.um(Policy.class).getId(), "Política ≥ 1",
 				"Chefe", item.toString(), ""));
 		for (String trecho : new String[] { "Política ≥ 1", "Média ≥ 7 → aprovação", "Σ notas ≤ 10 ≠ 0", "0 " + (char) 0x25A1 + " ou " + (char) 0x25A1 + " fim" }) {
+			assertTrue(trecho + " em " + texto, texto.contains(trecho));
+		}
+	}
+
+	@Test
+	public void simbolosAparecemNosRelatoriosDoForRisco() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("Policy.name", "Política ≥ 1").com("Policy.description", "Meta ≥ 2 →")
+				.com("PlanRisk.description", "Plano ≥ 3 →").com("Process.name", "Processo ≥ 4").com("Process.objective", "Objetivo ≥ 5")
+				.com("Process.fileLink", "").com("Process.file", null).com("Item.name", "Item ≥ 6").com("FieldItem.isText", false)
+				.com("FieldItem.description", "Anexo ≥ 7").com("FieldItem.fileLink", "/plataforma-for/api/file/1");
+		massa.um(ProcessUnit.class);
+		massa.um(FieldItem.class);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		PDFgenerate pdf = cenario.executarBS(PDFgenerate.class);
+		assertContem(texto(pdf.exportPolicyReport(massa.um(Policy.class).getId(), "Política", "Chefe", "0," + massa.um(Item.class).getId(), "")),
+				"Meta ≥ 2 →", "Item ≥ 6", "Anexo ≥ 7");
+		assertContem(texto(pdf.exportPlanRiskReport("Plano", "Chefe", massa.um(PlanRisk.class).getId(), "0", "")), "Plano ≥ 3 →", "Política ≥ 1");
+		assertContem(texto(pdf.exportUnitReport("Unidade", "Chefe", massa.um(Unit.class).getId().toString(), "")), "Processo ≥ 4", "Objetivo ≥ 5");
+	}
+
+	private static void assertContem(String texto, String... trechos) {
+		for (String trecho : trechos) {
 			assertTrue(trecho + " em " + texto, texto.contains(trecho));
 		}
 	}
