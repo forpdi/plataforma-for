@@ -10,6 +10,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -526,6 +527,14 @@ public class StructureController extends AbstractController {
 						return;
 					}
 					this.bs.valueStringToValueType(attribute, sent.getAttributeInstance().getValue()); // recusa antes de gravar o que for inválido
+					if (attribute.getType().equals(ResponsibleField.class.getCanonicalName())) {
+						AttributeInstance saved = this.attrHelper.retrieveAttributeInstance(existentLevelInstance, attribute);
+						String value = sent.getAttributeInstance().getValue();
+						if ((saved == null || !Objects.equals(saved.getValue(), value)) && !this.canBeResponsible(value)) {
+							this.fail("A pessoa escolhida como responsável não participa desta instituição.");
+							return;
+						}
+					}
 				}
 				boolean canManage = this.policy.canManage();
 				if (canManage ? levelInstance.isAggregate() : existentLevelInstance.isAggregate()) {
@@ -1096,6 +1105,10 @@ public class StructureController extends AbstractController {
 		}
 	}
 
+	private boolean canBeResponsible(String userId) {
+		return GeneralUtils.isEmpty(userId) || this.userBS.existsByUser(Long.valueOf(userId)) != null;
+	}
+
 	/**
 	 * Gerar instâncias de um level meta.
 	 * 
@@ -1128,6 +1141,10 @@ public class StructureController extends AbstractController {
 			String end = null;
 			Date beginDate = null;
 			Date endDate = null;
+			if (!this.canBeResponsible(responsible)) {
+				this.fail("A pessoa escolhida como responsável não participa desta instituição.");
+				return;
+			}
 			StructureLevelInstance indicator = this.bs.retrieveLevelInstance(indicatorId);
 			indicator.getLevel().setAttributes(this.bs.retrieveLevelAttributes(indicator.getLevel()));
 			this.bs.setAttributesInstances(indicator, indicator.getLevel().getAttributes());

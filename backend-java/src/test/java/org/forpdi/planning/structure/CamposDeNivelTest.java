@@ -113,6 +113,30 @@ public class CamposDeNivelTest {
 		}
 	}
 
+	@Test
+	public void oResponsavelTemDeParticiparDaInstituicao() {
+		Attribute campo = massa.novo(Attribute.class);
+		campo.setType(ResponsibleField.class.getCanonicalName());
+		cenario.salvar(campo);
+		User deFora = cenario.membro("fora@b.edu.br", cenario.instituicao("B"), AccessLevels.COLABORATOR);
+		User saiu = cenario.usuario("saiu@a.edu.br", AccessLevels.NONE);
+		AttributeInstance gravado = massa.novo(AttributeInstance.class);
+		gravado.setAttribute(campo);
+		gravado.setValue(saiu.getId().toString());
+		cenario.salvar(gravado);
+		StructureLevelInstance nivel = massa.um(StructureLevelInstance.class);
+		for (Object[] caso : new Object[][] { { deFora, false }, { saiu, true }, { massa.um(User.class), true } }) {
+			String json = String.format("{\"levelInstance\":{\"id\":%s,\"name\":\"Nível\",\"aggregate\":false,\"level\":{\"id\":%s,\"attributes\":"
+					+ "[{\"id\":%s,\"attributeInstance\":{\"value\":\"%s\"}}]}}}", nivel.getId(), nivel.getLevel().getId(), campo.getId(), ((User) caso[0]).getId());
+			cenario.novaRequisicao();
+			Resposta resposta = cenario.enviarJson(StructureController.class, "saveLevelAttributesInstance", json);
+			assertEquals(resposta.toString(), caso[1], resposta.sucesso());
+		}
+		cenario.novaRequisicao();
+		Resposta geracao = cenario.executar(StructureController.class, "goalsGenerate", nivel.getId(), "Meta", deFora.getId().toString(), "", 1.0, 1.0, 1.0);
+		assertTrue(geracao.toString(), geracao.corpo().contains("não participa desta instituição"));
+	}
+
 	/** O pedido inteiro é conferido antes: uma recusa não pode deixar o nível gravado pela metade. */
 	@Test
 	public void umaRecusaNaoGravaPartesDoNivel() {
