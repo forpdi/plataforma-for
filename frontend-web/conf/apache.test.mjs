@@ -77,3 +77,8 @@ test("a pasta de uploads só publica imagens", () => {
 		assert.ok(!negados.test("/upload/" + nome), nome);
 	}
 });
+
+test("o contêiner atende na porta das versões anteriores e aceita imagens de sites sem HTTPS", () => {
+	assert.match(servidor, /^Listen 80$/m);
+	assert.match(regras, /img-src 'self' data: http: https:;/);
+});
