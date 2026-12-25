@@ -43,7 +43,8 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. Sem HTTPS, as senhas e os cookies trafegam às claras.
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
 - No `.env`, troque `SYS_BASEURL` pelo endereço público, usado nos links dos e-mails das instituições sem domínio cadastrado.
-- Se as pessoas acessam sem passar por um proxy, defina `TRUSTED_PROXY=127.0.0.1`. O padrão aceita o IP informado por qualquer endereço de rede interna, e alguém nela poderia informar outro para escapar do limite de tentativas de login.
+- Se as pessoas acessam sem passar por um proxy, defina `TRUSTED_PROXY=127.0.0.1`. O padrão aceita o IP informado por qualquer endereço de rede interna, e o Docker entrega como internas também as conexões por IPv6. Quem chega assim poderia informar outro IP, para escapar do limite de tentativas de login ou gastar o de outra pessoa.
+- Com um proxy, faça-o trocar o `X-Forwarded-For` que recebe, em vez de acrescentar a ele. Senão, quem passa por ele a partir da rede interna também poderia informar outro IP. Se o proxy fica em outra máquina, definir `TRUSTED_PROXY` só com o IP dele tem o mesmo efeito.
 - O IP informado em `X-Forwarded-For` só vale se o proxy chegar de um endereço de rede interna, como `10.x` ou `192.168.x`. Se ele chegar de outro, informe-o em `TRUSTED_PROXY`. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.**
 - O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
 - Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
