@@ -117,23 +117,23 @@ public class AttributeHelper {
 	 * @return mapa id da meta / polaridade
 	 */
 	public Map<Long, AttributeInstance> generatePolarityMap(List<StructureLevelInstance> goals) {
-		// cria uma lista com as instancias pai de goals (istancias metas) de onde eh possivel recuperar a polaridade
-		// cria um map com os ids de goals e dos pais para facilitar o aceeso posterior 
-		List<Long> goalParentIds = new ArrayList<>(goals.size());
-		Map<Long, Long> idParentMap = new HashMap<>();
+		// A polaridade é do indicador e vale para todas as metas dele.
+		List<Long> indicatorIds = new ArrayList<>(goals.size());
 		for (StructureLevelInstance goal : goals) {
 			if (goal.getParent() != null) {
-				goalParentIds.add(goal.getParent());
-				idParentMap.put(goal.getParent(), goal.getId());
+				indicatorIds.add(goal.getParent());
 			}
 		}
-		// recupera todas AttributeInstance em que levelInstance possui o campo de polaridade
-		 List<AttributeInstance> polarities = this.retrievePolaritiesByLevelInstanceIds(goalParentIds);
-		// cria um map para acessar a polaridade atraves do id do goal (meta)
+		Map<Long, AttributeInstance> polarityByIndicator = new HashMap<>();
+		for (AttributeInstance polarity : this.retrievePolaritiesByLevelInstanceIds(indicatorIds)) {
+			polarityByIndicator.put(polarity.getLevelInstance().getId(), polarity);
+		}
 		Map<Long, AttributeInstance> polarityMap = new HashMap<>();
-		for (AttributeInstance polarity : polarities) {
-			long structureLevelInstanceId = idParentMap.get(polarity.getLevelInstance().getId());
-			polarityMap.put(structureLevelInstanceId, polarity);
+		for (StructureLevelInstance goal : goals) {
+			AttributeInstance polarity = polarityByIndicator.get(goal.getParent());
+			if (polarity != null) {
+				polarityMap.put(goal.getId(), polarity);
+			}
 		}
 		return polarityMap;
 	}

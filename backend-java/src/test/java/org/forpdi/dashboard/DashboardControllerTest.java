@@ -3,6 +3,16 @@ package org.forpdi.dashboard;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import org.forpdi.planning.attribute.Attribute;
+import org.forpdi.planning.attribute.AttributeHelper;
+import org.forpdi.planning.attribute.AttributeInstance;
+import org.forpdi.planning.attribute.types.ResponsibleField;
+import org.forpdi.planning.structure.StructureBS;
+import org.forpdi.planning.structure.StructureLevelInstance;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -25,11 +35,12 @@ public class DashboardControllerTest {
 	@Rule
 	public Cenario cenario = new Cenario();
 
+	private Company a;
 	private Massa massa;
 
 	@Before
 	public void preparar() {
-		Company a = cenario.instituicao("A");
+		a = cenario.instituicao("A");
 		cenario.em(cenario.dominio(a, "a.edu.br"));
 		User gerente = cenario.membro("gerente@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		massa = new Massa(cenario, a, gerente);
@@ -73,5 +84,34 @@ public class DashboardControllerTest {
 		PlanRiskBS bs = cenario.executarBS(PlanRiskBS.class);
 		PlanRisk plano = bs.exists(massa.um(PlanRisk.class).getId(), PlanRisk.class);
 		assertEquals(subitem.getId(), bs.listSubitemTerms(plano, "procurado", null, 0).get(0).getId());
+	}
+
+	private StructureLevelInstance nivel(String nome, StructureLevelInstance pai) {
+		StructureLevelInstance nivel = massa.novo(StructureLevelInstance.class);
+		nivel.setName(nome);
+		nivel.setParent(pai == null ? null : pai.getId());
+		return cenario.salvar(nivel);
+	}
+
+	private void valor(StructureLevelInstance nivel, Attribute atributo, Object valor) {
+		AttributeInstance instancia = massa.novo(AttributeInstance.class);
+		instancia.setLevelInstance(nivel);
+		instancia.setAttribute(atributo);
+		instancia.setValue(String.valueOf(valor));
+		cenario.salvar(instancia);
+	}
+
+	@Test
+	public void aPolaridadeDoIndicadorValeParaTodasAsMetas() {
+		Attribute polaridade = massa.novo(Attribute.class);
+		polaridade.setPolarityField(true);
+		cenario.salvar(polaridade);
+		StructureLevelInstance indicador = nivel("Indicador", null);
+		valor(indicador, polaridade, "Menor-melhor");
+		List<StructureLevelInstance> metas = Arrays.asList(nivel("Meta 1", indicador), nivel("Meta 2", indicador), nivel("Solta", null));
+		Map<Long, AttributeInstance> mapa = cenario.executarBS(AttributeHelper.class).generatePolarityMap(metas);
+		assertEquals("Menor-melhor", mapa.get(metas.get(0).getId()).getValue());
+		assertEquals("Menor-melhor", mapa.get(metas.get(1).getId()).getValue());
+		assertEquals(2, mapa.size());
 	}
 }
