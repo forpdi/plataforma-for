@@ -247,6 +247,13 @@ public class PdfImagesTest {
 			assertNull(imagens.fetch("http://" + mudo.getInetAddress().getHostAddress() + ":" + mudo.getLocalPort() + "/a.png", false));
 			assertNotNull(imagens.fetch(endereco, false));
 		}
+		servidor.createContext("/parada", troca -> {
+			troca.sendResponseHeaders(200, 500);
+			troca.getResponseBody().flush();
+		});
+		ExternalImages imagens = semRestricaoDeEndereco(java.time.Duration.ofSeconds(6));
+		assertNull("Começou a responder e parou", imagens.fetch(endereco.replace("x.png", "parada"), false));
+		assertNotNull(imagens.fetch(endereco, false));
 	}
 
 	@Test(timeout = 30000)

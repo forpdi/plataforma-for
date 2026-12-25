@@ -107,7 +107,7 @@ public class ExternalImages {
 		});
 		try {
 			CompletableFuture.anyOf(answered, response).get(Math.min(this.remaining(), this.maxTime.toNanos() / ANSWER_SHARE), TimeUnit.NANOSECONDS);
-			return response.get(this.remaining(), TimeUnit.NANOSECONDS);
+			return response.get(this.remaining() / 2, TimeUnit.NANOSECONDS); // sobra tempo para as seguintes
 		} catch (TimeoutException ex) {
 			throw new IOException("tempo esgotado", ex);
 		} catch (ExecutionException ex) {
