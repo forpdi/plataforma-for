@@ -785,6 +785,22 @@ public class UserControllerTest {
 		assertEquals("primeiro", ler(nova).getInviteToken());
 	}
 
+	@Test
+	public void quemPerdeATrocaDoConviteAntigoNaoEnviaOutroLink() throws Exception {
+		User nova = cenario.membro("nova@a.edu.br", a, AccessLevels.COLABORATOR);
+		nova.setActive(false);
+		nova.setInviteToken("codigo-da-versao-antiga");
+		cenario.salvar(nova);
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		UserBS bs = Mockito.spy(cenario.em(dominioA).anonimo().executarBS(UserBS.class));
+		Mockito.doReturn(false).when(bs).replaceInvitation(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+		assertTrue(bs.renewOldInvitation("codigo-da-versao-antiga").contains("Enviamos um novo link"));
+		Mockito.verify(fila, Mockito.never()).sendNow(Mockito.any());
+		Mockito.doCallRealMethod().when(bs).replaceInvitation(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+		assertTrue(bs.renewOldInvitation("codigo-da-versao-antiga").contains("Enviamos um novo link"));
+		Mockito.verify(fila, Mockito.times(1)).sendNow(Mockito.any());
+	}
+
 	private void bloquear(User pessoa, boolean bloqueada) {
 		CompanyUser vinculo = (CompanyUser) cenario.dao().newCriteria(CompanyUser.class).add(Restrictions.eq("user", pessoa)).uniqueResult();
 		vinculo.setBlocked(bloqueada);
