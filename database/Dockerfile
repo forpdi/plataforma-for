@@ -23,7 +23,11 @@ COPY forpdi.cnf /etc/mysql/conf.d/
 COPY dados-anteriores.sh /docker-entrypoint-initdb.d/
 COPY entrada.sh /usr/local/bin/
 
-ENV MYSQL_DATABASE=plataformafor MYSQL_USER=forpdi MYSQL_ROOT_HOST=localhost
+# A imagem criaria um atalho em /var/lib/mysql, e o MySQL 5.7 não inicia em uma pasta que não esteja vazia.
+RUN sed -i "s/^mysql_socket_fix() {$/&\n\treturn 0/" /usr/local/bin/docker-entrypoint.sh \
+    && grep -A1 "^mysql_socket_fix() {$" /usr/local/bin/docker-entrypoint.sh | grep -q "return 0"
+
+ENV MYSQL_DATABASE=plataformafor MYSQL_ROOT_HOST=localhost
 
 # /var/lib/mysql é o volume das versões anteriores. Os arquivos delas não são alterados: servem para voltar atrás.
 VOLUME ["/var/lib/forpdi-banco", "/var/lib/forpdi-segredos"]

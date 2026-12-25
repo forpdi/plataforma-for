@@ -5,5 +5,6 @@ if [ -s $FORPDI_VOLUME/anterior.sql ]; then
 	rm -f $FORPDI_VOLUME/anterior.sql
 	echo "[banco] Dados da versão anterior gravados."
 fi
+docker_process_sql < $FORPDI_USUARIO
 sync
 touch $FORPDI_VOLUME/pronto

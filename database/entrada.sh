@@ -1,6 +1,8 @@
 #!/bin/bash
 # Prepara a senha e os dados e inicia o MySQL. Na primeira vez, traz os dados da versão anterior do volume antigo
 # (/var/lib/mysql), que continua servindo para voltar atrás. Se algo falhar no meio, a próxima inicialização recomeça.
+# Se a versão antiga voltar a ser usada depois disso, os dois bancos passam a ter dados próprios: o sistema para e pede
+# para escolher um deles com os comandos usar-banco-antigo e manter-banco-atual. O outro fica guardado.
 set -euo pipefail
 
 VOLUME=/var/lib/forpdi-banco
@@ -8,11 +10,15 @@ ANTERIOR=/var/lib/mysql
 SEGREDO=/var/lib/forpdi-segredos/banco
 SOCKET57=/tmp/mysql57.sock
 SENHA_PUBLICADA=docker12345
+MYSQL_USER=forpdi
 
 aviso() { echo "[banco] $*"; }
 falha() { echo "[banco] ERRO: $*" >&2; exit 1; }
 
-[ "${1:-}" = mysqld ] || exec docker-entrypoint.sh "$@"
+case "${1:-}" in
+	mysqld | usar-banco-antigo | manter-banco-atual) ;;
+	*) exec docker-entrypoint.sh "$@" ;;
+esac
 
 # "docker compose down" descarta de vista os volumes sem nome, que as versões anteriores usavam: os dados saem deles. Os
 # de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com as rotinas de backup que houver.
@@ -26,7 +32,30 @@ fi
 DADOS=$VOLUME/dados
 COPIA=$VOLUME/copia
 PRONTO=$VOLUME/pronto
-export FORPDI_VOLUME=$VOLUME
+MARCA=$VOLUME/anterior.sha256
+CONTEUDO=$VOLUME/conteudo.sha256
+MANTER=$VOLUME/manter
+USUARIO=/var/lib/mysql-files/usuario.sql
+export FORPDI_VOLUME=$VOLUME FORPDI_USUARIO=$USUARIO
+
+# Muda quando a versão antiga grava no volume: o começo do ibdata1 e os pontos de controle do InnoDB.
+marca() {
+	[ ! -f $ANTERIOR/ibdata1 ] || { head -qc 1M $ANTERIOR/ibdata1 && { head -qc 8K $ANTERIOR/ib_logfile[01] 2> /dev/null || true; }; } | sha256sum
+}
+
+case "$1" in
+	usar-banco-antigo)
+		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
+		rm -f $PRONTO
+		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficou guardado em $VOLUME."
+		exit
+		;;
+	manter-banco-atual)
+		touch $MANTER
+		aviso "O banco atual continua valendo. O antigo não será alterado."
+		exit
+		;;
+esac
 
 mysql57() {
 	local programa=$1
@@ -43,7 +72,7 @@ exporta57() {
 	livre=$(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')
 	[ "$livre" -gt $((tamanho * 3)) ] || falha "faltam $((tamanho * 3 - livre)) MB livres para trazer os dados da versão anterior. Libere espaço e rode de novo 'docker compose up -d', sem usar 'down'."
 
-	aviso "Trazendo os dados da versão anterior (${tamanho} MB). Os arquivos do MySQL 5.7 não são alterados."
+	aviso "Lendo os dados da versão anterior (${tamanho} MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
 	chown -R mysql:mysql "$COPIA"
@@ -61,7 +90,7 @@ exporta57() {
 	if [ -n "$banco" ]; then
 		# As tabelas antigas eram latin1, que não aceita símbolos como ≥ e →.
 		mysql57 mysqldump --socket=$SOCKET57 --character-sets-dir=/opt/mysql57/share/charsets --default-character-set=utf8mb4 \
-			--single-transaction --routines --triggers --events --hex-blob "$banco" \
+			--single-transaction --routines --triggers --events --hex-blob --skip-dump-date "$banco" \
 			| sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' > $VOLUME/anterior.sql
 		tail -1 $VOLUME/anterior.sql | grep -q '^-- Dump completed' || falha "a leitura dos dados anteriores não terminou."
 		chown mysql:mysql $VOLUME/anterior.sql
@@ -91,8 +120,30 @@ chown 1000:1000 $SEGREDO.novo
 mv $SEGREDO.novo $SEGREDO
 
 chown mysql:mysql $VOLUME
+rm -rf "$COPIA" $VOLUME/anterior.sql
+if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
+	# Abrir a versão antiga já muda a marca. Só importa se ela gravou algo.
+	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ]; then
+		aviso "A versão antiga foi aberta depois da atualização. Conferindo se ela gravou algo..."
+		(exporta57)
+		if [ -s $VOLUME/anterior.sql ] && sha256sum --status -c $CONTEUDO; then
+			touch $MANTER
+		fi
+		rm -f $VOLUME/anterior.sql
+	fi
+fi
+if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
+	aviso "Para continuar com os dados da versão antiga: docker compose run --rm forpdi-database usar-banco-antigo"
+	aviso "Para continuar com os dados desta versão:    docker compose run --rm forpdi-database manter-banco-atual"
+	falha "a versão antiga gravou dados depois que esta foi instalada. Escolha um dos comandos acima, sem usar 'docker compose down', e rode 'docker compose up -d'. Nada é apagado."
+fi
+if [ ! -e $PRONTO ] || [ -e $MANTER ]; then
+	marca > $MARCA
+	rm -f $MANTER
+fi
 if [ ! -e $PRONTO ]; then
-	rm -rf "$DADOS" "$COPIA" $VOLUME/anterior.sql
+	rm -rf "$DADOS"
+	rm -f $CONTEUDO
 	if [ -f $ANTERIOR/mysql.ibd ]; then
 		aviso "Copiando os dados do volume antigo, já em uma versão 8 do MySQL."
 		mkdir "$DADOS"
@@ -100,24 +151,27 @@ if [ ! -e $PRONTO ]; then
 		sync
 		touch $PRONTO
 	else
-		[ ! -d $ANTERIOR/mysql ] || exporta57
+		if [ -d $ANTERIOR/mysql ]; then
+			exporta57
+			[ ! -s $VOLUME/anterior.sql ] || sha256sum $VOLUME/anterior.sql > $CONTEUDO
+		else
+			aviso "Banco novo. Se este sistema já tinha dados, veja como recuperá-los no README, em \"Atualização de versões anteriores\"."
+		fi
 		: "${MYSQL_ROOT_PASSWORD:=$(openssl rand -hex 24)}"
 		(umask 077 && printf %s "$MYSQL_ROOT_PASSWORD" > $VOLUME/senha-root)
-		export MYSQL_ROOT_PASSWORD MYSQL_PASSWORD=$senha
+		export MYSQL_ROOT_PASSWORD
 	fi
 fi
 
-if [ -e $PRONTO ]; then
-	# A senha do sistema vale a cada início, mesmo que tenha mudado no .env ou que o volume dela tenha se perdido.
-	escapada=$(printf %s "$senha" | sed "s/[\\\\']/\\\\&/g")
-	(umask 077 && cat > /var/lib/mysql-files/usuario.sql <<-SQL
-		CREATE USER IF NOT EXISTS '$MYSQL_USER'@'%';
-		ALTER USER '$MYSQL_USER'@'%' IDENTIFIED BY '$escapada';
-		GRANT ALL ON \`$MYSQL_DATABASE\`.* TO '$MYSQL_USER'@'%';
-	SQL
-	)
-	chown mysql:mysql /var/lib/mysql-files/usuario.sql
-	set -- "$@" --init-file=/var/lib/mysql-files/usuario.sql
-fi
+# A senha do sistema vale a cada início, mesmo que tenha mudado no .env ou que o volume dela tenha se perdido.
+escapada=$(printf %s "$senha" | sed "s/[\\\\']/\\\\&/g")
+(umask 077 && cat > $USUARIO <<-SQL
+	CREATE USER IF NOT EXISTS '$MYSQL_USER'@'%';
+	ALTER USER '$MYSQL_USER'@'%' IDENTIFIED BY '$escapada';
+	GRANT ALL ON \`$MYSQL_DATABASE\`.* TO '$MYSQL_USER'@'%';
+SQL
+)
+chown mysql:mysql $USUARIO
+[ ! -e $PRONTO ] || set -- "$@" --init-file=$USUARIO # em um banco novo, quem o executa é o dados-anteriores.sh
 
 exec docker-entrypoint.sh "$@" --datadir="$DADOS"
