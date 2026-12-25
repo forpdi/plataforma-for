@@ -58,7 +58,9 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	prepara
 	inicia || erro "não iniciou"
 	confere "Conceição" "traz os dados com os acentos"
-	! docker top $NOME | grep -q /opt/mysql57 || erro "o MySQL 5.7 continua aberto, com a cópia dos dados no disco"
+	docker exec $NOME mysql -uroot -pdocker12345 -e "SELECT 1" > /dev/null 2>&1 || erro "o root perdeu a senha antiga"
+	ok "mantém a senha publicada do root, só dentro do contêiner"
+	! docker top $NOME | grep /opt/mysql57 > /dev/null || erro "o MySQL 5.7 continua aberto, com a cópia dos dados no disco"
 	ok "encerra o MySQL 5.7"
 	docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --default-character-set=utf8mb4 -e "UPDATE plataformafor.fpdi_user SET name = \"≥ 1\""' 2> /dev/null
 	docker restart $NOME > /dev/null
@@ -75,7 +77,7 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	docker rm -f $NOME > /dev/null
 	no57 "UPDATE fpdi_user SET name = 'Gravado na volta';"
 	! inicia || erro "ignorou o que a versão antiga gravou"
-	docker logs $NOME 2>&1 | grep -q "usar-banco-antigo" || erro "não disse como escolher"
+	docker logs $NOME 2>&1 | grep "usar-banco-antigo" > /dev/null || erro "não disse como escolher"
 	ok "para se a versão antiga gravou"
 	docker start $NOME > /dev/null
 	! espera || erro "iniciou sem a escolha"
@@ -100,13 +102,22 @@ echo "== interrompido no meio"
 antigo=$SEM_NOME
 prepara
 roda mysqld -d --name $NOME > /dev/null
-until docker logs $NOME 2>&1 | grep -q "Gravando os dados"; do sleep 0.2; done
+until docker logs $NOME 2>&1 | grep "Gravando os dados" > /dev/null; do sleep 0.2; done
 docker kill $NOME > /dev/null
 docker start $NOME > /dev/null
 espera || erro "não retomou"
 confere "Conceição" "recomeça depois de interrompido"
 
+echo "== senha própria do root"
+prepara
+no57 "ALTER USER 'root'@'localhost' IDENTIFIED BY 'outra', 'root'@'%' IDENTIFIED BY 'outra';"
+inicia || erro "não iniciou"
+docker logs $NOME 2>&1 | grep "/var/lib/forpdi-banco/senha-root" > /dev/null || erro "não disse onde está a senha nova do root"
+docker exec $NOME sh -c 'mysql -uroot -p"$(cat /var/lib/forpdi-banco/senha-root)" -e "SELECT 1"' > /dev/null 2>&1 || erro "a senha nova do root não funciona"
+ok "diz onde está a senha nova do root"
+
 echo "== comando com o sistema no ar"
+prepara
 docker network create $NOME > /dev/null
 inicia --network $NOME --network-alias forpdi-database || erro "não iniciou"
 ! roda usar-banco-antigo --rm --network $NOME > /dev/null 2>&1 || erro "trocou os dados de um banco no ar"
@@ -121,7 +132,7 @@ inicia || erro "não iniciou"
 docker rm -f $NOME > /dev/null
 no57 "SELECT 1;"
 ! inicia || erro "o espaço deveria ter faltado"
-docker logs $NOME 2>&1 | grep -q "manter-banco-atual" || erro "não disse como seguir sem espaço"
+docker logs $NOME 2>&1 | grep "manter-banco-atual" > /dev/null || erro "não disse como seguir sem espaço"
 ok "diz como seguir se faltar espaço para conferir o banco antigo"
 ! roda usar-banco-antigo --rm > /dev/null 2>&1 || erro "aceitou usar o banco antigo sem espaço para ele"
 roda manter-banco-atual --rm > /dev/null

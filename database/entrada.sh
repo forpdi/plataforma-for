@@ -190,7 +190,10 @@ if [ ! -e $PRONTO ]; then
 		else
 			aviso "Banco novo. Se este sistema já tinha dados, veja como recuperá-los no README, em \"Atualização de versões anteriores\"."
 		fi
-		: "${MYSQL_ROOT_PASSWORD:=$(openssl rand -hex 24)}"
+		if [ -z "${MYSQL_ROOT_PASSWORD:-}" ]; then
+			MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+			[ ! -d $ANTERIOR/mysql ] || aviso "O root do MySQL tinha uma senha própria, que não pode ser trazida. A nova está em $VOLUME/senha-root."
+		fi
 		(umask 077 && printf %s "$MYSQL_ROOT_PASSWORD" > $VOLUME/senha-root)
 		export MYSQL_ROOT_PASSWORD
 	fi
