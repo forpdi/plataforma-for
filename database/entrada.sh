@@ -160,9 +160,15 @@ if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)
 	fi
 fi
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
-	aviso "Para continuar com os dados da versão antiga: docker compose run --rm forpdi-database usar-banco-antigo"
-	aviso "Para continuar com os dados desta versão:    docker compose run --rm forpdi-database manter-banco-atual"
-	falha "a versão antiga foi usada depois que esta foi instalada, e os dois bancos podem ser diferentes. Escolha um dos comandos acima, sem usar 'docker compose down', e rode 'docker compose up -d'. Nada é apagado."
+	{
+		aviso "A versão antiga foi usada depois que esta foi instalada, e os dois bancos podem ser diferentes. Nada foi apagado."
+		aviso "Escolha com qual deles continuar, sem usar 'docker compose down':"
+		aviso "1. docker compose stop"
+		aviso "2. Com o da versão antiga: docker compose run --rm forpdi-database usar-banco-antigo"
+		aviso "   Com o desta versão:     docker compose run --rm forpdi-database manter-banco-atual"
+		aviso "3. docker compose up -d"
+	} >&2
+	exit 1
 fi
 if [ ! -e $PRONTO ] || [ -e $MANTER ]; then
 	marca > $MARCA
