@@ -155,8 +155,9 @@ public class ExternalImages {
 		}
 		int first = ip.getAddress()[0] & 0xFF;
 		int second = ip.getAddress()[1] & 0xFF;
+		int third = ip.getAddress()[2] & 0xFF;
 		if (ip instanceof Inet4Address) {
-			return first != 0 && first < 240 && !(first == 100 && second >= 64 && second < 128) && !(first == 192 && second == 0)
+			return first != 0 && first < 240 && !(first == 100 && second >= 64 && second < 128) && !(first == 192 && second == 0 && (third == 0 || third == 2))
 					&& !(first == 198 && (second == 18 || second == 19));
 		}
 		// Só 2000::/3, menos o 6to4 (2002::/16) e o Teredo (2001::/32), que levam um IPv4 dentro.

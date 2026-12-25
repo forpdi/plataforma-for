@@ -189,7 +189,7 @@ public class PdfImagesTest {
 
 	@Test
 	public void imagensDeOutrosSitesNaoChegamARedeInterna() throws Exception {
-		String[][] casos = { { "http://200.131.0.1/a.png", "sim", "sim" }, { "https://[2804:14c::1]/a.png", "sim", "sim" }, { "http://10.0.0.5/a.png", "não", "sim" },
+		String[][] casos = { { "http://200.131.0.1/a.png", "sim", "sim" }, { "https://[2804:14c::1]/a.png", "sim", "sim" }, { "http://192.0.77.2/a.png", "sim", "sim" }, { "http://192.0.0.1/a.png", "não", "não" }, { "http://10.0.0.5/a.png", "não", "sim" },
 				{ "http://192.168.0.5:8080/a.png", "não", "sim" }, { "http://[fd00::1]/a.png", "não", "sim" }, { "http://200.131.0.1:22/a.png", "não", "sim" },
 				{ "http://127.0.0.1/a.png", "não", "não" }, { "http://localhost/a.png", "não", "não" }, { "http://0.0.0.0/a.png", "não", "não" },
 				{ "http://169.254.169.254/a.png", "não", "não" }, { "http://100.64.0.1/a.png", "não", "não" }, { "http://[::1]/a.png", "não", "não" },
