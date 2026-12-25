@@ -15,7 +15,7 @@ function servico(nome) {
 test("o Apache só sobe depois que os anexos antigos saem da pasta pública", { skip }, () => {
 	const backend = servico("forpdi-backend");
 	assert.match(backend, /^    healthcheck:\n      test: \["CMD", "curl", "-sf", .*\/plataforma-for\/environment"\]$/m);
-	assert.match(backend, /^      start_period: 10m$/m);
+	assert.match(backend, /^      start_period: 60m$/m, "mover muitos anexos demora, e o Apache não sobe se o prazo acabar");
 	assert.match(servico("forpdi-frontend"), /^    depends_on:\n      forpdi-backend:\n        condition: service_healthy$/m);
 });
 
