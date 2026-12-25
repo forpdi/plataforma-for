@@ -120,7 +120,9 @@ case "$1" in
 		;;
 	manter-banco-atual)
 		if [ ! -e $PRONTO ] && [ -z "$(guardado)" ]; then
-			falha "não há um banco desta versão para manter."
+			rm -f $USAR
+			aviso "Não há um banco desta versão para manter. Se o antigo tinha sido pedido, o pedido foi cancelado."
+			exit
 		fi
 		touch $MANTER
 		rm -f $USAR
@@ -153,7 +155,7 @@ if [ -e $MANTER ]; then
 fi
 if [ -e $USAR ]; then
 	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com $DESISTIR."
-	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco ""
+	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco ", ou desista com $DESISTIR"
 	if [ -e $PRONTO ]; then
 		mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
 		sync

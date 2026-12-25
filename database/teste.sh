@@ -182,11 +182,18 @@ docker logs $NOME 2>&1 | grep "manter-banco-atual" > /dev/null || erro "não dis
 ok "diz como seguir se faltar espaço para conferir o banco antigo"
 roda usar-banco-antigo --rm > /dev/null
 ! inicia || erro "aceitou usar o banco antigo sem espaço para ele"
+docker logs $NOME 2>&1 | grep "faltam.*manter-banco-atual" > /dev/null || erro "não disse como desistir"
 roda manter-banco-atual --rm > /dev/null
 inicia || erro "não iniciou depois de manter-banco-atual"
 confere "Conceição" "segue sem espaço para conferir"
 
 echo "== instalação nova"
+limpa
+roda usar-banco-antigo --rm > /dev/null
+! inicia || erro "aceitou usar um banco antigo que não existe"
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de cancelar o pedido"
+ok "cancela o pedido em uma instalação que nunca iniciou"
 limpa
 inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com aspas na senha"
 ok "aceita qualquer senha"
