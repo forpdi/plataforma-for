@@ -13,7 +13,7 @@ montado() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo; }
 # deles. Os de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com os backups que houver.
 pasta=$ANTERIOR
 if [ -n "$(montado $VOLUME)" ]; then
-	if [ -e $VOLUME/completo ] || montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$' || [ -z "$(ls -A $ANTERIOR)" ]; then
+	if [ -e $VOLUME/completo ] || [ -z "$(montado $ANTERIOR)" ] || montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
 		pasta=$VOLUME
 	fi
 fi

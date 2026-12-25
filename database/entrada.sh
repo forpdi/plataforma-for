@@ -16,13 +16,13 @@ falha() { echo "[banco] ERRO: $*" >&2; exit 1; }
 
 # "docker compose down" descarta de vista os volumes sem nome, que as versões anteriores usavam: os dados saem deles. Os
 # de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com as rotinas de backup que houver.
-volume_sem_nome() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo | grep -qE '/[0-9a-f]{64}/_data$'; }
+montado() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo; }
 
-if [ ! -e $VOLUME/pronto ] && [ -d $ANTERIOR/mysql ] && ! volume_sem_nome $ANTERIOR; then
+if [ ! -e $VOLUME/pronto ] && [ -n "$(montado $ANTERIOR)" ] && ! montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
 	VOLUME=$ANTERIOR/plataforma-for
 	mkdir -p $VOLUME
 fi
-grep -q " ${VOLUME%/plataforma-for} " /proc/self/mountinfo || falha "monte um volume em $VOLUME. Sem ele, os dados se perderiam."
+[ -n "$(montado ${VOLUME%/plataforma-for})" ] || falha "monte um volume em $VOLUME. Sem ele, os dados se perderiam."
 DADOS=$VOLUME/dados
 COPIA=$VOLUME/copia
 PRONTO=$VOLUME/pronto

@@ -41,8 +41,8 @@ ENV PREPEND_JAVA_OPTS="-Duser.language=pt -Duser.country=BR"
 ENV SMTP_HOST=localhost SMTP_PORT=25 SMTP_SSL=false SMTP_TLS=false
 ENV SMTP_FROM_NAME=ForPDI SMTP_FROM_EMAIL=noreply@forpdi.org
 
-# /var/forpdi é o volume das versões anteriores.
-VOLUME ["/var/forpdi", "/var/lib/forpdi", "/var/www/html/forpdi/upload"]
+# /var/forpdi é o volume das versões anteriores. O /var/lib/forpdi não entra aqui: sem nome, ele se perderia.
+VOLUME ["/var/forpdi", "/var/www/html/forpdi/upload"]
 
 EXPOSE 8080 8009
 
