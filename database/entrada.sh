@@ -41,7 +41,7 @@ exporta57() {
 	local tamanho livre banco pid
 	tamanho=$(du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1)
 	livre=$(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')
-	[ "$livre" -gt $((tamanho * 3)) ] || falha "faltam $((tamanho * 3 - livre)) MB livres para trazer os dados da versão anterior."
+	[ "$livre" -gt $((tamanho * 3)) ] || falha "faltam $((tamanho * 3 - livre)) MB livres para trazer os dados da versão anterior. Libere espaço e rode de novo 'docker compose up -d', sem usar 'down'."
 
 	aviso "Trazendo os dados da versão anterior (${tamanho} MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"

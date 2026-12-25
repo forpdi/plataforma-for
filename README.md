@@ -43,6 +43,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. Sem HTTPS, as senhas e os cookies trafegam às claras.
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
 - No `.env`, troque `SYS_BASEURL` pelo endereço público, usado nos links dos e-mails das instituições sem domínio cadastrado.
+- Se as pessoas acessam sem passar por um proxy, defina `TRUSTED_PROXY=127.0.0.1`. O padrão aceita o IP informado por qualquer endereço de rede interna, e alguém nela poderia informar outro para escapar do limite de tentativas de login.
 - O IP informado em `X-Forwarded-For` só vale se o proxy chegar de um endereço de rede interna, como `10.x` ou `192.168.x`. Se ele chegar de outro, informe-o em `TRUSTED_PROXY`. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.**
 - O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
 - Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
@@ -173,7 +174,18 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
 
 - Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
-- Não use `docker compose down` antes de atualizar. Na versão antiga, ele já desligava o sistema dos próprios dados, que ficavam em volumes sem nome.
+- Não use `docker compose down` antes de a atualização terminar. Na versão antiga, ele já separava o sistema dos próprios dados, que ficavam em volumes sem nome. Se isso aconteceu e o sistema subiu vazio, os dados continuam em um dos volumes de `docker volume ls -f dangling=true`. Pare o sistema com `docker compose down`, apague o banco vazio com `docker volume rm plataforma-for_banco` e indique o volume antigo em um `docker-compose.override.yml` antes de subir de novo:
+
+  ```yaml
+  services:
+    forpdi-database:
+      volumes: ["antigo:/var/lib/mysql"]
+  volumes:
+    antigo:
+      external: true
+      name: o-nome-do-volume
+  ```
+
 - Se você editou o `docker-compose.yml` ou um `Dockerfile`, o `git pull` avisa do conflito. Leve as suas mudanças para um `docker-compose.override.yml` e as do e-mail para o `.env`. O arquivo antigo também funciona com as imagens novas, mas mantém o MySQL 5.7, que não recebe mais correções, com a senha que está no repositório público e as portas abertas para a rede.
 - Os arquivos que o sistema gravava em `/var/www/html/forpdi/upload`, sem um volume, só existem dentro do contêiner antigo e se perdem sempre que ele é recriado. Se essa pasta existir, copie-a antes com `docker compose cp forpdi-backend:/var/www/html/forpdi/upload ../upload` e devolva-a depois com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload`, seguido de `docker compose restart forpdi-backend`.
 - Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
