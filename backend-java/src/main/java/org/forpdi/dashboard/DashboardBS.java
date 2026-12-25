@@ -24,7 +24,6 @@ import org.forpdi.dashboard.manager.LevelInstanceHistory;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeHelper;
 import org.forpdi.planning.attribute.AttributeInstance;
-import org.forpdi.planning.attribute.types.ResponsibleField;
 import org.forpdi.planning.attribute.types.enums.Periodicity;
 import org.forpdi.planning.fields.budget.Budget;
 import org.forpdi.planning.filters.PeformanceFilterType;
@@ -260,58 +259,11 @@ public class DashboardBS extends HibernateBusiness {
 		List<Budget> budgets = this.filter.filterAndList(criteria, Budget.class, "macro.company");
 
 		if (this.userSession.getAccessLevel() < 50) {
-			List<Budget> list2 = new ArrayList<Budget>();
-			for (Budget bud : budgets) {
-				boolean lvlAdd = false;
-				List<StructureLevelInstance> stLvInstList = this.sbs
-						.retrieveLevelInstanceSons(bud.getLevelInstance().getId());
-				for (StructureLevelInstance stLvInst : stLvInstList) {
-					List<Attribute> attributeList = this.sbs.retrieveLevelAttributes(stLvInst.getLevel());
-					for (Attribute attr : attributeList) {
-						if (attr.getType().equals(ResponsibleField.class.getCanonicalName())) {
-							AttributeInstance attrInst = this.attrHelper.retrieveAttributeInstance(stLvInst, attr);
-							if (attrInst != null) {
-								if (!lvlAdd
-										&& Long.parseLong(attrInst.getValue()) == this.userSession.getUser().getId()) {
-									list2.add(bud);
-									lvlAdd = true;
-								}
-							}
-						}
-					}
-				}
-
-				StructureLevelInstance lvlI = bud.getLevelInstance();
-				List<Attribute> attributeList = this.sbs.retrieveLevelAttributes(lvlI.getLevel());
-				for (Attribute attr : attributeList) {
-					if (attr.getType().equals(ResponsibleField.class.getCanonicalName())) {
-						AttributeInstance attrInst = this.attrHelper.retrieveAttributeInstance(lvlI, attr);
-						if (attrInst != null) {
-							if (!lvlAdd && Long.parseLong(attrInst.getValue()) == this.userSession.getUser().getId()) {
-								list2.add(bud);
-								lvlAdd = true;
-							}
-						}
-					}
-				}
-				while (lvlI.getParent() != null && !lvlAdd) {
-					lvlI = this.sbs.retrieveLevelInstance(lvlI.getParent());
-					attributeList = this.sbs.retrieveLevelAttributes(lvlI.getLevel());
-					for (Attribute attr : attributeList) {
-						if (attr.getType().equals(ResponsibleField.class.getCanonicalName())) {
-							AttributeInstance attrInst = this.attrHelper.retrieveAttributeInstance(lvlI, attr);
-							if (attrInst != null) {
-								if (!lvlAdd
-										&& Long.parseLong(attrInst.getValue()) == this.userSession.getUser().getId()) {
-									list2.add(bud);
-									lvlAdd = true;
-								}
-							}
-						}
-					}
-				}
-			}
-			budgets = list2;
+			List<StructureLevelInstance> levels = new ArrayList<>();
+			budgets.forEach(budget -> levels.add(budget.getLevelInstance()));
+			Set<Long> visible = this.sbs.idsUnderResponsibility(levels);
+			budgets = new ArrayList<>(budgets);
+			budgets.removeIf(budget -> !visible.contains(budget.getLevelInstance().getId()));
 		}
 
 		return budgets;

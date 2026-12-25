@@ -114,4 +114,42 @@ public class DashboardControllerTest {
 		assertEquals("Menor-melhor", mapa.get(metas.get(1).getId()).getValue());
 		assertEquals(2, mapa.size());
 	}
+
+	/** Quem não administra vê os níveis de que é responsável, os que têm um filho assim e os que estão abaixo deles. */
+	@Test
+	public void oPainelMostraCadaNivelDaPessoaUmaVez() {
+		User ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		Attribute responsavel = massa.novo(Attribute.class);
+		responsavel.setType(ResponsibleField.class.getCanonicalName());
+		cenario.salvar(responsavel);
+		StructureLevelInstance eixo = nivel("Eixo dela", null);
+		StructureLevelInstance bisneto = nivel("Bisneto do eixo", nivel("Neto do eixo", nivel("Filho do eixo", eixo)));
+		StructureLevelInstance proprio = nivel("Próprio", null);
+		StructureLevelInstance comFilho = nivel("Com filho", null);
+		StructureLevelInstance outroPai = nivel("De outra pessoa", null);
+		StructureLevelInstance comFilhoExcluido = nivel("Com filho excluído", null);
+		StructureLevelInstance excluido = nivel("Excluído", comFilhoExcluido);
+		excluido.setDeleted(true);
+		cenario.salvar(excluido);
+		for (StructureLevelInstance nivel : new StructureLevelInstance[] { eixo, proprio, nivel("Filho", comFilho), excluido }) {
+			valor(nivel, responsavel, ana.getId());
+		}
+		valor(outroPai, responsavel, massa.um(User.class).getId());
+
+		List<StructureLevelInstance> todos = Arrays.asList(outroPai, bisneto, proprio, comFilho, comFilhoExcluido);
+		cenario.como(ana);
+		assertEquals(Arrays.asList(bisneto, proprio, comFilho), cenario.executarBS(StructureBS.class).filterByResponsible(todos));
+
+		int valor = 1;
+		for (StructureLevelInstance nivel : todos) {
+			Budget orcamento = massa.novo(Budget.class);
+			orcamento.setLevelInstance(nivel);
+			orcamento.setCommitted((double) valor);
+			cenario.salvar(orcamento);
+			valor *= 10;
+		}
+		cenario.como(ana);
+		Resposta resposta = cenario.executar(DashboardController.class, "listBudgets", null, null, null, null);
+		assertEquals(resposta.toString(), 1110, resposta.dados().getAsJsonObject().get("committed").getAsDouble(), 0.001);
+	}
 }

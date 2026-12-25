@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -2100,6 +2102,7 @@ public class StructureBS extends HibernateBusiness {
 		Criteria criteria = this.dao.newCriteria(StructureLevelInstance.class)
 				.createAlias("plan", "plan", JoinType.INNER_JOIN)
 				.createAlias("level", "level", JoinType.INNER_JOIN)
+				.add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("level.objective", true));
 		
 		if (plan != null) {
@@ -2213,61 +2216,68 @@ public class StructureBS extends HibernateBusiness {
 	 * @return levelInstances Lista de instâncias dos leveis após filtro.
 	 */
 	public List<StructureLevelInstance> filterByResponsible(List<StructureLevelInstance> levelInstances) {
-		if (this.userSession.getAccessLevel() < AccessLevels.COMPANY_ADMIN.getLevel()) {
-
-			if(levelInstances.size()==0) {
-				return levelInstances;
-			}
-		
-			List<Long> idList= new ArrayList<>();
-			List<StructureLevelInstance> list2 = new ArrayList<StructureLevelInstance>();
-			
-			for (StructureLevelInstance levelInst : levelInstances) {
-				idList.add(levelInst.getId());
-			}
-
-			//pegar todos os filhos de uma vez para evitar muitos acessos ao banco
-			Criteria criteria = this.dao.newCriteria(StructureLevelInstance.class)
-			.add(Restrictions.in("parent", idList))
-			.add(Restrictions.eq("deleted", false));
-			List<StructureLevelInstance> sonList = this.dao.findByCriteria(criteria, StructureLevelInstance.class);
-			
-			// Só os ids: a pessoa também pode ser responsável em outra instituição, cujos registros não podem ser lidos.
-			Set<Object> responsibleFor = new HashSet<>(this.dao.newCriteria(AttributeInstance.class)
-					.createAlias("attribute", "attribute", JoinType.INNER_JOIN)
-					.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
-					.add(Restrictions.eq("value", String.valueOf(this.userSession.getUser().getId())))
-					.setProjection(Projections.property("levelInstance.id")).list());
-
-			for (StructureLevelInstance levelInst : levelInstances) {
-				boolean lvlAdd = false;
-				StructureLevelInstance lvlI = levelInst;
-				
-				if (responsibleFor.contains(levelInst.getId())) {
-					list2.add(levelInst);
-					lvlAdd = true;
-					continue;
-				}
-
-				for (StructureLevelInstance stLvInst : sonList) {
-					if (responsibleFor.contains(stLvInst.getId())) {
-						list2.add(stLvInst);
-						lvlAdd = true;
-						break;
-					}	
-				}
-
-				while (!lvlAdd && lvlI.getParent() != null) {
-					lvlI = this.retrieveLevelInstance(lvlI.getParent());
-					if (responsibleFor.contains(lvlI.getId())) {
-						list2.add(lvlI);
-						lvlAdd=true;	
-					}		
-				}
-			}
-			levelInstances = list2;
+		if (levelInstances.isEmpty() || this.userSession.getAccessLevel() >= AccessLevels.COMPANY_ADMIN.getLevel()) {
+			return levelInstances;
 		}
-		return levelInstances;
+		Set<Long> visible = this.idsUnderResponsibility(levelInstances);
+		List<StructureLevelInstance> filtered = new ArrayList<>(levelInstances);
+		filtered.removeIf(levelInstance -> !visible.contains(levelInstance.getId()));
+		return filtered;
+	}
+
+	/**
+	 * Os níveis, entre estes, em que a pessoa da sessão é responsável por ele, por um filho dele ou por um nível acima.
+	 * Só consulta ids: a pessoa também pode ser responsável em outra instituição, cujos registros não podem ser lidos.
+	 */
+	public Set<Long> idsUnderResponsibility(Collection<StructureLevelInstance> levelInstances) {
+		Set<Long> responsibleFor = new HashSet<>();
+		Set<Long> parents = new HashSet<>();
+		for (Object row : this.dao.newCriteria(AttributeInstance.class)
+				.createAlias("attribute", "attribute", JoinType.INNER_JOIN)
+				.createAlias("levelInstance", "levelInstance", JoinType.INNER_JOIN)
+				.add(Restrictions.eq("attribute.type", ResponsibleField.class.getCanonicalName()))
+				.add(Restrictions.eq("value", String.valueOf(this.userSession.getUser().getId())))
+				.setProjection(Projections.projectionList().add(Projections.property("levelInstance.id"))
+						.add(Projections.property("levelInstance.parent")).add(Projections.property("levelInstance.deleted")))
+				.list()) {
+			Object[] values = (Object[]) row;
+			responsibleFor.add((Long) values[0]);
+			if (!Boolean.TRUE.equals(values[2])) {
+				parents.add((Long) values[1]);
+			}
+		}
+
+		Map<Long, Long> parentOf = new HashMap<>();
+		Set<Long> unknown = new HashSet<>();
+		for (StructureLevelInstance levelInstance : levelInstances) {
+			parentOf.put(levelInstance.getId(), levelInstance.getParent());
+			unknown.add(levelInstance.getParent());
+		}
+		Predicate<Long> known = id -> id == null || parentOf.containsKey(id);
+		for (unknown.removeIf(known); !unknown.isEmpty(); unknown.removeIf(known)) { // uma consulta por nível da árvore
+			Set<Long> next = new HashSet<>();
+			unknown.forEach(id -> parentOf.put(id, null));
+			for (Object row : this.dao.newCriteria(StructureLevelInstance.class).add(Restrictions.in("id", unknown))
+					.setProjection(Projections.projectionList().add(Projections.property("id")).add(Projections.property("parent")))
+					.list()) {
+				Object[] values = (Object[]) row;
+				parentOf.put((Long) values[0], (Long) values[1]);
+				next.add((Long) values[1]);
+			}
+			unknown = next;
+		}
+
+		Set<Long> ids = new HashSet<>();
+		for (StructureLevelInstance levelInstance : levelInstances) {
+			boolean visible = parents.contains(levelInstance.getId());
+			for (Long id = levelInstance.getId(); id != null && !visible; id = parentOf.get(id)) {
+				visible = responsibleFor.contains(id);
+			}
+			if (visible) {
+				ids.add(levelInstance.getId());
+			}
+		}
+		return ids;
 	}
 
 	/**
