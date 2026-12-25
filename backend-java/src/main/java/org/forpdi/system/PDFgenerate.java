@@ -106,7 +106,6 @@ import com.itextpdf.text.Document;
 import com.itextpdf.text.DocumentException;
 import com.itextpdf.text.Element;
 import com.itextpdf.text.Font;
-import com.itextpdf.text.FontFactory;
 import com.itextpdf.text.Image;
 import com.itextpdf.text.PageSize;
 import com.itextpdf.text.Paragraph;
@@ -291,10 +290,10 @@ public InputStream exportDocument(String author, String title, String lista)
 	writer.setPageEvent(event);
 
 	// DEFINIÇÕES DE FONTE, MARGENS, ESPAÇAMENTO E CORES
-	Font texto = FontFactory.getFont(FontFactory.TIMES, 12.0f);
+	Font texto = PdfFonts.regular(12.0f);
 
-	Font titulo = FontFactory.getFont(FontFactory.TIMES_BOLD, 12.0f);
-	Font tituloCapa = FontFactory.getFont(FontFactory.TIMES_BOLD, 14.0f);
+	Font titulo = PdfFonts.bold(12.0f);
+	Font tituloCapa = PdfFonts.bold(14.0f);
 	// Cor cinza - cabeçalho das tabelas
 	CMYKColor headerBgColor = new CMYKColor(55, 45, 42, 7);
 
@@ -1048,8 +1047,8 @@ public List<PdfPTable> generatePDFplanTable(Plan plan) {
 	CMYKColor indicadorHeaderBgColor = new CMYKColor(62, 30, 0, 18);
 	// Cor roxo - conteudo indicador do plano de metas
 	CMYKColor indicadorRowBgColor = new CMYKColor(28, 14, 0, 9);
-	Font texto = FontFactory.getFont(FontFactory.TIMES, 12.0f);
-	Font titulo = FontFactory.getFont(FontFactory.TIMES_BOLD, 12.0f);
+	Font texto = PdfFonts.regular(12.0f);
+	Font titulo = PdfFonts.bold(12.0f);
 	float paragraphSpacing = 22.6772f;
 	PdfPTable table = new PdfPTable(5);
 	// Plan plan = planBS.retrieveById(planId);
@@ -1562,7 +1561,7 @@ public PdfPTable returnPdfPTable(List<TableStructure> tabStructList, List<TableI
 	 * }
 	 */
 	// table.setWidths(sizes);
-	Font textoTabela = FontFactory.getFont(FontFactory.TIMES, 10.0f);
+	Font textoTabela = PdfFonts.regular(10.0f);
 	if (!hideHeaders) {
 		for (TableStructure ts : tabStructList) {
 			PdfPCell c = new PdfPCell(new Paragraph(ts.getLabel(), textoTabela));
@@ -1657,11 +1656,11 @@ public InputStream exportLevelAttributes(Long levelId)
 	InputStream in = new FileInputStream(PdfFile);
 
 	// DEFINIÇÕES DE FONTE, MARGENS, ESPAÇAMENTO E CORES
-	Font texto = FontFactory.getFont(FontFactory.TIMES, 12.0f);
-	Font textoItalico = FontFactory.getFont(FontFactory.TIMES_ITALIC, 12.0f);
+	Font texto = PdfFonts.regular(12.0f);
+	Font textoItalico = PdfFonts.italic(12.0f);
 
-	Font titulo = FontFactory.getFont(FontFactory.TIMES_BOLD, 12.0f);
-	// Font tituloCapa = FontFactory.getFont(FontFactory.TIMES_BOLD, 14.0f);
+	Font titulo = PdfFonts.bold(12.0f);
+	// Font tituloCapa = PdfFonts.bold(14.0f);
 	// Cor cinza - cabeçalho das tabelas
 	// CMYKColor headerBgColor = new CMYKColor(55, 45, 42, 7);
 
@@ -2155,7 +2154,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	PdfStamper stamper = new PdfStamper(reader, new FileOutputStream(dest));
 	PdfContentByte pagecontent;
 
-	Font texto = FontFactory.getFont(FontFactory.TIMES, 10.0f);
+	Font texto = PdfFonts.regular(10.0f);
 	for (int i = 0; i < n;) {
 		pagecontent = stamper.getOverContent(++i);
 		if (i > unnumbered)
@@ -2194,10 +2193,10 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	}
 
 	// DEFINIÇÕES DE FONTE, MARGENS, ESPAÇAMENTO E CORES
-	Font texto = FontFactory.getFont(FontFactory.TIMES, 12.0f);
+	Font texto = PdfFonts.regular(12.0f);
 
-	Font titulo = FontFactory.getFont(FontFactory.TIMES_BOLD, 12.0f);
-	Font tituloCapa = FontFactory.getFont(FontFactory.TIMES_BOLD, 14.0f);
+	Font titulo = PdfFonts.bold(12.0f);
+	Font tituloCapa = PdfFonts.bold(14.0f);
 	// Cor cinza - cabeçalho das tabelas
 	CMYKColor headerBgColor = new CMYKColor(55, 45, 42, 7);
 
@@ -3088,7 +3087,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 	private void generateProcesses(Document document, Unit unit) throws DocumentException {
 		//exportar processos da unidade
 		List<Process> processes =  this.processBS.listProcessByUnit(unit).getList();
-		Font boldFont = new Font(Font.FontFamily.TIMES_ROMAN, 12, Font.BOLD);
+		Font boldFont = PdfFonts.bold(12f);
 		
 		if(!processes.isEmpty()) {
 			PdfPTable table = new PdfPTable(4);
@@ -3139,7 +3138,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 					continue;
 				}
 				Chunk c = new Chunk(processes.get(k).getFile() != null ? processes.get(k).getFile().getName() : "(link)", 
-						new Font(Font.FontFamily.TIMES_ROMAN, 12, Font.NORMAL, WebColors.getRGBColor("#0085D9")));
+						PdfFonts.regular(12f, WebColors.getRGBColor("#0085D9")));
 				c.setAnchor(processes.get(k).getFileLink());
 				//c.setAction(PdfAction.gotoRemotePage("http://mydomain/mypage","page1",false,true)); 
 				cell = new PdfPCell();

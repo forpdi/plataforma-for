@@ -85,6 +85,7 @@ public class PdfImages implements ImageProvider {
 	public List<Element> parse(String html, StyleSheet styles) throws IOException {
 		HashMap<String, Object> providers = new HashMap<>();
 		providers.put(HTMLWorker.IMG_PROVIDER, this);
+		providers.put(HTMLWorker.FONT_PROVIDER, PdfFonts.PROVIDER);
 		return HTMLWorker.parseToList(new StringReader(html), styles, providers);
 	}
 

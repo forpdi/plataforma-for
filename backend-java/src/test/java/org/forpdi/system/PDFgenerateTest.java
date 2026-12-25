@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import org.forrisco.core.item.FieldItem;
 import org.forpdi.core.company.CompanyDomain;
 import org.forrisco.risk.Monitor;
 import org.forrisco.risk.Risk;
@@ -333,6 +334,24 @@ public class PDFgenerateTest {
 			for (Object[] dados : riscos) {
 				assertEquals(secao[0] + ": " + dados[0], Arrays.asList(secao).contains(dados[0]), texto.contains((String) dados[0]));
 			}
+		}
+	}
+
+	/** A fonte padrão dos PDFs apagava estes símbolos sem aviso: "≥ 10" virava "10". */
+	@Test
+	public void simbolosForaDoLatin1Aparecem() throws Exception {
+		System.setProperty("store.pdfs", pasta.getRoot().getPath());
+		Company a = cenario.instituicao("A");
+		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
+		Massa massa = new Massa(cenario, a, chefe).com("FieldItem.isText", true).com("FieldItem.name", "Média ≥ 7 → aprovação")
+				.com("FieldItem.description", "<p>Σ notas ≤ <strong>10 ≠ 0</strong></p>");
+		massa.um(FieldItem.class);
+		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
+		Long item = massa.um(Item.class).getId();
+		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(massa.um(Policy.class).getId(), "Política ≥ 1",
+				"Chefe", item.toString(), ""));
+		for (String trecho : new String[] { "Política ≥ 1", "Média ≥ 7 → aprovação", "Σ notas ≤ 10 ≠ 0" }) {
+			assertTrue(trecho + " em " + texto, texto.contains(trecho));
 		}
 	}
 }
