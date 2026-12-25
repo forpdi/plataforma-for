@@ -173,7 +173,7 @@ export default React.createClass({
         }, me);
 
 		if (this.props.params.id) {
-			_.defer(() => {me.context.tabPanel.addTab(me.props.location.pathname,Messages.get("label.editPlanMacro"));});
+			_.defer(() => me.context.tabPanel && me.context.tabPanel.addTab(me.props.location.pathname,Messages.get("label.editPlanMacro")));
 			PlanMacroStore.dispatch({
 				action: PlanMacroStore.ACTION_RETRIEVE,
 				data: this.state.modelId
