@@ -1,6 +1,8 @@
 package org.forpdi.system;
 
 import java.io.File;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 
 import org.apache.commons.mail.Email;
 import org.apache.commons.mail.EmailAttachment;
@@ -28,7 +30,10 @@ public class EmailUtilsPlugin {
 		return email;
 	}
 
-	/** Aplica as configurações de SMTP. Com SSL ou TLS, a conexão cifrada e a identidade do servidor são obrigatórias. */
+	/**
+	 * Aplica as configurações de SMTP. Com SSL ou TLS, a conexão cifrada e a identidade do servidor são obrigatórias, menos
+	 * na própria rede: ali é comum o certificado ter outro nome, e as versões anteriores não conferiam.
+	 */
 	static <T extends Email> T configure(T email) throws EmailException {
 		String user = SystemConfigs.getConfig("smtp.user", null);
 		if (user != null) {
@@ -43,8 +48,9 @@ public class EmailUtilsPlugin {
 		email.setSslSmtpPort(SystemConfigs.getConfig("smtp.port"));
 		email.setSSLOnConnect(ssl);
 		email.setStartTLSEnabled(tls);
-		email.setStartTLSRequired(tls && !ssl);
-		email.setSSLCheckServerIdentity(ssl || tls);
+		boolean internal = isInternal(SystemConfigs.getConfig("smtp.host"));
+		email.setStartTLSRequired(tls && !ssl && !internal);
+		email.setSSLCheckServerIdentity((ssl || tls) && !internal);
 		return email;
 	}
 	
@@ -66,6 +72,15 @@ public class EmailUtilsPlugin {
 			email.attach(part);
 		}
 		return email.send();
+	}
+
+	static boolean isInternal(String host) {
+		try {
+			InetAddress address = InetAddress.getByName(host);
+			return address.isLoopbackAddress() || address.isSiteLocalAddress();
+		} catch (UnknownHostException ex) {
+			return false;
+		}
 	}
 
 	/** Uma quebra de linha no assunto acrescentaria cabeçalhos ao e-mail. */
