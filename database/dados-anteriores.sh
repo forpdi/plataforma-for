@@ -7,4 +7,4 @@ if [ -s $FORPDI_VOLUME/anterior.sql ]; then
 fi
 docker_process_sql < $FORPDI_USUARIO
 sync
-touch $FORPDI_VOLUME/pronto
+touch $FORPDI_PRONTO

@@ -15,7 +15,10 @@ limpa() {
 	docker network rm $NOME > /dev/null 2>&1 || true
 	docker volume rm $SEM_NOME $NOME-antigo $NOME-novo $NOME-segredos > /dev/null 2>&1 || true
 }
-trap 'limpa; docker rmi $NOME > /dev/null 2>&1 || true' EXIT
+FALSO=$(mktemp)
+printf '#!/bin/sh\nexit 1\n' > "$FALSO"
+chmod 755 "$FALSO"
+trap 'limpa; rm -f "$FALSO"; docker rmi $NOME > /dev/null 2>&1 || true' EXIT
 ok() { echo "ok: $1"; }
 erro() { echo "FALHOU: $1"; docker logs --tail 30 $NOME 2>&1 || true; exit 1; }
 
@@ -103,26 +106,38 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	confere "Outra volta" "usar-banco-antigo"
 done
 
-echo "== interrompido no meio"
+echo "== interrompido entre os passos"
 antigo=$SEM_NOME
 prepara
-roda mysqld -d --name $NOME > /dev/null
-until docker logs $NOME 2>&1 | grep "Gravando os dados" > /dev/null; do sleep 0.2; done
-docker kill $NOME > /dev/null
-docker start $NOME > /dev/null
-espera || erro "não retomou"
-confere "Conceição" "recomeça depois de interrompido"
-
+# Cada passo termina com um sync: com um que falha, o contêiner para ali.
+corte=(-v "$FALSO:/usr/local/sbin/sync:ro")
+interrompe() { ! inicia "${corte[@]}" || erro "não parou no meio: $1"; }
+interrompe "primeira leitura"
+inicia || erro "não retomou"
+confere "Conceição" "recomeça a primeira leitura"
 docker rm -f $NOME > /dev/null
 no57 "UPDATE fpdi_user SET name = 'Outra volta';"
 roda usar-banco-antigo --rm > /dev/null
-inicia || erro "não iniciou depois de usar-banco-antigo"
-docker rm -f $NOME > /dev/null
-docker run --rm -v $NOME-novo:/v --entrypoint rm $NOME /v/pronto # como se a leitura tivesse sido interrompida
+interrompe "ao guardar o banco atual"
+interrompe "ao ler o antigo"
 roda usar-banco-antigo --rm > /dev/null
+interrompe "ao ler o antigo de novo"
 roda manter-banco-atual --rm > /dev/null
+interrompe "ao devolver o banco atual"
 inicia || erro "não iniciou depois de desistir do banco antigo"
-confere "Conceição" "manter-banco-atual devolve o banco completo, não o interrompido"
+confere "Conceição" "manter-banco-atual devolve o banco completo"
+docker rm -f $NOME > /dev/null
+roda usar-banco-antigo --rm > /dev/null
+interrompe "ao guardar o banco atual"
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de desistir logo no começo"
+confere "Conceição" "manter-banco-atual devolve o banco que acabou de ser guardado"
+docker rm -f $NOME > /dev/null
+roda usar-banco-antigo --rm > /dev/null
+interrompe "ao guardar o banco atual"
+interrompe "ao ler o antigo"
+inicia || erro "não retomou a escolha"
+confere "Outra volta" "usar-banco-antigo recomeça"
 
 echo "== senha própria do root"
 prepara

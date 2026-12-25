@@ -24,21 +24,25 @@ esac
 # de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com as rotinas de backup que houver.
 montado() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo; }
 
-if [ ! -e $VOLUME/pronto ] && [ -n "$(montado $ANTERIOR)" ] && ! montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
+if [ ! -e $VOLUME/dados/forpdi-pronto ] && [ -n "$(montado $ANTERIOR)" ] && ! montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
 	VOLUME=$ANTERIOR/plataforma-for
 	mkdir -p $VOLUME
 fi
 [ -n "$(montado ${VOLUME%/plataforma-for})" ] || falha "monte um volume em $VOLUME. Sem ele, os dados se perderiam."
 DADOS=$VOLUME/dados
 COPIA=$VOLUME/copia
-PRONTO=$VOLUME/pronto
+PRONTO=$DADOS/forpdi-pronto # dentro da pasta, para ir com ela: sem ele, os dados são o resto de uma leitura interrompida
 MARCA=$VOLUME/anterior.sha256
 CONTEUDO=$VOLUME/conteudo.sha256
 CONFERIDA=$VOLUME/conferida.sha256
 MANTER=$VOLUME/manter
 USAR=$VOLUME/usar-antigo
 USUARIO=/var/lib/mysql-files/usuario.sql
-export FORPDI_VOLUME=$VOLUME FORPDI_USUARIO=$USUARIO
+DESISTIR="'docker compose stop', 'docker compose run --rm forpdi-database manter-banco-atual' e 'docker compose up -d'"
+export FORPDI_VOLUME=$VOLUME FORPDI_USUARIO=$USUARIO FORPDI_PRONTO=$PRONTO
+
+# O banco desta versão que deu lugar ao antigo por último.
+guardado() { find $VOLUME -maxdepth 1 -name 'dados-ate-*' | sort | tail -1; }
 
 # Muda quando a versão antiga grava no volume: o começo do ibdata1 e os pontos de controle do InnoDB.
 marca() {
@@ -63,13 +67,13 @@ tamanho57() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
 confere_espaco() {
 	local falta
 	falta=$(($(tamanho57) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
-	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode $1. Não use 'docker compose down'."
+	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode 'docker compose stop' e 'docker compose up -d'$1. Não use 'docker compose down'."
 }
 
 # Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
 exporta57() {
 	local banco pid
-	confere_espaco "'docker compose stop' e 'docker compose up -d'"
+	confere_espaco ""
 	aviso "Lendo os dados da versão anterior ($(tamanho57) MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
@@ -115,13 +119,8 @@ case "$1" in
 		exit
 		;;
 	manter-banco-atual)
-		if [ ! -e $PRONTO ]; then # a leitura do banco antigo não chegou ao fim
-			guardado=$(find $VOLUME -maxdepth 1 -name 'dados-ate-*' | sort | tail -1)
-			[ -n "$guardado" ] || falha "não há um banco desta versão para manter."
-			rm -rf "$DADOS"
-			mv "$guardado" "$DADOS"
-			sync
-			touch $PRONTO
+		if [ ! -e $PRONTO ] && [ -z "$(guardado)" ]; then
+			falha "não há um banco desta versão para manter."
 		fi
 		touch $MANTER
 		rm -f $USAR
@@ -144,14 +143,21 @@ mv $SEGREDO.novo $SEGREDO
 
 chown mysql:mysql $VOLUME
 rm -rf "$COPIA" $VOLUME/anterior.sql
+if [ -e $MANTER ]; then
+	rm -f $USAR
+	if [ ! -e $PRONTO ] && [ -n "$(guardado)" ]; then # a leitura do banco antigo não chegou ao fim
+		rm -rf "$DADOS"
+		mv "$(guardado)" "$DADOS"
+		sync
+	fi
+fi
 if [ -e $USAR ]; then
-	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com 'docker compose stop', 'docker compose run --rm forpdi-database manter-banco-atual' e 'docker compose up -d'."
-	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco "'docker compose stop' e 'docker compose up -d'"
-	if [ -e $PRONTO ] && [ -d "$DADOS" ]; then # sem o pronto, é o resto de uma leitura interrompida
+	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com $DESISTIR."
+	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco ""
+	if [ -e $PRONTO ]; then
 		mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
 		sync
 	fi
-	rm -f $PRONTO
 	rm -f $USAR
 fi
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
