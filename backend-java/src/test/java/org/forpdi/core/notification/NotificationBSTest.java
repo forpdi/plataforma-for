@@ -126,4 +126,12 @@ public class NotificationBSTest {
 		cenario.executarBS(NotificationBS.class).sendNotificationEmail(NotificationType.RECOVER_PASSWORD, "link", "", leo, null);
 		Mockito.verify(fila).add(Mockito.any());
 	}
+
+	@Test
+	public void oAssuntoDoRiscoProximoAVencerNaoDizQueEleVenceu() throws Exception {
+		cenario.executarBS(NotificationBS.class).sendNotificationEmail(NotificationType.FORRISCO_RISK_CLOSE_TO_MATURITY, "Risco", "", leo, null);
+		ArgumentCaptor<NotificationEmail> email = ArgumentCaptor.forClass(NotificationEmail.class);
+		Mockito.verify(fila).add(email.capture());
+		assertEquals("ForRisco - O monitoramento de um risco está próximo do vencimento", email.getValue().getSubject());
+	}
 }
