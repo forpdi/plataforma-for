@@ -1,14 +1,25 @@
 package org.forpdi.system;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import jakarta.enterprise.context.RequestScoped;
 
@@ -26,6 +37,8 @@ public class ExternalImages {
 	private static final int MAX_TOTAL = 4 * MAX_BYTES;
 	private static final int MAX_IMAGES = 30;
 	private static final int MAX_REDIRECTS = 3;
+	private static final HttpClient CLIENT = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
+			.version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
 	private final Duration maxTime;
 
 	private final Map<String, byte[]> found = new HashMap<>();
@@ -53,6 +66,8 @@ public class ExternalImages {
 			byte[] content = null;
 			try {
 				content = this.open(new URI(address), isLogo, MAX_REDIRECTS);
+			} catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
 			} catch (Exception ex) {
 				LOG.warnf("Imagem de outro site ignorada no PDF: %s", ex.toString());
 			}
@@ -61,71 +76,86 @@ public class ExternalImages {
 		return this.found.get(key);
 	}
 
-	private byte[] open(URI address, boolean isLogo, int redirects) throws IOException {
+	private byte[] open(URI address, boolean isLogo, int redirects) throws IOException, InterruptedException {
 		if (!this.accepts(address, isLogo)) {
 			throw new IOException("endereço não aceito");
 		}
-		HttpURLConnection connection = (HttpURLConnection) address.toURL().openConnection();
-		connection.setInstanceFollowRedirects(false); // cada endereço precisa ser conferido
-		connection.setConnectTimeout(this.remaining());
-		connection.setReadTimeout(this.remaining());
-		Thread limit = this.closeAtDeadline(connection);
+		HttpResponse<byte[]> response = this.send(HttpRequest.newBuilder(address).build());
+		Optional<String> location = response.headers().firstValue("Location");
+		if (response.statusCode() >= 300 && response.statusCode() < 400 && location.isPresent()) {
+			if (redirects == 0) {
+				throw new IOException("redirecionamentos demais");
+			}
+			return this.open(address.resolve(location.get()), isLogo, redirects - 1); // cada endereço é conferido
+		}
+		if (response.statusCode() != 200) {
+			throw new IOException("resposta " + response.statusCode());
+		}
+		this.total += response.body().length;
+		return response.body();
+	}
+
+	/** Só o cancelamento encerra a leitura de quem responde aos poucos: os limites de cada leitura seriam renovados. */
+	private HttpResponse<byte[]> send(HttpRequest request) throws IOException, InterruptedException {
+		int limit = Math.min(MAX_BYTES, MAX_TOTAL - this.total);
+		CompletableFuture<HttpResponse<byte[]>> response = CLIENT.sendAsync(request, info -> new LimitedBody(limit));
 		try {
-			int status = connection.getResponseCode();
-			if (status >= 300 && status < 400 && connection.getHeaderField("Location") != null) {
-				if (redirects == 0) {
-					throw new IOException("redirecionamentos demais");
-				}
-				return this.open(address.resolve(connection.getHeaderField("Location")), isLogo, redirects - 1);
-			}
-			if (status != HttpURLConnection.HTTP_OK) {
-				throw new IOException("resposta " + status);
-			}
-			try (InputStream input = connection.getInputStream()) {
-				return this.read(connection, input);
-			}
+			return response.get(this.deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+		} catch (TimeoutException ex) {
+			throw new IOException("tempo esgotado", ex);
+		} catch (ExecutionException ex) {
+			throw new IOException(ex.getCause());
 		} finally {
-			limit.interrupt();
-			connection.disconnect();
+			response.cancel(true);
 		}
 	}
 
-	private byte[] read(HttpURLConnection connection, InputStream input) throws IOException {
-		java.io.ByteArrayOutputStream content = new java.io.ByteArrayOutputStream();
-		byte[] block = new byte[8192];
-		for (int size = input.read(block); size >= 0; size = input.read(block)) {
-			content.write(block, 0, size);
-			this.total += size;
-			if (content.size() > MAX_BYTES || this.total > MAX_TOTAL) {
-				throw new IOException("imagens grandes demais");
+	/** Guarda a resposta até o limite de tamanho. */
+	private static class LimitedBody implements HttpResponse.BodySubscriber<byte[]> {
+
+		private final CompletableFuture<byte[]> result = new CompletableFuture<>();
+		private final ByteArrayOutputStream content = new ByteArrayOutputStream();
+		private final int limit;
+		private Flow.Subscription subscription;
+
+		LimitedBody(int limit) {
+			this.limit = limit;
+		}
+
+		@Override
+		public CompletionStage<byte[]> getBody() {
+			return this.result;
+		}
+
+		@Override
+		public void onSubscribe(Flow.Subscription newSubscription) {
+			this.subscription = newSubscription;
+			newSubscription.request(Long.MAX_VALUE);
+		}
+
+		@Override
+		public void onNext(List<ByteBuffer> buffers) {
+			for (ByteBuffer buffer : buffers) {
+				if (this.content.size() + buffer.remaining() > this.limit) {
+					this.subscription.cancel();
+					this.result.completeExceptionally(new IOException("imagens grandes demais"));
+					return;
+				}
+				byte[] block = new byte[buffer.remaining()];
+				buffer.get(block);
+				this.content.write(block, 0, block.length);
 			}
-			connection.setReadTimeout(this.remaining());
 		}
-		return content.toByteArray();
-	}
 
-	/** Quem responde aos poucos renovaria o limite de cada leitura e prenderia a exportação. */
-	private Thread closeAtDeadline(HttpURLConnection connection) {
-		long nanos = this.deadline - System.nanoTime();
-		Thread limit = new Thread(() -> {
-			try {
-				Thread.sleep(Duration.ofNanos(nanos).toMillis());
-				connection.disconnect();
-			} catch (InterruptedException ex) {
-				Thread.currentThread().interrupt(); // a resposta terminou antes
-			}
-		}, "pdf-image-limit");
-		limit.setDaemon(true);
-		limit.start();
-		return limit;
-	}
-
-	private int remaining() throws IOException {
-		long millis = (this.deadline - System.nanoTime()) / 1_000_000;
-		if (millis <= 0) {
-			throw new IOException("tempo esgotado");
+		@Override
+		public void onError(Throwable error) {
+			this.result.completeExceptionally(error);
 		}
-		return (int) Math.min(millis, 5000);
+
+		@Override
+		public void onComplete() {
+			this.result.complete(this.content.toByteArray());
+		}
 	}
 
 	/** A JVM guarda por 30 segundos o resultado desta busca de nome, e a conexão usa o mesmo. */

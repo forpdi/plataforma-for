@@ -231,14 +231,21 @@ public class PdfImagesTest {
 		};
 	}
 
-	/** Cada byte renovava o limite da leitura. */
-	@Test(timeout = 15000)
+	/** Cada byte renovava o limite da leitura, nos cabeçalhos, no corpo ou no tamanho de um bloco. */
+	@Test(timeout = 30000)
 	public void umaRespostaAosPoucosNaoPrendeAExportacao() throws Exception {
+		for (String inicio : new String[] { "HTTP/1.1 200 OK\r\nX: ", "HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n",
+				"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;" }) {
+			conferirPrazo(inicio);
+		}
+	}
+
+	private static void conferirPrazo(String comeco) throws Exception {
 		try (java.net.ServerSocket lento = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
 			Thread servidorLento = new Thread(() -> {
 				try (java.net.Socket conexao = lento.accept()) {
 					for (int i = 0; i < 200; i++) {
-						conexao.getOutputStream().write(i == 0 ? "HTTP/1.1 200 OK\r\nX: ".getBytes() : "a".getBytes());
+						conexao.getOutputStream().write(i == 0 ? comeco.getBytes() : "a".getBytes());
 						conexao.getOutputStream().flush();
 						Thread.sleep(200);
 					}
