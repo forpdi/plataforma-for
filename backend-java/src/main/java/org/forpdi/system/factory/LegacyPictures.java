@@ -109,11 +109,15 @@ public class LegacyPictures {
 	/** Troca, em um texto que chega de um backup antigo deste servidor, os endereços das imagens que já mudaram de nome. */
 	public static UnaryOperator<String> renewer(HibernateDAO dao, FileStorage published, FileStorage restricted) throws IOException {
 		Map<String, String> names = history(restricted);
-		names.values().retainAll(published.list().keySet());
+		Set<String> files = published.list().keySet();
+		// Uma imagem que não mudou pode ter um nome que começa como o de outra.
+		Set<String> known = files.stream().map(LegacyPictures::decode).filter(name -> name.startsWith("-")).collect(Collectors.toSet());
+		known.addAll(names.keySet());
+		names.values().retainAll(files);
 		if (names.isEmpty()) {
 			return UnaryOperator.identity();
 		}
-		PictureCitations citations = new PictureCitations(names, Set.of(), hosts(dao));
+		PictureCitations citations = new PictureCitations(names, known, hosts(dao));
 		return text -> citations.replace(text, new HashSet<>());
 	}
 
