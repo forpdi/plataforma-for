@@ -31,6 +31,8 @@ test("uma falha ao listar ou excluir domínios não passa por exclusão", async 
 	tela.instancia.deleteRecord({ id: 3, host: "a.edu.br" });
 	pedidos[2].success({ success: true, data: { host: "a.edu.br" } });
 	assert.deepEqual(tela.sucessos, ["notification.domain.delete"]);
+	pedidos[3].success({ data: [], total: 0 }, "success", {});
+	assert.equal(tela.instancia.state.error, null, "o motivo some quando a lista volta");
 });
 
 test("criar um domínio volta à lista", async () => {
@@ -61,4 +63,7 @@ test("uma falha ao listar instituições não passa por exclusão", async () => 
 	tela.modulo("jsx/core/store/Company.jsx").default.on("all", evento => eventos.push(evento));
 	pedidos[0].error(queda());
 	assert.deepEqual([eventos.includes("remove"), eventos.includes("fail")], [false, true]);
+	assert.equal(tela.instancia.state.loading, false);
+	tela.modulo("jsx/core/store/Company.jsx").default.trigger("companies-listed", { data: [], total: 0 }, { page: 1 });
+	assert.equal(tela.instancia.state.error, null, "o motivo some quando a lista volta");
 });

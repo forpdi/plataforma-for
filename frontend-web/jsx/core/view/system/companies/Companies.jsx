@@ -52,7 +52,8 @@ export default React.createClass({
 				loading: false,
 				models: list,
 				page: this.state.page+1,
-				total: store.total
+				total: store.total,
+				error: null
 			});
 		}, me);
 
@@ -65,7 +66,8 @@ export default React.createClass({
 
 		CompanyStore.on("fail", msg => {
 			me.setState({
-				error: msg
+				error: msg,
+				loading: false
 			});
 		}, me);
 

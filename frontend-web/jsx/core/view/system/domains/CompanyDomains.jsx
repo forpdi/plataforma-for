@@ -50,7 +50,8 @@ export default React.createClass({
 				loading: false,
 				models: list,
 				page: this.state.page+1,
-				total: store.total
+				total: store.total,
+				error: null
 			});
 		}, me);
 
