@@ -30,9 +30,8 @@ import com.itextpdf.text.html.simpleparser.ImageProvider;
 import com.itextpdf.text.html.simpleparser.StyleSheet;
 
 /**
- * Imagens dos documentos em PDF. O endereço da imagem vem do texto digitado pelo
- * usuário, então o servidor nunca o acessa: só valem imagens embutidas no texto e
- * arquivos que a própria instituição enviou.
+ * Imagens dos documentos em PDF: as embutidas no texto, os arquivos que a própria instituição enviou e as de
+ * outros sites, com os limites de {@link ExternalImages}.
  */
 @RequestScoped
 public class PdfImages implements ImageProvider {
@@ -49,23 +48,34 @@ public class PdfImages implements ImageProvider {
 	@Inject
 	private ArchiveBS archives;
 	@Inject
+	private ExternalImages external;
+	@Inject
 	private HttpServletRequest request;
 
+	/** O logotipo da instituição, que pode estar em outro servidor da rede dela. */
+	public Image loadLogo(String source) {
+		return this.load(source, true);
+	}
+
 	/**
-	 * Lê uma imagem embutida ou enviada pela instituição.
+	 * Lê uma imagem embutida, enviada pela instituição ou de um site público.
 	 *
 	 * @return a imagem, ou null se o endereço não for aceito ou o conteúdo não for uma imagem
 	 */
 	public Image load(String source) {
+		return this.load(source, false);
+	}
+
+	private Image load(String source, boolean isLogo) {
 		if (source == null || source.trim().isEmpty()) {
 			return null;
 		}
 		try {
-			byte[] content = this.read(source.trim());
+			byte[] content = this.read(source.trim(), isLogo);
 			if (content != null) {
 				return Image.getInstance(content);
 			}
-			LOG.warn("Imagem ignorada no PDF: o endereço não pertence à instituição.");
+			LOG.warn("Imagem ignorada no PDF: o arquivo não existe ou o endereço não é aceito.");
 		} catch (IOException | BadElementException | RuntimeException ex) {
 			LOG.warn("Imagem ignorada no PDF: não foi possível ler o conteúdo.", ex);
 		}
@@ -104,13 +114,13 @@ public class PdfImages implements ImageProvider {
 		}
 	}
 
-	private byte[] read(String source) throws IOException {
+	private byte[] read(String source, boolean isLogo) throws IOException {
 		Matcher embedded = EMBEDDED.matcher(source);
 		if (embedded.matches()) {
 			return Base64.getMimeDecoder().decode(embedded.group(1));
 		}
 		File file = this.localFile(source);
-		return file == null || !file.isFile() ? null : Files.readAllBytes(file.toPath());
+		return file == null || !file.isFile() ? this.external.fetch(source.replace("&amp;", "&"), isLogo) : Files.readAllBytes(file.toPath());
 	}
 
 	private File localFile(String source) throws IOException {

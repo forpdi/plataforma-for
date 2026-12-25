@@ -118,7 +118,7 @@ public class PdfImagesTest {
 	}
 
 	@Test
-	public void naoBuscaImagensEmEnderecosDoTexto() throws Exception {
+	public void naoBuscaImagensNaPropriaMaquina() throws Exception {
 		logotipo(endereco);
 		File local = pasta.newFile("local.png");
 		Files.write(local.toPath(), png);
@@ -169,5 +169,56 @@ public class PdfImagesTest {
 		assertTrue(pdf.length > 0);
 		assertEquals("inline; filename*=UTF-8''T%C3%ADtulo%20%22com%22%20aspas.pdf",
 				cenario.cabecalhoDaResposta("Content-Disposition"));
+	}
+
+	/** As versões anteriores mostravam o logotipo e as imagens de outros sites, e quem atualiza não pode perdê-los. */
+	@Test
+	public void mostraImagensDeOutrosSites() throws Exception {
+		logotipo(endereco);
+		cenario.fixar(ExternalImages.class, new ExternalImages() {
+			@Override
+			boolean accepts(java.net.URI address, boolean isLogo) {
+				return !address.getPath().equals("/recusada.png");
+			}
+		});
+		byte[] pdf = exportar("<p>texto</p><img src=\"" + endereco + "?a=1&amp;b=2\"><p>depois</p><img src=\"" + endereco + "?a=1&amp;b=2\">"
+				+ "<img src=\"" + endereco.replace("x.png", "recusada.png") + "\">");
+		assertTrue(imagens(pdf) >= 2);
+		assertEquals("Cada endereço é buscado uma vez", 2, acessos.get());
+	}
+
+	@Test
+	public void imagensDeOutrosSitesNaoChegamARedeInterna() throws Exception {
+		String[][] casos = { { "http://200.131.0.1/a.png", "sim", "sim" }, { "https://[2804:14c::1]/a.png", "sim", "sim" }, { "http://10.0.0.5/a.png", "não", "sim" },
+				{ "http://192.168.0.5:8080/a.png", "não", "sim" }, { "http://[fd00::1]/a.png", "não", "sim" }, { "http://200.131.0.1:22/a.png", "não", "sim" },
+				{ "http://127.0.0.1/a.png", "não", "não" }, { "http://localhost/a.png", "não", "não" }, { "http://0.0.0.0/a.png", "não", "não" },
+				{ "http://169.254.169.254/a.png", "não", "não" }, { "http://100.64.0.1/a.png", "não", "não" }, { "http://[::1]/a.png", "não", "não" },
+				{ "http://[::ffff:127.0.0.1]/a.png", "não", "não" }, { "http://[64:ff9b::a00:1]/a.png", "não", "não" }, { "http://[2002:a00:1::]/a.png", "não", "não" },
+				{ "http://ana@200.131.0.1/a.png", "não", "não" }, { "ftp://200.131.0.1/a.png", "não", "não" }, { "file:///etc/passwd", "não", "não" } };
+		for (String[] caso : casos) {
+			for (int i = 1; i <= 2; i++) {
+				assertEquals(caso[0] + (i == 2 ? " no logotipo" : " no texto"), "sim".equals(caso[i]),
+						new ExternalImages().accepts(new java.net.URI(caso[0]), i == 2));
+			}
+		}
+	}
+
+	/** Um endereço aceito não pode levar a outro que não seria. */
+	@Test
+	public void redirecionamentosSaoConferidos() throws Exception {
+		servidor.createContext("/redireciona", troca -> {
+			troca.getResponseHeaders().add("Location", "/recusada.png");
+			troca.sendResponseHeaders(302, -1);
+			troca.close();
+		});
+		ExternalImages imagens = new ExternalImages() {
+			@Override
+			boolean accepts(java.net.URI address, boolean isLogo) {
+				return !address.getPath().equals("/recusada.png");
+			}
+		};
+		assertNull(imagens.fetch(endereco.replace("x.png", "redireciona"), false));
+		assertEquals(0, acessos.get());
+		assertArrayEquals(png, imagens.fetch(endereco, false));
 	}
 }

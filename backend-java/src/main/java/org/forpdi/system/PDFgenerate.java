@@ -311,7 +311,7 @@ public InputStream exportDocument(String author, String title, String lista)
 	coverDocument.open();
 
 	// CABEÇALHO
-	Image image = this.images.load(domain.getCompany().getLogo());
+	Image image = this.images.loadLogo(domain.getCompany().getLogo());
 	if (image != null) {
 		// image.scaleAbsolute(150f, 150f);
 		float scaler = ((coverDocument.getPageSize().getWidth() - coverDocument.leftMargin()
@@ -1685,7 +1685,7 @@ public InputStream exportLevelAttributes(Long levelId)
      ByteArrayOutputStream bos = new ByteArrayOutputStream();
      ImageIO.write(buff, "png", bos);
 	
-	Image companyLogo = this.images.load(domain.getCompany().getLogo());
+	Image companyLogo = this.images.loadLogo(domain.getCompany().getLogo());
 	if (companyLogo != null) {
 		Image fpdiLogo = Image.getInstance(bos.toByteArray());
 		// image.scaleAbsolute(150f, 150f);
@@ -2221,7 +2221,7 @@ public void manipulatePdf(String src, String dest, com.itextpdf.text.Document do
 		coverDocument.open();
 
 		// CABEÇALHO
-		Image image = this.images.load(domain.getCompany().getLogo());
+		Image image = this.images.loadLogo(domain.getCompany().getLogo());
 		if (image == null) {
 			image = Image.getInstance(this.getClass().getClassLoader().getResource("forrisco-logo.png"));
 		}
