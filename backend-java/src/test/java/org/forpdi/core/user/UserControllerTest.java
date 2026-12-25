@@ -4,11 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.hibernate.criterion.Projections;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
@@ -759,9 +761,13 @@ public class UserControllerTest {
 		Mockito.doThrow(new EmailException("sem servidor")).when(fila).sendNow(Mockito.any());
 		assertTrue("Sem e-mail, o link antigo não é gasto", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo()
 				.contains("não foi possível enviar"));
-		Mockito.doNothing().when(fila).sendNow(Mockito.any());
+		String[] durante = new String[1];
+		Mockito.doAnswer(envio -> durante[0] = (String) cenario.dao().newCriteria(User.class).add(Restrictions.idEq(nova.getId()))
+				.setProjection(Projections.property("inviteToken")).uniqueResult()).when(fila).sendNow(Mockito.any());
 		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("Enviamos um novo link"));
 		Mockito.verify(fila, Mockito.times(2)).sendNow(Mockito.any());
+		assertNotNull(durante[0]);
+		assertNotEquals("O convite é reservado antes do envio", "codigo-da-versao-antiga", durante[0]);
 		String resumo = ler(nova).getInviteToken();
 		assertTrue("Já trocado", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		assertTrue("O resumo guardado não serve de código", cenario.executar(CONTROLLER, "canRegister", resumo).corpo().contains("inválida"));

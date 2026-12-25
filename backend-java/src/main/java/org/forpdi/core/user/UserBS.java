@@ -457,14 +457,17 @@ public class UserBS extends HibernateBusiness {
 			return null;
 		}
 		String renewed = SecureTokens.generate();
+		this.saveInvitation(user, renewed); // antes do envio, para que duas aberturas não gerem dois links
 		try {
 			this.notificationBS.sendInvitationNow(user, this.invitationUrl(renewed));
 		} catch (EmailException | RuntimeException ex) {
-			// O código antigo continua valendo para pedir outro quando o e-mail voltar a funcionar.
+			// O código antigo volta a valer, para pedir outro quando o e-mail funcionar.
+			user.setInviteToken(token);
+			user.setInviteExpiration(null);
+			this.dao.persist(user);
 			LOGGER.error("Não foi possível enviar o novo link de um convite antigo.", ex);
 			return "Este convite é de uma versão anterior do sistema, e não foi possível enviar um novo link por e-mail. Peça ajuda a quem administra o sistema.";
 		}
-		this.saveInvitation(user, renewed);
 		return "Este convite é de uma versão anterior do sistema. Enviamos um novo link para o seu e-mail.";
 	}
 
