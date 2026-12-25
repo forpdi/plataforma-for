@@ -259,32 +259,18 @@ public class LegacyUploadsTest {
 		assertEquals(404, baixar("a.edu.br", ana, semDono));
 	}
 
+	/** Na versão antiga, um plano importado em outra instituição abria os anexos do original. Isso não pode parar na atualização. */
 	@Test
-	public void arquivoCitadoPorDuasInstituicoesNaoEhEntregue() throws Exception {
+	public void arquivoCitadoPorDuasInstituicoesContinuaAbrindoNasDuas() throws Exception {
 		arquivo("levelinstance-5_0.pdf");
-		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf"); // o nível 5 não existe
-		anexo(b, bia, "/upload/levelinstance-5_0.pdf");
-		mover();
-		assertArrayEquals(new String[0], publica.list());
-		assertNull(arquivoDe(deA).getCompany());
-	}
-
-	/** A importação de um plano em outra instituição mantinha o endereço dos anexos do original. */
-	@Test
-	public void anexoDoPlanoFicaComAInstituicaoDoNivelEmQueFoiEnviado() throws Exception {
-		StructureLevelInstance nivel = new Massa(cenario, a, ana).um(StructureLevelInstance.class);
-		String nome = "levelinstance-" + nivel.getId() + "_0.pdf";
-		arquivo(nome);
-		Attachment deA = anexo(a, ana, "/upload/" + nome);
-		Attachment importado = anexo(b, bia, "/upload/" + nome, "ata.pdf", true);
+		Attachment deA = anexo(a, ana, "/upload/levelinstance-5_0.pdf");
+		Attachment importado = anexo(b, bia, "/upload/levelinstance-5_0.pdf");
 		List<String> avisos = avisos(this::mover);
-		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.contains(
-				nome + " é da instituição " + a.getId() + ". Ele não abrirá nas outras que o citam, [" + b.getId() + "]")));
+		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.startsWith("O anexo antigo levelinstance-5_0.pdf é usado pelas instituições")));
+		assertArrayEquals(new String[0], publica.list());
 		assertEquals(200, baixar("a.edu.br", ana, arquivoDe(deA)));
-		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(deA)));
-		assertEquals(404, baixar("b.edu.br", bia, arquivoDe(importado)));
-		assertNull(arquivoDe(importado).getCompany());
-		assertFalse("O de A continua em uso", arquivoDe(deA).isDeleted());
+		assertEquals(200, baixar("b.edu.br", bia, arquivoDe(importado)));
+		assertEquals("Cada uma tem o próprio registro", 404, baixar("b.edu.br", bia, arquivoDe(deA)));
 	}
 
 	@Test
@@ -553,7 +539,7 @@ public class LegacyUploadsTest {
 		Archive media = anexoDoForRisco("média.png", a);
 		Archive midia = anexoDoForRisco("mídia.png", a);
 		List<String> avisos = avisos(this::mover);
-		assertTrue(avisos.toString(), avisos.contains("O anexo antigo relat?rio.png é citado por 2 instituições e não será entregue."));
+		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.startsWith("Os anexos antigos relatório.png, relatêrio.png, das instituições")));
 		assertTrue(avisos.toString(), avisos.stream().anyMatch(aviso -> aviso.startsWith("Os anexos antigos média.png, mídia.png estavam no mesmo arquivo")));
 		assertEquals(0, publica.list().length);
 		assertNull(ler(deA).getCompany());

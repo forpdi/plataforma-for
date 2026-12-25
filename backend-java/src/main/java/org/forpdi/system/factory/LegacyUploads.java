@@ -44,8 +44,6 @@ class LegacyUploads {
 
 	private static final Logger LOG = Logger.getLogger(LegacyUploads.class);
 	private static final Pattern LAST_SEGMENT = Pattern.compile("/([^/]+)$");
-	/** O nome que a tela dava ao anexo de um plano: o nível em que ele foi enviado e a posição. */
-	private static final Pattern LEVEL_FILE = Pattern.compile("^levelinstance-(\\d{1,18})_");
 	/** Arquivos por transação: uma para cada arquivo levaria minutos em instalações grandes. */
 	private static final int BATCH_SIZE = 200;
 	/** Como um servidor antigo podia gravar o nome no disco. Em US_ASCII, cada acento virava "?". */
@@ -98,7 +96,7 @@ class LegacyUploads {
 		private final Set<String> cited = new LinkedHashSet<>();
 		private final List<LegacyArchive> archives = new ArrayList<>();
 		private final List<LegacyAttachment> attachments = new ArrayList<>();
-		/** Instituições que podem ter gravado o arquivo. Com mais de uma, não há como saber de quem ele é. */
+		/** Instituições que citam o arquivo. A versão antiga o entregava a todas. */
 		private final Set<Long> owners = new HashSet<>();
 		/** Outras versões do mesmo nome, que nenhum registro cita. Saem da pasta junto com o arquivo. */
 		private final List<String> spares = new ArrayList<>();
@@ -107,10 +105,6 @@ class LegacyUploads {
 
 		LegacyFile(String name) {
 			this.name = name;
-		}
-
-		private Company owner(Session session) {
-			return this.owners.size() == 1 ? session.load(Company.class, this.owners.iterator().next()) : null;
 		}
 
 		/** A versão antiga apagava o arquivo ao excluir o anexo: ele não está faltando. */
@@ -214,16 +208,13 @@ class LegacyUploads {
 		for (LegacyFile file : found.values()) {
 			file.owners.addAll(owners.get(file.name));
 			file.owners.remove(null);
-			Long uploader = file.owners.size() > 1 ? this.uploaderOf(file.name) : null;
-			if (file.owners.remove(uploader)) {
-				LOG.warnf("O anexo antigo %s é da instituição %s. Ele não abrirá nas outras que o citam, %s, por importação de um"
-						+ " plano: envie o arquivo de novo nelas.", this.display(file.name), uploader, file.owners);
-				file.owners.clear();
-				file.owners.add(uploader);
-			} else if (file.owners.size() > 1 && !file.isSeparated()) {
+			if (file.owners.size() > 1 && file.cited.size() > 1) {
 				file.disputed = true;
-				LOG.warnf("O anexo antigo %s é citado por %s instituições e não será entregue.", this.display(file.name),
-						file.owners.size());
+				LOG.warnf("Os anexos antigos %s, das instituições %s, estavam no mesmo arquivo, porque o servidor antigo trocava os"
+						+ " acentos. Ele não será entregue: envie-os de novo.", String.join(", ", file.cited), file.owners);
+			} else if (file.owners.size() > 1 && !file.isSeparated()) {
+				LOG.warnf("O anexo antigo %s é usado pelas instituições %s, por ter o mesmo nome ou por importação de um plano."
+						+ " Cada uma continua a abri-lo: confira se o conteúdo é o dela.", this.display(file.name), file.owners);
 			} else if (file.cited.size() > 1) {
 				LOG.warnf("Os anexos antigos %s estavam no mesmo arquivo, porque o servidor antigo trocava os acentos."
 						+ " Todos abrem com o conteúdo do último enviado.", String.join(", ", file.cited));
@@ -255,14 +246,6 @@ class LegacyUploads {
 					+ " reinicie o sistema.", absent);
 		}
 		return doubtful.size();
-	}
-
-	/** @return a instituição do nível em que o anexo foi enviado, ou null se o nome não disser */
-	private Long uploaderOf(String name) {
-		Matcher level = LEVEL_FILE.matcher(name);
-		return level.find() ? (Long) this.dao.newCriteria(StructureLevelInstance.class).add(Restrictions.eq("id", Long.valueOf(level.group(1))))
-				.createAlias("plan", "plan").createAlias("plan.parent", "macro").setProjection(Projections.property("macro.company.id"))
-				.uniqueResult() : null;
 	}
 
 	/** Os nomes que o arquivo pode ter no disco e que existem na pasta, do mais novo ao mais antigo. */
@@ -446,11 +429,9 @@ class LegacyUploads {
 	 * nomes diferentes, inclusive excluídos, podem citar o mesmo arquivo: cada nome recebe uma cópia.
 	 */
 	private void link(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
-		Company owner = file.owner(session);
 		Map<List<Object>, List<LegacyAttachment>> records = new LinkedHashMap<>();
 		for (LegacyAttachment attachment : file.attachments) {
-			boolean own = owner != null && owner.getId().equals(attachment.companyId);
-			records.computeIfAbsent(List.of(attachment.name, own), key -> new ArrayList<>()).add(attachment);
+			records.computeIfAbsent(List.of(attachment.name, attachment.companyId), key -> new ArrayList<>()).add(attachment);
 		}
 		records.forEach((key, attachments) -> {
 			Archive archive = new Archive();
@@ -459,7 +440,7 @@ class LegacyUploads {
 			archive.setPublishedName(file.name);
 			archive.setOwnerSearched(true);
 			archive.setDeleted(attachments.stream().allMatch(attachment -> attachment.deleted));
-			archive.setCompany((Boolean) key.get(1) ? owner : null);
+			archive.setCompany(file.disputed ? null : session.load(Company.class, (Long) key.get(1)));
 			session.save(archive);
 			add(copies, file.name, archive.getId(), archive.getStoredName());
 			List<Long> ids = new ArrayList<>();
