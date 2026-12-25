@@ -45,9 +45,13 @@ public class RespostasTest {
 			List<String> linhas = new ArrayList<>();
 			List<Integer> numeros = new ArrayList<>();
 			List<String> originais = Files.readAllLines(arquivo, StandardCharsets.UTF_8);
+			boolean comentario = false;
 			for (int i = 0; i < originais.size(); i++) {
 				String linha = originais.get(i).trim();
-				if (!linha.isEmpty() && !linha.startsWith("//")) {
+				comentario |= linha.startsWith("/*");
+				if (comentario) {
+					comentario = !linha.endsWith("*/");
+				} else if (!linha.isEmpty() && !linha.startsWith("//")) {
 					linhas.add(linha);
 					numeros.add(i + 1);
 				}

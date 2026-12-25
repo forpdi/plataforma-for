@@ -368,11 +368,8 @@ public class RiskController extends AbstractController {
 			Unit subunit = this.riskBS.exists(unitId, Unit.class);
 			if (subunit == null || subunit.isDeleted()) {
 				this.fail("A Subunidade não foi encontrada.");
+				return;
 			}
-			/*List<Unit> subunits = this.unitBS.listSubunitByUnit(unit).getList();
-			if (GeneralUtils.isEmpty(subunits)) {
-				this.success(new ArrayList<>(0));
-			}*/
 			PaginatedList<Risk> risks = this.riskBS.listRiskByUnit(subunit);
 			this.success(risks);
 		} catch (Throwable ex) {
