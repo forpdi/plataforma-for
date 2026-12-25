@@ -132,3 +132,13 @@ test("a resposta atrasada do nível aberto antes não aparece neste", async () =
 	}
 	assert.deepEqual(abas, ["Nível 6"]);
 });
+
+test("as linhas novas de cronogramas e tabelas levam o nível em que foram criadas", async () => {
+	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", {
+		location: { pathname: "/x" }, params: { id: 1, levelInstanceId: 5 }
+	}, ["AttributeTypes"]);
+	tela.instancia.saveInstanceSchedule({ description: "a", scheduleId: 8, begin: "01/02/2026", end: "02/02/2026", scheduleValues: [] });
+	tela.instancia.saveInstanceTable({ tableFieldsId: 9, tableValues: [] });
+	assert.equal(tela.store("Schedule").enviados.at(-1).data.levelInstanceId, 5);
+	assert.equal(tela.store("TableFields").enviados.at(-1).data.levelInstanceId, 5);
+});

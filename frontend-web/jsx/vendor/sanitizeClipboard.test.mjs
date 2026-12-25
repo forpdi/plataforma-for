@@ -28,3 +28,7 @@ test("do Bootstrap 3, só vão os componentes que as telas usam", () => {
 	const app = readFileSync("app.js", "utf8");
 	assert.deepEqual([...app.matchAll(/require\("bootstrap([^"]*)"\)/g)].map(([, parte]) => parte), ["/js/transition", "/js/dropdown", "/js/modal"]);
 });
+
+test("o editor das telas usa a proteção", () => {
+	assert.match(readFileSync("jsx/vendor/FPDIRichText.jsx", "utf8"), /^sanitizeClipboard\(Quill, sanitizeHtml\);$/m);
+});

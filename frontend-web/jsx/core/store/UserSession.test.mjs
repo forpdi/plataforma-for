@@ -32,3 +32,12 @@ test("a tela do cadastro diz por que um convite não vale", async () => {
 	pedidos.at(-1).error({ status: 400, responseJSON: { message: "Enviamos um novo link para o seu e-mail." } });
 	assert.match(tela.elemento.textContent, /Enviamos um novo link para o seu e-mail/);
 });
+
+test("as stores de cronogramas e tabelas repassam o nível ao servidor", async () => {
+	const pedidos = servidor();
+	const tela = await abrir("jsx/planning/view/plan/LevelAttributeInstance.jsx", { location: { pathname: "/x" }, params: { id: 1, levelInstanceId: 5 } },
+		["Schedule", "TableFields", "Fluxbone"]);
+	tela.modulo("jsx/planning/store/Schedule.jsx").default.customSave({ scheduleInstance: {}, scheduleId: 8, levelInstanceId: 5 });
+	tela.modulo("jsx/planning/store/TableFields.jsx").default.customSave({ tableInstance: {}, tableFieldsId: 9, levelInstanceId: 5 });
+	assert.deepEqual(pedidos.slice(-2).map(pedido => JSON.parse(pedido.data).levelInstanceId), [5, 5]);
+});
