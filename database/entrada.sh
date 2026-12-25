@@ -43,6 +43,11 @@ marca() {
 	[ ! -f $ANTERIOR/ibdata1 ] || { head -qc 1M $ANTERIOR/ibdata1 && { head -qc 8K $ANTERIOR/ib_logfile[01] 2> /dev/null || true; }; } | sha256sum
 }
 
+# Trocar os dados de um banco no ar deixaria o sistema com as tabelas de outro.
+if [ "$1" != mysqld ] && mysqladmin --no-defaults --connect-timeout=3 --host=forpdi-database ping > /dev/null 2>&1; then
+	falha "o sistema está no ar. Rode antes 'docker compose stop'."
+fi
+
 case "$1" in
 	usar-banco-antigo)
 		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"

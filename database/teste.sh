@@ -95,6 +95,12 @@ docker start $NOME > /dev/null
 espera || erro "não retomou"
 confere "Conceição" "recomeça depois de interrompido"
 
+echo "== comando com o sistema no ar"
+docker network create $NOME > /dev/null
+inicia --network $NOME --network-alias forpdi-database || erro "não iniciou"
+! roda usar-banco-antigo --rm --network $NOME > /dev/null 2>&1 || erro "trocou os dados de um banco no ar"
+confere "Conceição" "recusa trocar o banco com o sistema no ar"
+
 echo "== pouco espaço"
 prepara
 tamanho=$(docker run --rm -v $antigo:/v --entrypoint du $NOME -sm /v | cut -f1)
