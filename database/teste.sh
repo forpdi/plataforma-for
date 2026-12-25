@@ -11,6 +11,8 @@ antigo=$SEM_NOME
 
 limpa() {
 	docker rm -f $NOME $NOME-57 > /dev/null 2>&1 || true
+	docker rm -f $NOME-segura > /dev/null 2>&1 || true
+	docker network rm $NOME > /dev/null 2>&1 || true
 	docker volume rm $SEM_NOME $NOME-antigo $NOME-novo $NOME-segredos > /dev/null 2>&1 || true
 }
 trap 'limpa; docker rmi $NOME > /dev/null 2>&1 || true' EXIT
@@ -25,7 +27,7 @@ no57() {
 		docker exec $NOME-57 mysql -h127.0.0.1 -uroot -pdocker12345 -e 'SELECT 1' > /dev/null 2>&1 && break
 		sleep 1
 	done
-	docker exec -i $NOME-57 mysql -h127.0.0.1 -uroot -pdocker12345 --default-character-set=utf8 plataformafor <<< "$1" > /dev/null 2>&1
+	docker exec -i $NOME-57 mysql -h127.0.0.1 -uroot -pdocker12345 --default-character-set=utf8 plataformafor <<< "$1" > /dev/null 2>&1 || erro "o MySQL 5.7 não executou: $1"
 	docker stop $NOME-57 > /dev/null
 	docker rm $NOME-57 > /dev/null
 }
@@ -93,12 +95,27 @@ docker start $NOME > /dev/null
 espera || erro "não retomou"
 confere "Conceição" "recomeça depois de interrompido"
 
+echo "== pouco espaço"
+prepara
+tamanho=$(docker run --rm -v $antigo:/v --entrypoint du $NOME -sm /v | cut -f1)
+docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=$((tamanho * 3 + 100))m $NOME-novo > /dev/null
+docker run -d --name $NOME-segura -v $NOME-novo:/v --entrypoint sleep $NOME infinity > /dev/null # mantém o conteúdo
+inicia || erro "não iniciou"
+docker rm -f $NOME > /dev/null
+no57 "SELECT 1;"
+! inicia || erro "o espaço deveria ter faltado"
+docker logs $NOME 2>&1 | grep -q "manter-banco-atual" || erro "não disse como seguir sem espaço"
+ok "diz como seguir se faltar espaço para conferir o banco antigo"
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de manter-banco-atual"
+confere "Conceição" "segue sem espaço para conferir"
+
 echo "== instalação nova"
 limpa
 inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com aspas na senha"
 ok "aceita qualquer senha"
 [ -z "$(docker exec $NOME ls -A /var/lib/mysql)" ] || erro "deixou arquivos no volume antigo"
 docker rm -f $NOME > /dev/null
-no57 "SELECT 1;" || erro "o MySQL 5.7 não abriu o volume que a versão nova recebeu"
+no57 "SELECT 1;"
 ok "a versão antiga ainda inicia no volume dela"
 echo "Tudo certo."

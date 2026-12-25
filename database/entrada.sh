@@ -125,7 +125,9 @@ if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)
 	# Abrir a versão antiga já muda a marca. Só importa se ela gravou algo.
 	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ]; then
 		aviso "A versão antiga foi aberta depois da atualização. Conferindo se ela gravou algo..."
-		(exporta57)
+		set +e
+		(set -e; exporta57)
+		set -e
 		if [ -s $VOLUME/anterior.sql ] && sha256sum --status -c $CONTEUDO; then
 			touch $MANTER
 		fi
@@ -135,7 +137,7 @@ fi
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
 	aviso "Para continuar com os dados da versão antiga: docker compose run --rm forpdi-database usar-banco-antigo"
 	aviso "Para continuar com os dados desta versão:    docker compose run --rm forpdi-database manter-banco-atual"
-	falha "a versão antiga gravou dados depois que esta foi instalada. Escolha um dos comandos acima, sem usar 'docker compose down', e rode 'docker compose up -d'. Nada é apagado."
+	falha "a versão antiga foi usada depois que esta foi instalada, e os dois bancos podem ser diferentes. Escolha um dos comandos acima, sem usar 'docker compose down', e rode 'docker compose up -d'. Nada é apagado."
 fi
 if [ ! -e $PRONTO ] || [ -e $MANTER ]; then
 	marca > $MARCA
