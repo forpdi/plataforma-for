@@ -173,7 +173,8 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
 
 - Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
-- Se você editou o `docker-compose.yml`, o `git pull` avisa do conflito. Leve as suas mudanças para um `docker-compose.override.yml`. O arquivo antigo também funciona com as imagens novas, mas mantém o MySQL 5.7, que não recebe mais correções, com a senha que está no repositório público e as portas abertas para a rede.
+- Não use `docker compose down` antes de atualizar. Na versão antiga, ele já desligava o sistema dos próprios dados, que ficavam em volumes sem nome.
+- Se você editou o `docker-compose.yml` ou um `Dockerfile`, o `git pull` avisa do conflito. Leve as suas mudanças para um `docker-compose.override.yml` e as do e-mail para o `.env`. O arquivo antigo também funciona com as imagens novas, mas mantém o MySQL 5.7, que não recebe mais correções, com a senha que está no repositório público e as portas abertas para a rede.
 - Os arquivos que o sistema gravava em `/var/www/html/forpdi/upload`, sem um volume, só existem dentro do contêiner antigo e se perdem sempre que ele é recriado. Se essa pasta existir, copie-a antes com `docker compose cp forpdi-backend:/var/www/html/forpdi/upload ../upload` e devolva-a depois com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload`, seguido de `docker compose restart forpdi-backend`.
 - Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
 
