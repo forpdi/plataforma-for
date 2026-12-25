@@ -138,6 +138,14 @@ interrompe "ao guardar o banco atual"
 interrompe "ao ler o antigo"
 inicia || erro "não retomou a escolha"
 confere "Outra volta" "usar-banco-antigo recomeça"
+docker rm -f $NOME > /dev/null
+docker run --rm -v $antigo:/v --entrypoint sh $NOME -c "head -c 2M /dev/urandom > /v/ibdata1"
+roda usar-banco-antigo --rm > /dev/null
+! inicia || erro "iniciou com o banco antigo estragado"
+docker logs $NOME 2>&1 | grep "não foi possível abrir.*manter-banco-atual" > /dev/null || erro "não disse como desistir do banco estragado"
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de desistir do banco estragado"
+confere "Outra volta" "volta ao banco atual se o antigo não abrir"
 
 echo "== volume nomeado depois de o sistema ter subido vazio"
 limpa

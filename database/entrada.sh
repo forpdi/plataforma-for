@@ -62,19 +62,22 @@ mysql57() {
 
 consulta57() { mysql --no-defaults --socket=$SOCKET57 --skip-column-names --batch --execute="$1"; }
 
-tamanho57() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
+tamanho_antigo() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
+
+# Quando há um banco desta versão para onde voltar.
+como_desistir() { [ ! -e $USAR ] && [ -z "$(guardado)" ] || echo " Para ficar com o banco desta versão, desista com $DESISTIR."; }
 
 confere_espaco() {
 	local falta
-	falta=$(($(tamanho57) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
-	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode 'docker compose stop' e 'docker compose up -d'$1. Não use 'docker compose down'."
+	falta=$(($(tamanho_antigo) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
+	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode 'docker compose stop' e 'docker compose up -d'. Não use 'docker compose down'.$(como_desistir)"
 }
 
 # Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
 exporta57() {
 	local banco pid
-	confere_espaco ""
-	aviso "Lendo os dados da versão anterior ($(tamanho57) MB). Os arquivos do MySQL 5.7 não são alterados."
+	confere_espaco
+	aviso "Lendo os dados da versão anterior ($(tamanho_antigo) MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
 	chown -R mysql:mysql "$COPIA"
@@ -84,7 +87,7 @@ exporta57() {
 		--log-error=/tmp/mysql57.log &
 	pid=$!
 	until mysqladmin --no-defaults --socket=$SOCKET57 ping --silent > /dev/null 2>&1; do
-		kill -0 $pid 2> /dev/null || { tail -30 /tmp/mysql57.log >&2; falha "não foi possível abrir os dados da versão anterior."; }
+		kill -0 $pid 2> /dev/null || { tail -30 /tmp/mysql57.log >&2; falha "não foi possível abrir os dados da versão anterior.$(como_desistir)"; }
 		sleep 1
 	done
 
@@ -95,7 +98,7 @@ exporta57() {
 		mysql57 mysqldump --socket=$SOCKET57 --character-sets-dir=/opt/mysql57/share/charsets --default-character-set=utf8mb4 \
 			--single-transaction --routines --triggers --events --hex-blob --skip-dump-date "$banco" \
 			| sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' > $VOLUME/anterior.sql
-		tail -1 $VOLUME/anterior.sql | grep -q '^-- Dump completed' || falha "a leitura dos dados anteriores não terminou."
+		tail -1 $VOLUME/anterior.sql | grep -q '^-- Dump completed' || falha "a leitura dos dados anteriores não terminou.$(como_desistir)"
 		chown mysql:mysql $VOLUME/anterior.sql
 	else
 		aviso "O volume antigo não tem as tabelas da Plataforma FOR. O banco começa vazio."
@@ -155,7 +158,7 @@ if [ -e $MANTER ]; then
 fi
 if [ -e $USAR ]; then
 	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com $DESISTIR."
-	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco ", ou desista com $DESISTIR"
+	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco
 	if [ -e $PRONTO ]; then
 		mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
 		sync
