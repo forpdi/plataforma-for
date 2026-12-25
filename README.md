@@ -19,16 +19,15 @@ Website Plataforma FOR: [https://www.unifal-mg.edu.br/plataformafor/](https://ww
 
 ## Instalação com Docker
 
-É preciso ter o Docker com o Compose 2.24 ou mais novo.
+É preciso ter o Docker com o Compose 2.
 
 ```shell
 git clone https://github.com/forpdi/plataforma-for.git
 cd plataforma-for
-cp .env.exemplo .env   # defina DB_PASSWORD e ADMIN_INITIAL_PASSWORD
 docker compose up -d --build
 ```
 
-O sistema fica em http://localhost e só atende a própria máquina. As imagens são construídas a partir da cópia local do código. Se o comando terminar com erro, veja o motivo em `docker compose logs forpdi-backend`.
+O sistema fica em http://localhost, na porta 80 de todos os endereços da máquina. Nenhuma configuração é obrigatória: a senha do banco é gerada sozinha. Para mudar algum valor, copie o `.env.exemplo` para `.env`. As imagens são construídas a partir da cópia local do código. Se o comando terminar com erro, veja o motivo em `docker compose logs forpdi-backend`.
 
 **Primeiro acesso:**
 
@@ -41,15 +40,16 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 
 **Em produção:**
 
-- Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. O cookie de sessão não funciona sem HTTPS, exceto em `localhost`.
+- Coloque um servidor com HTTPS à frente do contêiner `forpdi-frontend`. Sem HTTPS, as senhas e os cookies trafegam às claras.
 - Esse servidor deve manter o cabeçalho `Host` original, que identifica a instituição, e enviar o IP de quem acessa em `X-Forwarded-For`.
-- No `.env`, troque `SYS_BASEURL` pelo endereço público e informe em `TRUSTED_PROXY` o endereço de onde o proxy chega ao contêiner. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.** Se o proxy roda na própria máquina, o endereço é o que este comando mostra: `docker network inspect plataforma-for_web -f '{{(index .IPAM.Config 0).Gateway}}'`.
+- No `.env`, troque `SYS_BASEURL` pelo endereço público, usado nos links dos e-mails das instituições sem domínio cadastrado.
+- O IP informado em `X-Forwarded-For` só vale se o proxy chegar de um endereço de rede interna, como `10.x` ou `192.168.x`. Se ele chegar de outro, informe-o em `TRUSTED_PROXY`. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.**
 - O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
 - Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
-- Por padrão, o sistema só atende a própria máquina. Se o proxy estiver em outra, troque `HTTP_BIND` e libere a porta no firewall só para ele.
+- Não deixe a porta 80 do sistema acessível sem passar pelo proxy. Se ele estiver na mesma máquina, defina `HTTP_BIND=127.0.0.1:8080`, ou outra porta livre; se estiver em outra, libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
-- Nunca publique as portas do banco nem do WildFly.
-- Faça backup dos volumes `banco`, `arquivos` e `imagens`.
+- Nunca publique as portas do banco nem do WildFly. As 8009 e 8080 só atendem a própria máquina, para quem usa um Apache instalado nela.
+- Faça backup dos volumes `banco`, `arquivos` e `imagens`, ou do banco com `docker compose exec forpdi-database sh -c 'mysqldump -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --single-transaction --no-tablespaces plataformafor'`.
 - As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`. Os verificadores de dependências não apontam todas: confira também os avisos da Oracle (MySQL e Connector/J), do WildFly e do Apache.
 
 ## Tecnologias
@@ -86,7 +86,7 @@ As configurações são lidas, nesta ordem, da variável de ambiente, da proprie
 | `SYS_INTERNALURL` | Endereço que as tarefas agendadas usam para chamar o próprio WildFly, como `http://localhost:8080/plataforma-for/` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL`, `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL` | Envio de e-mails |
 | `STORE_FILES`, `STORE_PDFS` | Pastas dos anexos e dos PDFs temporários. O usuário do WildFly precisa poder gravar nelas, e o Apache não deve servi-las |
-| `SESSION_COOKIE_SECURE` | `false` permite o acesso sem HTTPS. Use só em testes |
+| `SESSION_COOKIE_SECURE` | `true` só aceita o login por HTTPS. Sem ela, os cookies exigem HTTPS apenas de quem acessa por HTTPS |
 
 As imagens enviadas ficam em `/var/www/html/forpdi/upload` (`web.xml`), que o Apache publica em `/upload`.
 
@@ -162,50 +162,28 @@ Esta versão troca a plataforma inteira e corrige falhas de segurança que ating
 
 ### Instalação feita com Docker
 
-O banco antigo ficava em um volume sem nome, que o novo `docker-compose.yml` **não** reaproveita. Se você só atualizar o código, o sistema sobe vazio. Copie os dados antes, com a versão antiga no ar. As cópias têm dados pessoais, então ficam fora da pasta do código:
+Na pasta em que o sistema foi instalado:
 
 ```shell
-docker compose exec -T forpdi-database sh -c \
-  'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction plataformafor' > ../banco.sql
-tail -1 ../banco.sql   # precisa mostrar "-- Dump completed"
-
-# Se alguma destas pastas não existir, não há arquivos dela para copiar.
-docker compose exec -T forpdi-backend tar -C /var/www/html/forpdi/upload -cf - . > ../imagens.tar
-docker compose exec -T forpdi-backend tar -C /var/forpdi/files -cf - . > ../arquivos.tar
-
-docker compose stop
+git pull
+docker compose up -d --build
 ```
 
-Atualize o código, crie o `.env` como em [Instalação com Docker](#instalação-com-docker), com os dados do servidor de e-mail (`SMTP_*`), e restaure:
+Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos na primeira inicialização. Enquanto isso, ele responde com erro ou não abre: são segundos em um banco pequeno e podem ser minutos em um grande. Se a construção falhar, a versão antiga continua no ar.
+
+- Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
+- Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
+- Se você editou o `docker-compose.yml`, o `git pull` avisa do conflito. Leve as suas mudanças para um `docker-compose.override.yml`. O arquivo antigo também funciona com as imagens novas, mas mantém o MySQL 5.7, que não recebe mais correções, com a senha que está no repositório público e as portas abertas para a rede.
+- Os arquivos que o sistema gravava em `/var/www/html/forpdi/upload`, sem um volume, só existem dentro do contêiner antigo e se perdem sempre que ele é recriado. Se essa pasta existir, copie-a antes com `docker compose cp forpdi-backend:/var/www/html/forpdi/upload ../upload` e devolva-a depois com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload`, seguido de `docker compose restart forpdi-backend`.
+- Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
+
+Depois, veja se há algo a conferir:
 
 ```shell
-# As tabelas antigas eram latin1, que não aceita símbolos como ≥ e →.
-sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' ../banco.sql > ../banco-utf8.sql
-
-docker compose up -d --wait forpdi-database
-docker compose exec -T forpdi-database sh -c \
-  'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < ../banco-utf8.sql
-
-docker compose build
-# Restaure os arquivos antes de iniciar o sistema, que tira os anexos antigos da pasta pública.
-# Um arquivo vazio indica que a pasta não existia.
-[ ! -s ../imagens.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/www/html/forpdi/upload -xf - < ../imagens.tar
-[ ! -s ../arquivos.tar ] || docker compose run --rm -T --no-deps forpdi-backend tar -C /var/forpdi/files -xf - < ../arquivos.tar
-
-# Tira os anexos antigos da pasta pública. Se demorar mais de 10 minutos ou o sistema não iniciar, o
-# comando termina com erro: veja o motivo em "docker compose logs forpdi-backend" e rode de novo.
-docker compose up -d --wait forpdi-backend
-
-docker compose logs forpdi-backend | grep -iE "anexo|arquivo|agregado|estrutura|vínculo"
+docker compose logs forpdi-backend | grep -iE "senha|anexo|arquivo|agregado|estrutura|vínculo"
 ```
 
-Confira o log **antes de liberar o acesso**. A última linha precisa ser "Nenhum anexo antigo continua na pasta pública". Se não for, as imagens que restaram lá abririam sem login: corrija a causa, rode `docker compose restart forpdi-backend` e confira de novo.
-
-```shell
-docker compose up -d
-```
-
-Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
+A linha "Nenhum anexo antigo continua na pasta pública" confirma que os anexos deixaram de abrir sem login. Se ela não aparecer, as linhas anteriores dizem o motivo: corrija e reinicie com `docker compose restart forpdi-backend`.
 
 ### Instalação sem Docker
 
@@ -214,16 +192,16 @@ Não use `docker compose down -v` nem `docker volume prune` antes de conferir os
 3. Instale o WildFly 42.0.1 com o Java 25.0.5 ou uma correção mais nova dele. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
 5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log a linha "Nenhum anexo antigo continua na pasta pública". Se ela não aparecer, as imagens que restaram lá abririam sem login: corrija a causa e reinicie o WildFly antes de seguir.
-6. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima, inicie-o e feche as portas 8009, 8080, 9990 e 3306 para a rede.
+6. Troque o proxy AJP (`/forpdi`) do Apache pela configuração acima, inicie-o e feche as portas 8009, 8080, 9990 e 3306 para a rede. O AJP continua funcionando, mas as versões anteriores mandavam abri-lo em todos os endereços.
 7. Troque as senhas do banco e do SMTP, porque as antigas estavam no repositório público. A `crypt.key` deixou de ser usada.
 
 ### O que muda
 
 Na primeira inicialização:
 
-- Os convites ainda não aceitos deixam de valer. Reenvie-os na tela de usuários.
+- Os links dos convites ainda não aceitos eram previsíveis e são trocados: quem abrir um deles recebe outro no mesmo e-mail.
 - Todos precisam entrar de novo. As senhas continuam valendo e são regravadas com um algoritmo mais forte no próximo acesso.
-- A senha padrão `12345` do administrador é trocada pela de `ADMIN_INITIAL_PASSWORD` ou por uma aleatória, escrita no log. As contas `gustavo@`, `everton@` e `guilherme@forpdi.org` perdem o acesso se ainda usarem essa senha.
+- A senha padrão `12345` do administrador é pública e passa a servir só para criar outra: entre com ela **logo depois da atualização**, e o sistema pede a nova. Se `ADMIN_INITIAL_PASSWORD` estiver definida, ela já substitui a padrão. As contas `gustavo@`, `everton@` e `guilherme@forpdi.org` perdem o acesso se ainda usarem essa senha.
 - A senha de quem participa de uma só instituição passa a valer apenas nela. Se a pessoa for vinculada a outra, precisa criar uma nova senha em "Esqueceu sua senha?" para entrar nela, porque não há como saber se foi um administrador que definiu a atual.
 - Quem for vinculado a mais uma instituição só entra nela depois de abrir um link enviado ao próprio e-mail, como o de "Esqueceu sua senha?". Sem isso, uma pessoa poderia pôr na própria conta o e-mail de outra e receber o acesso dela.
 - Os anexos antigos saem da pasta pública, onde abriam sem login e com nomes previsíveis. Enquanto eles são movidos, o sistema responde com o erro 503. O log mostra quantos foram movidos e quais falharam. O que for interrompido ou falhar é refeito na próxima inicialização. Se os arquivos forem copiados depois, reinicie o sistema.
@@ -231,15 +209,15 @@ Na primeira inicialização:
 - Os anexos com acento no nome são encontrados mesmo que o servidor antigo não usasse UTF-8, como na imagem Docker antiga, que gravava `?` no lugar de cada acento. Se o log disser que um arquivo **pode ser** um anexo, confira o conteúdo, renomeie-o com o nome do anexo ou retire-o da pasta, e reinicie. Se disser que há mais de um arquivo com o mesmo nome, um deles foi entregue ao anexo e o outro foi para a pasta privada, sem abrir pelo sistema: compare o conteúdo dos dois. Se disser que não dá para saber qual é a foto ou o logotipo, nada foi movido e **os dois arquivos continuam públicos**: troque a imagem no sistema, retire da pasta só a antiga e reinicie.
 - Se uma instituição usava a estrutura de outra nos planos de metas, ela recebe a própria cópia. Isso é comum quando há mais de uma instituição, porque a tela antiga escolhia a estrutura de número 1 se só houvesse uma na lista. O log diz quais foram copiadas. Se a estrutura tiver cronogramas ou tabelas com linhas, elas eram compartilhadas e ficam nas duas: confira e exclua as que não forem da instituição.
 - Processos, estruturas e anexos sem instituição são associados à que os utiliza. **Um anexo que ninguém utiliza deixa de abrir** até que o `company_id` dele seja preenchido na tabela `fpdi_archive`.
-- Na versão antiga, quem enviava um anexo no ForRisco com o nome de um já existente recebia o existente, mesmo que fosse de outra instituição, e o próprio arquivo não era gravado. Cada instituição continua abrindo o que já abria, e o log diz quais são esses anexos: **confira o conteúdo em cada uma** e envie o arquivo certo se for preciso.
-- Os anexos de um plano importado de outra instituição só abrem na original. O log diz quais são.
+- Cada instituição continua abrindo os anexos que já abria, mesmo os que duas usavam: os de um plano importado de outra e os do ForRisco com o nome de um já existente. Neste último caso, a versão antiga entregava o arquivo existente e não gravava o enviado. O log diz quais são: **confira o conteúdo em cada uma** e envie o arquivo certo se for preciso.
 - O log também aponta os vínculos entre registros de instituições diferentes, que só a API permitia criar e que agora impedem abrir algumas telas.
 
 Confira também:
 
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
 - O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `Content-Length` em `frontend-web/conf/plataforma-for.conf`, `max-post-size` no WildFly e, no código, `fbkupload` e `importPlans`.
-- Logotipos hospedados em outros sites não aparecem mais nos PDFs. Envie o arquivo pelo sistema.
+- Os PDFs só mostram imagens de outros sites se eles forem públicos e responderem em alguns segundos. O logotipo também pode estar na rede da instituição.
+- Nos níveis do plano, as linhas novas de cronogramas e tabelas só aparecem no nível em que foram criadas. As que já existem continuam em todos os níveis do mesmo tipo.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.
 - Um anexo excluído deixa de abrir, mas o arquivo continua na pasta `store.files`, para o caso de uma exclusão por engano. Para apagá-lo de vez, localize o `storedName` dele na tabela `fpdi_archive`. Se a atualização foi interrompida, pode haver outras cópias: são os arquivos terminados em `.antigo` cujo nome não aparece nessa coluna.
 - A exportação de planos não leva os arquivos anexados nem, nos indicadores agregados, os componentes que são de outro PDI. Os anexos de outra instituição ou exportados por uma versão anterior são ignorados na importação, com um aviso no log. Os elementos orçamentários com o nome de um já existente na instituição são reaproveitados, e o saldo deles passa a contar os orçamentos importados: pode ficar negativo se o valor não bastar. As pessoas indicadas como responsáveis são reconhecidas pelo e-mail e ficam em branco se não participarem da instituição, com um aviso no log. Em um arquivo exportado por uma versão anterior, isso também ocorre em tabelas, cronogramas e documentos, se a pessoa não for responsável por um nível do plano, e nos níveis, se o campo não se chamar "Responsável" ou se houver mais de uma pessoa no mesmo nível.
