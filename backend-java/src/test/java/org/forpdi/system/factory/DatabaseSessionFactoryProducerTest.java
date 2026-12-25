@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +17,9 @@ import org.junit.After;
 import org.junit.Test;
 
 public class DatabaseSessionFactoryProducerTest {
+
+	private static final List<String> PUBLICADAS = Arrays.asList("conf/docker.dev.properties:docker12345",
+			"conf/docker.dev.properties:forpdiforpdiforpdi");
 
 	@After
 	public void limpar() {
@@ -38,8 +43,12 @@ public class DatabaseSessionFactoryProducerTest {
 				.configure("hibernate.cfg.xml").getProperties().getProperty("hibernate.connection.isolation"));
 	}
 
+	/**
+	 * O docker.dev.properties é o das versões anteriores, sem nenhuma mudança: vale para quem mantém o docker-compose.yml
+	 * antigo e não causa conflito no "git pull" de quem o editou. O compose atual gera a senha do banco.
+	 */
 	@Test
-	public void repositorioNaoTemSenhas() throws Exception {
+	public void repositorioNaoTemOutrasSenhas() throws Exception {
 		for (String arquivo : new String[] { "dev.properties", "conf/docker.dev.properties" }) {
 			Properties config = new Properties();
 			Path caminho = Paths.get(arquivo);
@@ -47,7 +56,8 @@ public class DatabaseSessionFactoryProducerTest {
 				config.load(input);
 			}
 			for (String chave : config.stringPropertyNames()) {
-				assertFalse(arquivo + ": " + chave, chave.endsWith("password") && !config.getProperty(chave).isEmpty());
+				assertFalse(arquivo + ": " + chave, chave.endsWith("password") && !config.getProperty(chave).isEmpty()
+						&& !PUBLICADAS.contains(arquivo + ":" + config.getProperty(chave)));
 			}
 		}
 	}

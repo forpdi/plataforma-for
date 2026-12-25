@@ -27,4 +27,4 @@ COPY --from=build /usr/app/dist/ /usr/local/apache2/htdocs/
 ENV TRUSTED_PROXY="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 fc00::/7 ::1"
 
 USER www-data
-EXPOSE 8080
+EXPOSE 80

@@ -1,33 +1,51 @@
-# Copie o .env.exemplo para .env e defina as senhas antes de subir.
-# O sistema fica em http://localhost. Em produção, coloque um proxy com HTTPS à frente.
+# Suba com: docker compose up -d --build
+# Funciona sem nenhuma configuração. Para mudar algum valor, copie o .env.exemplo para .env.
+#
+# Ao atualizar uma instalação anterior, use a mesma pasta: os dados dos volumes antigos são trazidos sozinhos.
 services:
   forpdi-database:
-    image: mysql:8.4.13.1@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
-    command: ["--character-set-server=utf8mb3", "--collation-server=utf8mb3_general_ci"]
+    build: ./database
+    image: platfor-database
     environment:
-      MYSQL_DATABASE: plataformafor
-      MYSQL_USER: forpdi
-      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      DB_PASSWORD: ${DB_PASSWORD:-}
       TZ: America/Sao_Paulo
     volumes:
-      - banco:/var/lib/mysql
+      - banco:/var/lib/forpdi-banco
+      - segredos:/var/lib/forpdi-segredos
     networks: [dados]
     security_opt: ["no-new-privileges:true"]
+    # O início demora mais ao trazer os dados de uma versão anterior.
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
-      retries: 60
+      retries: 10
+      start_period: 60m
     restart: unless-stopped
 
   forpdi-backend:
     build: ./backend-java
     image: platfor-backend
-    env_file: .env
+    environment:
+      SYS_BASEURL: ${SYS_BASEURL:-}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-ForPDI}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@forpdi.org}
+    # Só para um servidor web na própria máquina, como nas versões anteriores. Nunca abra estas portas para a rede.
+    ports:
+      - "127.0.0.1:8009:8009"
+      - "127.0.0.1:8080:8080"
     volumes:
-      - arquivos:/var/forpdi
+      - arquivos:/var/lib/forpdi
       - imagens:/var/www/html/forpdi/upload
-    networks: [dados, web]
+      - segredos:/var/lib/forpdi-segredos:ro
+    networks: [dados, default]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     depends_on:
@@ -46,16 +64,19 @@ services:
     build: ./frontend-web
     image: platfor-front
     environment:
-      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 fc00::/7 ::1}
     ports:
-      - "${HTTP_BIND:-127.0.0.1:80}:8080"
+      - "${HTTP_BIND:-80}:80"
     volumes:
       - imagens:/usr/local/apache2/htdocs/upload:ro
-    networks: [web]
+    networks: [default]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp:size=16m"]
+    # Permite atender na porta 80 sem ser root.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     depends_on:
       forpdi-backend:
         condition: service_healthy
@@ -64,9 +85,9 @@ services:
 networks:
   dados:
     internal: true
-  web:
 
 volumes:
   banco:
+  segredos:
   arquivos:
   imagens:

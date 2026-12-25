@@ -28,10 +28,16 @@ public final class SystemConfigs {
 		return value == null || value.isEmpty() || value.startsWith("$" + "{") ? defaultValue : value;
 	}
 
+	/** O docker-compose.yml passa em branco o que não foi definido no .env. */
+	private static String environment(String name) {
+		String value = System.getenv(name);
+		return value == null || value.isEmpty() ? null : value;
+	}
+
 	private static String lookup(String key) {
-		String value = System.getenv(key);
+		String value = environment(key);
 		if (value == null) {
-			value = System.getenv(key.replace('.', '_').toUpperCase(Locale.ROOT));
+			value = environment(key.replace('.', '_').toUpperCase(Locale.ROOT));
 		}
 		if (value == null) {
 			value = System.getProperty(key);

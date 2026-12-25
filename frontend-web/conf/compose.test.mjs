@@ -19,9 +19,19 @@ test("o Apache só sobe depois que os anexos antigos saem da pasta pública", { 
 	assert.match(servico("forpdi-frontend"), /^    depends_on:\n      forpdi-backend:\n        condition: service_healthy$/m);
 });
 
-test("o banco e o WildFly não têm portas publicadas", { skip }, () => {
-	for (const nome of ["forpdi-database", "forpdi-backend"]) {
-		assert.doesNotMatch(servico(nome), /^    (ports|network_mode):/m, nome);
+test("o banco não tem porta publicada, e o WildFly só atende a própria máquina", { skip }, () => {
+	assert.doesNotMatch(servico("forpdi-database"), /^    (ports|network_mode):/m);
+	const portas = [...servico("forpdi-backend").matchAll(/^      - "([\d.:]+)"$/gm)].map(([, porta]) => porta);
+	assert.deepEqual(portas, ["127.0.0.1:8009:8009", "127.0.0.1:8080:8080"]);
+});
+
+/** Quem atualiza só troca o código: nada pode depender de um .env, e os volumes antigos não podem ser encobertos. */
+test("o sistema sobe sem configuração, com os volumes e a porta das versões anteriores", { skip }, () => {
+	const compose = readFileSync(COMPOSE, "utf8");
+	assert.doesNotMatch(compose, /env_file|\$\{\w+:?\?/, "Nenhuma variável é obrigatória");
+	assert.match(servico("forpdi-frontend"), /^      - "\$\{HTTP_BIND:-80\}:80"$/m);
+	for (const pasta of ["/var/lib/mysql", "/var/forpdi"]) {
+		assert.ok(!compose.includes(":" + pasta + "\n"), pasta + " tem os dados antigos");
 	}
 });
 
