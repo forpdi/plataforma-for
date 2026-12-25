@@ -3,6 +3,10 @@ embed-server --server-config=standalone.xml --std-out=echo
 
 # O servidor web à frente informa o IP de quem acessa. Não publique a porta 8080.
 /subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=proxy-address-forwarding, value=true)
+# O README das versões anteriores mandava ligar o Apache por AJP, sem segredo: exigir um derrubaria essas instalações.
+/system-property=io.undertow.ajp.REQUIRE_AJP_SECRET:add(value=false)
+/socket-binding-group=standard-sockets/socket-binding=ajp:add(port=8009)
+/subsystem=undertow/server=default-server/ajp-listener=ajp:add(socket-binding=ajp)
 
 # Remove o que a aplicação não usa.
 /subsystem=undertow/server=default-server/https-listener=https:remove
