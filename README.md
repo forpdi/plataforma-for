@@ -27,7 +27,7 @@ cd plataforma-for
 docker compose up -d --build
 ```
 
-O sistema fica em http://localhost, na porta 80 de todos os endereços da máquina. Nenhuma configuração é obrigatória: a senha do banco é gerada sozinha. Para mudar algum valor, copie o `.env.exemplo` para `.env`. As imagens são construídas a partir da cópia local do código. Se o comando terminar com erro, veja o motivo em `docker compose logs forpdi-backend`.
+O sistema fica em http://localhost, na porta 80 de todos os endereços da máquina. Nenhuma configuração é obrigatória: a senha do banco é gerada sozinha. Para mudar algum valor, copie o `.env.exemplo` para `.env`. As imagens são construídas a partir da cópia local do código. Se o comando terminar com erro, veja o motivo em `docker compose logs forpdi-database forpdi-backend`.
 
 **Primeiro acesso:**
 
@@ -50,7 +50,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Não deixe a porta 80 do sistema acessível sem passar pelo proxy. Se ele estiver na mesma máquina, defina `HTTP_BIND=127.0.0.1:8080`, ou outra porta livre; se estiver em outra, libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly. As 8009 e 8080 só atendem a própria máquina, para quem usa um Apache instalado nela.
-- Faça backup dos volumes `banco`, `arquivos` e `imagens`, ou do banco com `docker compose exec forpdi-database sh -c 'mysqldump -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --single-transaction --no-tablespaces plataformafor'`.
+- Faça backup do banco com `docker compose exec -T forpdi-database sh -c 'mysqldump -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --single-transaction --no-tablespaces plataformafor' > banco.sql` e dos volumes `arquivos` e `imagens`. Se você deu ao sistema os seus próprios volumes ou pastas, os arquivos ficam neles.
 - As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`. Os verificadores de dependências não apontam todas: confira também os avisos da Oracle (MySQL e Connector/J), do WildFly e do Apache.
 
 ## Tecnologias
@@ -172,9 +172,11 @@ docker compose up -d --build
 
 Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos na primeira inicialização. Enquanto isso, ele responde com erro ou não abre: são segundos em um banco pequeno e podem ser minutos em um grande. Se a construção falhar, a versão antiga continua no ar.
 
-- Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
+- Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
+- O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois: volte o código para a versão antiga e rode `docker compose up -d --build`, sem `down`. Se a pasta de uploads estiver em um volume seu, copie-a antes de atualizar, porque os anexos saem dela.
+- Se a versão antiga gravar algo depois disso, a próxima atualização para antes de iniciar e mostra, em `docker compose logs forpdi-database`, os comandos para escolher qual dos dois bancos vale. O outro fica guardado.
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
-- Não use `docker compose down` antes de a atualização terminar. Na versão antiga, ele já separava o sistema dos próprios dados, que ficavam em volumes sem nome. Se isso aconteceu e o sistema subiu vazio, os dados continuam em um dos volumes de `docker volume ls -f dangling=true`. Pare o sistema com `docker compose down`, apague o banco vazio com `docker volume rm plataforma-for_banco` e indique o volume antigo em um `docker-compose.override.yml` antes de subir de novo:
+- Não use `docker compose down` antes de a atualização terminar. Na versão antiga, ele já separava o sistema dos próprios dados, que ficavam em volumes sem nome. Se isso aconteceu e o sistema subiu vazio, os dados continuam em um dos volumes de `docker volume ls -f dangling=true`. Indique-o em um `docker-compose.override.yml`, rode `docker compose run --rm forpdi-database usar-banco-antigo` e suba de novo:
 
   ```yaml
   services:
@@ -186,7 +188,8 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
       name: o-nome-do-volume
   ```
 
-- Se você editou o `docker-compose.yml` ou um `Dockerfile`, o `git pull` avisa do conflito. Leve as suas mudanças para um `docker-compose.override.yml` e as do e-mail para o `.env`. O arquivo antigo também funciona com as imagens novas, mas mantém o MySQL 5.7, que não recebe mais correções, com a senha que está no repositório público e as portas abertas para a rede.
+- Se você editou arquivos do repositório, como o `docker-compose.yml`, um `Dockerfile` ou a configuração do Apache, o `git pull` recusa a atualização e a versão antiga continua no ar. Guarde as suas mudanças com `git stash`, atualize e leve-as para o `.env` (o e-mail, por exemplo: `smtp.host` agora é `SMTP_HOST`) ou para um `docker-compose.override.yml`.
+- O `docker-compose.yml` antigo também funciona com as imagens novas, mas use-o só provisoriamente. Com ele, o banco continua no MySQL 5.7, que não recebe mais correções e não aceita símbolos como `≥`, com a senha que está no repositório público e as portas abertas para a rede, e as imagens enviadas não aparecem nas telas.
 - Os arquivos que o sistema gravava em `/var/www/html/forpdi/upload`, sem um volume, só existem dentro do contêiner antigo e se perdem sempre que ele é recriado. Se essa pasta existir, copie-a antes com `docker compose cp forpdi-backend:/var/www/html/forpdi/upload ../upload` e devolva-a depois com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload`, seguido de `docker compose restart forpdi-backend`.
 - Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
 
@@ -229,6 +232,7 @@ Confira também:
 
 - Revise os administradores do sistema e as permissões concedidas. Versões anteriores permitiam que qualquer usuário se promovesse.
 - O limite de um arquivo de importação de planos é 10 MB. Para aumentá-lo, mude `Content-Length` em `frontend-web/conf/plataforma-for.conf`, `max-post-size` no WildFly e, no código, `fbkupload` e `importPlans`.
+- Nos PDFs, um símbolo que a fonte não tem, como ✓, aparece como um quadrado. Antes, ele sumia.
 - Os PDFs só mostram imagens de outros sites se eles forem públicos e responderem em alguns segundos. O logotipo também pode estar na rede da instituição.
 - Nos níveis do plano, as linhas novas de cronogramas e tabelas só aparecem no nível em que foram criadas. As que já existem continuam em todos os níveis do mesmo tipo.
 - As imagens (fotos, logotipos e as dos textos) ficam na pasta `/upload` e abrem para quem souber o endereço.

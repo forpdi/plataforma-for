@@ -66,7 +66,7 @@ docker run -d --name forpdi-web --network plataforma-for_default -p 127.0.0.1:80
 - **Mudou o backend:** `docker compose up -d --build forpdi-backend`.
 - **Banco novo:** entre com `admin@forpdi.org`, cadastre uma instituição em `#/system/companies` e um domínio em `#/system/domains` com o host do navegador (`localhost`, ou `localhost:8081` no servidor de desenvolvimento). Sem isso não há tenant, e só o administrador de sistema consegue entrar.
 - **A imagem do banco** (`database/`) leva junto o MySQL 5.7, só para ler os dados das versões anteriores em uma cópia do volume antigo. A senha do banco fica no volume `segredos`. Sem ele, o `docker-compose.yml` é o antigo, e valem o usuário e a senha do `docker.dev.properties`.
-- **Mudou algo em `database/` ou em um `entrada.sh`:** teste com um volume do MySQL 5.7, inclusive interrompendo no meio.
+- **Mudou algo em `database/`:** rode `bash database/teste.sh`, que confere a conversão com um MySQL 5.7 de verdade. Leva alguns minutos.
 
 ### Testes do backend
 
