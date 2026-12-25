@@ -302,13 +302,14 @@ class LegacyUploads {
 
 	private boolean moveBatch(List<LegacyFile> files, Set<String> pictures) {
 		Map<String, List<Copy>> copies = new LinkedHashMap<>();
+		List<Archive> spares = new ArrayList<>();
 		try {
 			this.dao.execute(session -> {
 				try {
 					for (LegacyFile file : files) {
 						this.adopt(session, file, copies);
 						this.link(session, file, copies);
-						this.keepSpares(session, file, copies);
+						spares.addAll(this.keepSpares(session, file, copies));
 					}
 					this.sync(copies);
 					session.flush();
@@ -326,6 +327,10 @@ class LegacyUploads {
 			}
 			// Se o erro foi na gravação final, o banco pode ter gravado: as cópias ficam onde estão.
 			return false;
+		}
+		for (Archive spare : spares) { // só depois de gravar: um lote desfeito é refeito com outros números
+			LOG.warnf("Há mais de um arquivo com o nome %s. A outra versão foi guardada, sem instituição, no registro %s"
+					+ " de fpdi_archive.", spare.getName(), spare.getId());
 		}
 		this.deletePublished(copies, pictures);
 		return true;
@@ -454,7 +459,8 @@ class LegacyUploads {
 	 * O servidor antigo mudou de codificação e há duas versões do mesmo nome. Os registros ficam com a
 	 * mais nova. A outra sai da pasta pública e não é entregue a ninguém, mas não se perde.
 	 */
-	private void keepSpares(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
+	private List<Archive> keepSpares(Session session, LegacyFile file, Map<String, List<Copy>> copies) {
+		List<Archive> kept = new ArrayList<>();
 		for (String spare : file.spares) {
 			Archive archive = new Archive();
 			archive.setName(file.cited.iterator().next());
@@ -463,9 +469,9 @@ class LegacyUploads {
 			archive.setOwnerSearched(true);
 			session.save(archive);
 			add(copies, spare, archive.getId(), archive.getStoredName());
-			LOG.warnf("Há mais de um arquivo com o nome %s. A outra versão foi guardada, sem instituição, no registro %s"
-					+ " de fpdi_archive.", archive.getName(), archive.getId());
+			kept.add(archive);
 		}
+		return kept;
 	}
 
 	private Map<String, LegacyFile> citedFiles() {

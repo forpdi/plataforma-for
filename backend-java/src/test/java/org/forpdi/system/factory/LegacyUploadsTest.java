@@ -572,6 +572,23 @@ public class LegacyUploadsTest {
 		assertVersoes(ata, "em UTF-8", "sem acento");
 	}
 
+	@Test
+	public void oLogSoCitaRegistrosQueExistem() throws Exception {
+		arquivo("relatório.png", StandardCharsets.UTF_8, "em UTF-8");
+		arquivo("relatório.png", StandardCharsets.US_ASCII, "sem acento");
+		anexoDoForRisco("relatório.png", a);
+		anexoDoForRisco("ilegivel.pdf", a);
+		arquivo("ilegivel.pdf");
+		File ilegivel = new File(publica, "ilegivel.pdf");
+		Files.setPosixFilePermissions(ilegivel.toPath(), Collections.emptySet());
+		Assume.assumeFalse("O root lê qualquer arquivo", Files.isReadable(ilegivel.toPath()));
+		List<String> avisos = avisos(this::mover);
+		avisos.removeIf(aviso -> !aviso.contains("Há mais de um arquivo"));
+		assertEquals(avisos.toString(), 1, avisos.size());
+		Archive guardado = (Archive) cenario.dao().newCriteria(Archive.class).add(Restrictions.isNull("company")).uniqueResult();
+		assertTrue(avisos.toString(), avisos.get(0).contains("no registro " + guardado.getId() + " "));
+	}
+
 	/** O registro fica com a versão mais nova, e a outra não abre, mas não se perde. */
 	private void assertVersoes(Archive archive, String atual, String anterior) throws IOException {
 		assertEquals(0, publica.list().length);
