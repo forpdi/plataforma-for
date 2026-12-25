@@ -1,6 +1,6 @@
 #!/bin/bash
 # Confere onde o sistema guarda os arquivos, com cada tipo de volume. Execute com: bash backend-java/conf/teste-entrada.sh
-# Só cria e remove volumes com o prefixo forpdi-teste-arquivos.
+# Só cria e remove um contêiner e volumes com o prefixo forpdi-teste-arquivos.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,7 +8,10 @@ NOME=forpdi-teste-arquivos
 SEM_NOME=$(printf %s "$NOME" | sha256sum | cut -d' ' -f1) # o Docker dá aos volumes sem nome 64 dígitos hexadecimais
 IMAGEM=$(sed -n 's/^FROM \(quay.io[^ ]*\)$/\1/p' ../Dockerfile)
 
-limpa() { docker volume rm $SEM_NOME $NOME-proprio $NOME-novo > /dev/null 2>&1 || true; }
+limpa() {
+	docker rm -f $NOME-segura > /dev/null 2>&1 || true
+	docker volume rm $SEM_NOME $NOME-proprio $NOME-novo > /dev/null 2>&1 || true
+}
 trap limpa EXIT
 erro() { echo "FALHOU: $1"; exit 1; }
 usa() { docker run --rm -u 0 "${@:2}" "$IMAGEM" sh -c "$1"; }
@@ -31,4 +34,13 @@ confere "volume próprio, mesmo vazio" /var/forpdi/files "$(pasta -v $NOME-propr
 usa "head -c 3000000 /dev/zero > /v/files/grande.pdf" -v $SEM_NOME:/v
 ! pasta -v $SEM_NOME:/var/forpdi --tmpfs /var/lib/forpdi:size=1m > /dev/null 2>&1 || erro "iniciou sem conseguir copiar tudo"
 echo "ok: não inicia se faltar espaço"
+usa "rm /v/files/grande.pdf" -v $SEM_NOME:/v
+docker volume rm $NOME-novo > /dev/null
+docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=1m $NOME-novo > /dev/null
+docker run -d --name $NOME-segura -v $NOME-novo:/v --entrypoint sleep "$IMAGEM" infinity > /dev/null # mantém o conteúdo
+pasta -v $SEM_NOME:/var/forpdi -v $NOME-novo:/var/lib/forpdi > /dev/null
+sleep 1
+usa "head -c 3000000 /dev/zero > /v/files/grande.pdf" -v $SEM_NOME:/v
+! pasta -v $SEM_NOME:/var/forpdi -v $NOME-novo:/var/lib/forpdi > /dev/null 2>&1 || erro "iniciou sem o que a versão antiga gravou depois"
+echo "ok: não inicia se faltar espaço para o que a versão antiga gravou depois"
 echo "Tudo certo."
