@@ -89,7 +89,7 @@ As configurações são lidas, nesta ordem, da variável de ambiente, da proprie
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL`, `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL` | Envio de e-mails. `SMTP_TLS` e `SMTP_SSL` exigem a conexão cifrada e o certificado do servidor. Se ele estiver na rede interna, o certificado pode ter outro nome. Com `SMTP_TLS`, um servidor interno que nunca ofereceu a conexão cifrada continua recebendo sem ela, com um aviso no log. Um que já a usou com esta versão deixa de receber se parar de oferecê-la: se a mudança for esperada, use `SMTP_TLS=false` |
 | `STORE_FILES`, `STORE_PDFS` | Pastas dos anexos e dos PDFs temporários. O usuário do WildFly precisa poder gravar nelas, e o Apache não deve servi-las |
 | `SESSION_COOKIE_SECURE` | `true` só aceita o login por HTTPS. Sem ela, os cookies exigem HTTPS apenas de quem acessa por HTTPS |
-| `AJP_SECRET` | Opcional, para quem liga o Apache por AJP: a senha que ele precisa informar, como em `ProxyPass ajp://localhost:8009/plataforma-for secret=a-senha`. Sem ela, o AJP aceita quem chegar à porta 8009 |
+| `AJP_SECRET` | Só como variável de ambiente. Opcional, para quem liga o Apache por AJP: a senha que ele precisa informar, como em `ProxyPass ajp://localhost:8009/plataforma-for secret=a-senha`. Sem ela, o AJP aceita quem chegar à porta 8009 |
 
 As imagens enviadas ficam em `/var/www/html/forpdi/upload` (`web.xml`), que o Apache publica em `/upload`.
 
