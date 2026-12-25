@@ -53,7 +53,7 @@ test("não carrega conteúdo de outros servidores", () => {
 // O botão, o carrossel e as dicas de contexto do Bootstrap 3 têm falhas que não serão corrigidas.
 test("só carrega os componentes do Bootstrap sem falhas conhecidas", () => {
 	const carregados = globSync("{*.js,{jsx,jsx_forrisco}/**/*.{js,jsx}}")
-		.flatMap((arquivo) => [...readFileSync(arquivo, "utf8").matchAll(/["'`]((?:[^"'`\s]*\/)?bootstrap(?:-sass)?(?:\/[^"'`]*)?)["'`]/g)])
+		.flatMap((arquivo) => [...readFileSync(arquivo, "utf8").matchAll(/["'`]((?:[^"'`\s]*[/!])?bootstrap(?:-sass)?(?:\/[^"'`]*)?)["'`]/g)])
 		.map(([, modulo]) => modulo);
 	assert.deepEqual(carregados.sort(), ["bootstrap/js/dropdown", "bootstrap/js/modal", "bootstrap/js/transition"]);
 });
