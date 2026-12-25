@@ -173,10 +173,10 @@ docker compose up -d --build
 Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos na primeira inicialização. Enquanto isso, ele responde com erro ou não abre: são segundos em um banco pequeno e podem ser minutos em um grande. Se a construção falhar, a versão antiga continua no ar.
 
 - Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
-- O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois: volte o código para a versão antiga e rode `docker compose up -d --build`, sem `down`. Se a pasta de uploads estiver em um volume seu, copie-a antes de atualizar, porque os anexos saem dela.
+- O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. Rode `git checkout c0aba6ef`, `docker compose build --build-arg FOR_BRANCH=c0aba6ef` e `docker compose up -d`, sem `down`. Sem o `FOR_BRANCH`, os arquivos antigos do Docker baixariam o código novo. Se a pasta de uploads estiver em um volume seu, copie-a antes de atualizar, porque os anexos saem dela.
 - Se a versão antiga gravar algo depois disso, a próxima atualização para antes de iniciar e mostra, em `docker compose logs forpdi-database`, os comandos para escolher qual dos dois bancos vale. O outro fica guardado.
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
-- Não use `docker compose down` antes de a atualização terminar. Na versão antiga, ele já separava o sistema dos próprios dados, que ficavam em volumes sem nome. Se isso aconteceu e o sistema subiu vazio, os dados continuam em um dos volumes de `docker volume ls -f dangling=true`. Indique-o em um `docker-compose.override.yml`, rode `docker compose run --rm forpdi-database usar-banco-antigo` e suba de novo:
+- Não use `docker compose down` antes de a atualização terminar. Na versão antiga, ele já separava o sistema dos próprios dados, que ficavam em volumes sem nome. Se isso aconteceu e o sistema subiu vazio, os dados continuam em um dos volumes de `docker volume ls -f dangling=true`. Indique-o em um `docker-compose.override.yml`, como abaixo, e rode `docker compose stop`, `docker compose run --rm forpdi-database usar-banco-antigo` e `docker compose up -d`:
 
   ```yaml
   services:
