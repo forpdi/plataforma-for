@@ -41,7 +41,8 @@ test("o Apache só carrega o necessário e envia os cabeçalhos de segurança", 
 	assert.match(servidor, /^ServerTokens Prod$/m);
 	assert.match(servidor, /<Directory \/>[^<]*Require all denied/);
 	assert.match(regras, /X-Content-Type-Options "nosniff"/);
-	assert.match(regras, /Strict-Transport-Security "max-age=\d{8}"/);
+	// Valeria para todas as portas do endereço, inclusive para outros sistemas sem HTTPS: cabe ao proxy decidir.
+	assert.doesNotMatch(servidor + regras, /Strict-Transport-Security/);
 });
 
 test("só o caminho da aplicação chega ao backend, por HTTP", () => {
