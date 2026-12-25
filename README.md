@@ -47,7 +47,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - O IP informado em `X-Forwarded-For` só vale se o proxy chegar de um endereço de rede interna, como `10.x` ou `192.168.x`. Se ele chegar de outro, informe-o em `TRUSTED_PROXY`. **Sem isso, todas as pessoas parecem ter o mesmo IP, e os erros de senha de uma podem bloquear o acesso das outras.**
 - O proxy precisa repassar o tamanho dos envios (`Content-Length`). Os enviados em blocos (`Transfer-Encoding: chunked`) são recusados com o erro 403.
 - Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
-- Não deixe a porta 80 do sistema acessível sem passar pelo proxy. Se ele estiver na mesma máquina, defina `HTTP_BIND=127.0.0.1:8080`, ou outra porta livre; se estiver em outra, libere a porta no firewall só para ele.
+- Não deixe a porta 80 do sistema acessível sem passar pelo proxy. Se ele estiver na mesma máquina, defina `HTTP_BIND=127.0.0.1:8088`, ou outra porta livre que não seja a 8009 nem a 8080, que o sistema já usa; se estiver em outra, libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
 - Nunca publique as portas do banco nem do WildFly. As 8009 e 8080 só atendem a própria máquina, para quem usa um Apache instalado nela.
 - Faça backup do banco com `docker compose exec -T forpdi-database sh -c 'mysqldump -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --single-transaction --no-tablespaces plataformafor' > banco.sql` e dos volumes `arquivos` e `imagens`. Se você deu ao sistema os seus próprios volumes ou pastas, os arquivos ficam neles.
@@ -176,13 +176,17 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
 
 - Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta: libere-o e rode `docker compose stop` e `docker compose up -d`. Sem o `stop`, o `up` falha enquanto o contêiner do banco estiver reiniciando.
 - O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. Rode `git checkout c0aba6ef`, `docker compose build --build-arg FOR_BRANCH=c0aba6ef` e `docker compose up -d`, sem `down`. Sem o `FOR_BRANCH`, os arquivos antigos do Docker baixariam o código novo. Se você guardou mudanças com `git stash`, rode `git stash pop` depois do primeiro comando. Para atualizar de novo, rode `git checkout master` antes do `git pull`. Se a pasta de uploads estiver em um volume seu, copie-a antes de atualizar, porque os anexos saem dela. Se você já rodou `down`, a versão antiga sobe vazia: indique o volume a ela com o `docker-compose.override.yml` mostrado abaixo.
-- Se a versão antiga gravar algo depois disso, a próxima atualização para antes de iniciar e mostra, em `docker compose logs forpdi-database`, os comandos para escolher qual dos dois bancos vale. O outro fica guardado. Se escolher o antigo e se arrepender, o que ele substituiu está em `/var/lib/forpdi-banco`, em uma pasta `dados-ate-` com a data:
+- Se a versão antiga gravar algo depois disso, a próxima atualização para antes de iniciar e mostra, em `docker compose logs forpdi-database`, os comandos para escolher qual dos dois bancos vale. O outro fica guardado. Se escolher o antigo e se arrepender, o que ele substituiu está em `/var/lib/forpdi-banco`, em uma pasta `dados-ate-` com a data. Veja o nome dela:
 
   ```shell
   docker compose stop
-  docker compose run --rm forpdi-database sh -c 'cd /var/lib/forpdi-banco && ls -d dados*'
-  docker compose run --rm forpdi-database sh -c 'cd /var/lib/forpdi-banco && mv dados dados-trocados && mv dados-ate-DATA dados'
-  docker compose up -d
+  docker compose run --rm forpdi-database sh -c 'ls -d /var/lib/forpdi-banco/dados*'
+  ```
+
+  E devolva-a, trocando `DATA`. Se o nome estiver errado, nada muda:
+
+  ```shell
+  docker compose run --rm forpdi-database sh -c 'cd /var/lib/forpdi-banco && test -d dados-ate-DATA && mv dados dados-trocados-$(date +%s) && mv dados-ate-DATA dados' && docker compose up -d
   ```
 
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.

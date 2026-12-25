@@ -40,3 +40,11 @@ test("o README manda procurar a linha que o sistema escreve no log", { skip }, (
 	const [, linha] = /LOG\.info\("(Nenhum [^"]+)\."\)/.exec(codigo);
 	assert.equal(readFileSync("../README.md", "utf8").split('"' + linha + '"').length - 1, 2, "Com e sem Docker");
 });
+
+test("o endereço sugerido para quem usa um proxy não é de uma porta que o sistema já usa", { skip: skip || !existsSync("../.env.exemplo") && "sem o .env.exemplo" }, () => {
+	const usadas = [...servico("forpdi-backend").matchAll(/^      - "([\d.]+:\d+):\d+"$/gm)].map(([, porta]) => porta);
+	for (const arquivo of ["../README.md", "../.env.exemplo"]) {
+		const [, sugerido] = /HTTP_BIND=([\d.:]+)/.exec(readFileSync(arquivo, "utf8"));
+		assert.ok(!usadas.includes(sugerido), arquivo + ": " + sugerido);
+	}
+});
