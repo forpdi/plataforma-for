@@ -60,7 +60,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("remove", data);
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -75,7 +75,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("block", data);
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -90,7 +90,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("unblock", data);
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -105,7 +105,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("resend-invitation");
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -303,7 +303,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("users-imported", data);
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},
@@ -320,7 +320,7 @@ var UserStore = Fluxbone.Store.extend({
 				me.trigger("user-registred", model);
 			},
 			error: (model,response,opts) => {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], model);
 			}
 		});
 	},

@@ -160,7 +160,7 @@ export default React.createClass({
 			this.refs.newSelectAccessLevels.value = -1;
 			this.getUsers(this.refs.pagination.state.page, this.refs.pagination.state.pageSize);
 		}, me);
-		UserStore.on("fail", msg =>{
+		const refused = msg => {
 			if (this.props.children) {
 				return;
 			}
@@ -169,7 +169,9 @@ export default React.createClass({
 				loadingCreate: false
 			});
 			this.context.toastr.addAlertError(msg);
-		},me)
+		};
+		UserStore.on("fail", refused, me);
+		UserStore.on("unauthorized", () => refused("Você não tem permissão para esta ação ou sua sessão expirou. Entre no sistema de novo."), me);
 		UserStore.on("users-imported", (data) =>{
 			this.context.toastr.addAlertSuccess(Messages.get("label.success.importedUser"));
 			me.getUsers(this.refs.pagination.state.page, this.refs.pagination.state.pageSize);
@@ -236,7 +238,6 @@ export default React.createClass({
 			action: UserStore.ACTION_RESEND_INVITATION,
 			data: id
 		});
-		this.context.toastr.addAlertSuccess(Messages.get("label.resendInviteUser"));
 	},
 
 	hideFieldsUser() {

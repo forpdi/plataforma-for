@@ -67,3 +67,22 @@ test("uma falha ao listar instituições não passa por exclusão", async () => 
 	tela.modulo("jsx/core/store/Company.jsx").default.trigger("companies-listed", { data: [], total: 0 }, { page: 1 });
 	assert.equal(tela.instancia.state.error, null, "o motivo some quando a lista volta");
 });
+
+test("reenviar um convite só avisa o que o servidor respondeu", async () => {
+	const pedidos = servidor();
+	const tela = await abrir("jsx/core/view/user/Users.jsx", { location: { pathname: "/users" }, params: {} }, ["User", "Fluxbone"]);
+	tela.instancia.refs.pagination = { state: { page: 1, pageSize: 5 } };
+	const reenviar = () => {
+		tela.instancia.resendInvitation(5);
+		return pedidos.at(-1);
+	};
+	const recusa = reenviar();
+	assert.deepEqual([tela.sucessos, tela.avisos], [[], []], "nada antes da resposta");
+	recusa.error({ status: 400, responseText: '{"message":"Este usuário está bloqueado."}' }, "error", "Bad Request");
+	reenviar().error({ status: 401, responseText: "{}" }, "error", "Unauthorized");
+	assert.equal(tela.avisos[0], "Este usuário está bloqueado.");
+	assert.match(tela.avisos[1], /não tem permissão/);
+	assert.deepEqual(tela.sucessos, []);
+	reenviar().success({ success: true });
+	assert.deepEqual(tela.sucessos, ["label.success.invitionUserAgain"]);
+});
