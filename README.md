@@ -174,7 +174,7 @@ docker compose up -d --build
 
 Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos na primeira inicialização. Enquanto isso, ele responde com erro ou não abre: são segundos em um banco pequeno e podem ser minutos em um grande. Se a construção falhar, a versão antiga continua no ar.
 
-- Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta.
+- Os dados saem do MySQL 5.7 para o 8.4 em uma cópia. É preciso ter livre o triplo do tamanho do banco. Se faltar espaço, o contêiner não inicia e o log diz quanto falta: libere-o e rode `docker compose stop` e `docker compose up -d`. Sem o `stop`, o `up` falha enquanto o contêiner do banco estiver reiniciando.
 - O volume antigo continua servindo para voltar atrás, mas sem o que foi gravado depois. Rode `git checkout c0aba6ef`, `docker compose build --build-arg FOR_BRANCH=c0aba6ef` e `docker compose up -d`, sem `down`. Sem o `FOR_BRANCH`, os arquivos antigos do Docker baixariam o código novo. Para atualizar de novo, rode `git checkout master` antes do `git pull`. Se a pasta de uploads estiver em um volume seu, copie-a antes de atualizar, porque os anexos saem dela. Se você já rodou `down`, a versão antiga sobe vazia: indique o volume a ela com o `docker-compose.override.yml` mostrado abaixo.
 - Se a versão antiga gravar algo depois disso, a próxima atualização para antes de iniciar e mostra, em `docker compose logs forpdi-database`, os comandos para escolher qual dos dois bancos vale. O outro fica guardado.
 - Se o banco ou os arquivos estiverem em um volume com nome ou em uma pasta sua, eles continuam lá, na subpasta `plataforma-for` no caso do banco.
@@ -199,9 +199,9 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
   ```
 
 - Se você editou arquivos do repositório, como o `docker-compose.yml`, um `Dockerfile` ou a configuração do Apache, o `git pull` recusa a atualização e a versão antiga continua no ar. Guarde as suas mudanças com `git stash`, atualize e leve-as para o `.env` (o e-mail, por exemplo: `smtp.host` agora é `SMTP_HOST`) ou para um `docker-compose.override.yml`.
-- O `docker-compose.yml` antigo também funciona com as imagens novas, mas use-o só provisoriamente. Com ele, o banco continua no MySQL 5.7, que não recebe mais correções e não aceita símbolos como `≥`, com a senha que está no repositório público e as portas abertas para a rede, e as imagens enviadas não aparecem nas telas. Elas ficam no contêiner: antes de passar para o `docker-compose.yml` novo, copie a pasta de uploads como descrito acima. Com ele também não dá para voltar à versão antiga, que não lê as senhas regravadas.
-- Se você copiou a pasta de uploads, devolva-a depois com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload` e `docker compose restart forpdi-backend`.
-- O `root` do MySQL continua com a senha antiga, para não quebrar rotinas de backup, mas só entra de dentro do contêiner. O sistema usa outra conta, com uma senha gerada na instalação.
+- O `docker-compose.yml` antigo também funciona com as imagens novas, mas use-o só provisoriamente. Com ele, o banco continua no MySQL 5.7, que não recebe mais correções e não aceita símbolos como `≥`, com a senha que está no repositório público e as portas abertas para a rede, e as imagens enviadas não aparecem nas telas. Elas ficam em um volume sem nome: antes de passar para o `docker-compose.yml` novo, copie a pasta de uploads como descrito acima. Com ele também não dá para voltar à versão antiga, que não lê as senhas regravadas.
+- Se você copiou a pasta de uploads, guarde a cópia: se voltar à versão antiga, recrie a pasta no contêiner dela e copie os arquivos de novo. Na versão nova, devolva-a com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload` e `docker compose restart forpdi-backend`.
+- O `root` do MySQL só entra de dentro do contêiner. Se a senha dele era a `docker12345` das versões anteriores, continua a mesma, para não quebrar rotinas de backup. Se era outra, ela não pode ser trazida: a nova está no arquivo `senha-root`, na pasta dos dados, e o log diz onde. O sistema usa outra conta, com uma senha gerada na instalação.
 - Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
 
 Depois, veja se há algo a conferir:
@@ -215,7 +215,7 @@ A linha "Nenhum anexo antigo continua na pasta pública" confirma que os anexos 
 ### Instalação sem Docker
 
 1. Faça backup do banco e das pastas de arquivos (`/var/www/html/forpdi/upload` e a de `store.files`).
-2. Instale o MySQL 8.4.13.1 ou uma correção mais nova dele e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo com o `sed` mostrado acima. Não reaproveite a pasta de dados do 5.7.
+2. Instale o MySQL 8.4.13.1 ou uma correção mais nova dele e restaure nele um `mysqldump` do banco antigo. Se as tabelas forem `latin1`, converta o arquivo antes, para que aceitem símbolos como `≥`: `sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' banco.sql > banco-utf8.sql`. Não reaproveite a pasta de dados do 5.7.
 3. Instale o WildFly 42.0.1 com o Java 25.0.5 ou uma correção mais nova dele. **Não copie o `standalone.xml` nem o `standalone.conf` antigos.**
 4. Crie as [pastas de arquivos](#pastas-de-arquivos) e copie para elas os arquivos do backup, com o mesmo dono, antes de iniciar o WildFly.
 5. Inicie o WildFly com o Apache parado e espere `curl -sf http://localhost:8080/plataforma-for/environment` funcionar. Confira no log a linha "Nenhum anexo antigo continua na pasta pública". Se ela não aparecer, as imagens que restaram lá abririam sem login: corrija a causa e reinicie o WildFly antes de seguir.
