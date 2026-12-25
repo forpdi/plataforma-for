@@ -9,7 +9,6 @@ VOLUME=/var/lib/forpdi-banco
 ANTERIOR=/var/lib/mysql
 SEGREDO=/var/lib/forpdi-segredos/banco
 SOCKET57=/tmp/mysql57.sock
-SENHA_PUBLICADA=docker12345
 MYSQL_USER=forpdi
 
 aviso() { echo "[banco] $*"; }
@@ -103,10 +102,6 @@ exporta57() {
 		chown mysql:mysql $VOLUME/anterior.sql
 	else
 		aviso "O volume antigo não tem as tabelas da Plataforma FOR. O banco começa vazio."
-	fi
-	# Rotinas de backup existentes continuam entrando com a mesma senha, agora só de dentro do contêiner.
-	if [ "$(consulta57 "SELECT COUNT(*) FROM mysql.user WHERE User = 'root' AND authentication_string = PASSWORD('$SENHA_PUBLICADA')")" != 0 ]; then
-		: "${MYSQL_ROOT_PASSWORD:=$SENHA_PUBLICADA}"
 	fi
 
 	mysqladmin --no-defaults --socket=$SOCKET57 shutdown
@@ -213,21 +208,23 @@ if [ ! -e $PRONTO ]; then
 		else
 			aviso "Banco novo. Se este sistema já tinha dados, veja como recuperá-los no README, em \"Atualização de versões anteriores\"."
 		fi
-		if [ -z "${MYSQL_ROOT_PASSWORD:-}" ]; then
-			MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
-			[ ! -d $ANTERIOR/mysql ] || aviso "O root do MySQL tinha uma senha própria, que não pode ser trazida. A nova está em $VOLUME/senha-root."
-		fi
-		(umask 077 && printf %s "$MYSQL_ROOT_PASSWORD" > $VOLUME/senha-root)
+		MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24) # só para criar o banco: veja o usuario.sql
 		export MYSQL_ROOT_PASSWORD
 	fi
 fi
 
-# A senha do sistema vale a cada início, mesmo que tenha mudado no .env ou que o volume dela tenha se perdido.
+# A senha do sistema vale a cada início, mesmo que tenha mudado no .env ou que o volume dela tenha se perdido. O root não
+# tem mais senha, porque a das versões anteriores é pública: entra quem é o root ou o mysql do contêiner. As rotinas de
+# backup que ainda informam uma senha continuam funcionando. O root remoto não entra mais: só continua existindo porque
+# as visões e os gatilhos que ele tiver criado dependem dele.
 escapada=$(printf %s "$senha" | sed "s/[\\\\']/\\\\&/g")
 (umask 077 && cat > $USUARIO <<-SQL
 	CREATE USER IF NOT EXISTS '$MYSQL_USER'@'%';
 	ALTER USER '$MYSQL_USER'@'%' IDENTIFIED BY '$escapada';
 	GRANT ALL ON \`$MYSQL_DATABASE\`.* TO '$MYSQL_USER'@'%';
+	ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED WITH auth_socket AS 'mysql';
+	UPDATE mysql.user SET account_locked = 'Y' WHERE User = 'root' AND Host <> 'localhost';
+	FLUSH PRIVILEGES;
 SQL
 )
 chown mysql:mysql $USUARIO
@@ -237,4 +234,5 @@ if [ ! -e $PRONTO ] && [ -n "$(guardado)" ]; then
 	aviso "Se a leitura do banco antigo falhar, ela recomeça sozinha.$(como_desistir)"
 fi
 
-exec docker-entrypoint.sh "$@" --datadir="$DADOS"
+unset MYSQL_ROOT_PASSWORD_FILE # a imagem não aceita os dois, e o root não tem mais senha
+exec docker-entrypoint.sh "$@" --datadir="$DADOS" --plugin-load-add=auth_socket.so

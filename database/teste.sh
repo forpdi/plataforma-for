@@ -57,6 +57,21 @@ espera() {
 }
 le() { docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --default-character-set=utf8mb4 -N -e "SELECT name FROM plataformafor.fpdi_user WHERE id = 1" 2> /dev/null'; }
 confere() { [ "$(le)" = "$1" ] || erro "$2: esperava '$1' e achou '$(le)'"; ok "$2"; }
+# O que o root remoto das versões anteriores pode ter criado no banco.
+DO_REMOTO="CREATE VIEW visao AS SELECT name FROM fpdi_user; CREATE TRIGGER gatilho BEFORE INSERT ON fpdi_user FOR EACH ROW SET NEW.name = CONCAT(NEW.name, ' gravado');"
+confere_remoto() {
+	docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" plataformafor -N -e "INSERT INTO fpdi_user VALUES (9, \"Nove\"); SELECT name FROM visao; DELETE FROM fpdi_user WHERE id = 9"' 2> /dev/null \
+		| grep "Nove gravado" > /dev/null || erro "o que o root remoto criou parou de funcionar"
+	ok "o que o root remoto criou continua funcionando"
+}
+# As rotinas de backup informam a senha antiga, mas o que vale é o usuário do sistema.
+confere_root() {
+	docker exec $NOME mysqldump -uroot "-p$1" plataformafor 2> /dev/null | grep "INSERT INTO .fpdi_user" > /dev/null || erro "o backup do root parou de funcionar"
+	[ "$(docker exec -i $NOME sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N' 2> /dev/null <<< "SELECT 1")" = 1 ] || erro "a senha do ambiente parou de servir para restaurar um backup"
+	! docker exec -u 65534 $NOME mysql -uroot "-p$1" -e "SELECT 1" > /dev/null 2>&1 || erro "a senha do root ainda vale"
+	! docker exec $NOME mysql -h127.0.0.1 -uroot "-p$1" -e "SELECT 1" > /dev/null 2>&1 || erro "o root entra pela rede"
+	ok "o backup com o root funciona, e a senha dele não abre mais nada"
+}
 prepara() { limpa; no57 "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)) CHARSET=latin1; INSERT INTO fpdi_user VALUES (1, 'Conceição');"; }
 
 docker build -q -t $NOME . > /dev/null
@@ -67,8 +82,7 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	prepara
 	inicia || erro "não iniciou"
 	confere "Conceição" "traz os dados com os acentos"
-	docker exec $NOME mysql -uroot -pdocker12345 -e "SELECT 1" > /dev/null 2>&1 || erro "o root perdeu a senha antiga"
-	ok "mantém a senha publicada do root, só dentro do contêiner"
+	confere_root docker12345
 	! docker top $NOME | grep /opt/mysql57 > /dev/null || erro "o MySQL 5.7 continua aberto, com a cópia dos dados no disco"
 	ok "encerra o MySQL 5.7"
 	docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --default-character-set=utf8mb4 -e "UPDATE plataformafor.fpdi_user SET name = \"≥ 1\""' 2> /dev/null
@@ -171,7 +185,7 @@ for i in $(seq 90); do
 	docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 -e "SELECT 1" > /dev/null 2>&1 && break
 	sleep 1
 done
-docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 plataformafor -e "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Do oito')" > /dev/null 2>&1 || erro "o MySQL 8 não executou"
+docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 plataformafor -e "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Do oito'); $DO_REMOTO CREATE USER 'root'@'10.%' IDENTIFIED BY 'docker12345'" > /dev/null 2>&1 || erro "o MySQL 8 não executou"
 docker stop $NOME-8 > /dev/null
 docker rm $NOME-8 > /dev/null
 docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=20m $NOME-novo > /dev/null
@@ -181,14 +195,18 @@ docker rm -f $NOME > /dev/null
 docker volume rm $NOME-novo > /dev/null
 inicia || erro "não iniciou"
 confere "Do oito" "copia os dados de um MySQL 8"
+confere_root docker12345
+confere_remoto
+[ -z "$(docker exec $NOME mysql -uroot -N -e "SELECT Host FROM mysql.user WHERE User = 'root' AND Host <> 'localhost' AND account_locked = 'N'" 2> /dev/null)" ] || erro "o root remoto não foi bloqueado"
+ok "bloqueia o root remoto"
+inicia -e MYSQL_ROOT_PASSWORD_FILE=/senha-antiga --tmpfs /etc/mysql/conf.d || erro "não iniciou com a configuração de quem instalou"
+confere_root docker12345
 
 echo "== senha própria do root"
 prepara
 no57 "ALTER USER 'root'@'localhost' IDENTIFIED BY 'outra', 'root'@'%' IDENTIFIED BY 'outra';"
 inicia || erro "não iniciou"
-docker logs $NOME 2>&1 | grep "/var/lib/forpdi-banco/senha-root" > /dev/null || erro "não disse onde está a senha nova do root"
-docker exec $NOME sh -c 'mysql -uroot -p"$(cat /var/lib/forpdi-banco/senha-root)" -e "SELECT 1"' > /dev/null 2>&1 || erro "a senha nova do root não funciona"
-ok "diz onde está a senha nova do root"
+confere_root outra
 
 echo "== comando com o sistema no ar"
 prepara

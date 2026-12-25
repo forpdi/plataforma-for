@@ -27,7 +27,8 @@ COPY entrada.sh /usr/local/bin/
 RUN sed -i "s/^mysql_socket_fix() {$/&\n\treturn 0/" /usr/local/bin/docker-entrypoint.sh \
     && grep -A1 "^mysql_socket_fix() {$" /usr/local/bin/docker-entrypoint.sh | grep -q "return 0"
 
-ENV MYSQL_DATABASE=plataformafor MYSQL_ROOT_HOST=localhost
+# O root não tem senha (veja o entrada.sh). O valor só evita que uma rotina com -p"$MYSQL_ROOT_PASSWORD" pare para pedi-la.
+ENV MYSQL_DATABASE=plataformafor MYSQL_ROOT_HOST=localhost MYSQL_ROOT_PASSWORD=sem-uso
 
 # /var/lib/mysql é o volume das versões anteriores. Os arquivos delas não são alterados: servem para voltar atrás.
 VOLUME ["/var/lib/forpdi-banco", "/var/lib/forpdi-segredos"]
