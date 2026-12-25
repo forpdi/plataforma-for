@@ -93,6 +93,31 @@ public class AccessAttemptsTest {
 		assertEquals(0, limites.size());
 	}
 
+	@Test
+	public void acertarASenhaZeraOsPropriosErros() {
+		for (int i = 0; i < 4; i++) {
+			assertTrue(tentar("ana@a.edu.br"));
+		}
+		AccessAttempts tentativas = cenario.executarBS(AccessAttempts.class);
+		assertTrue(tentativas.startLogin("ana@a.edu.br"));
+		tentativas.loginSucceeded(ana);
+		for (int i = 0; i < 5; i++) {
+			assertTrue("Erro " + i, tentar("ana@a.edu.br"));
+		}
+		assertFalse(tentar("ana@a.edu.br"));
+	}
+
+	@Test
+	public void tentativaRecusadaNaoGastaOLimiteDoEndereco() {
+		for (int i = 0; i < 200; i++) {
+			tentar("ana@a.edu.br");
+		}
+		for (int i = 0; i < 95; i++) {
+			assertTrue("Pessoa " + i, tentar("pessoa" + i + "@a.edu.br"));
+		}
+		assertFalse(tentar("outra@a.edu.br"));
+	}
+
 	/** Um endereço pode ser de uma instituição inteira, ou alguém pode ter informado o de outra pessoa. */
 	@Test
 	public void osErrosDeOutrosNaoBloqueiamQuemJaUsaOEndereco() {
