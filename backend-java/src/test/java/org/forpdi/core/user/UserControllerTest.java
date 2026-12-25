@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -771,6 +772,17 @@ public class UserControllerTest {
 		String resumo = ler(nova).getInviteToken();
 		assertTrue("Já trocado", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		assertTrue("O resumo guardado não serve de código", cenario.executar(CONTROLLER, "canRegister", resumo).corpo().contains("inválida"));
+	}
+
+	@Test
+	public void soAPrimeiraDeDuasAberturasTrocaOConviteAntigo() {
+		User nova = cenario.membro("nova@a.edu.br", a, AccessLevels.COLABORATOR);
+		nova.setInviteToken("codigo-da-versao-antiga");
+		cenario.salvar(nova);
+		UserBS bs = cenario.em(dominioA).anonimo().executarBS(UserBS.class);
+		assertTrue(bs.replaceInvitation(nova, "codigo-da-versao-antiga", "primeiro", new Date()));
+		assertFalse(bs.replaceInvitation(nova, "codigo-da-versao-antiga", "segundo", new Date()));
+		assertEquals("primeiro", ler(nova).getInviteToken());
 	}
 
 	private void bloquear(User pessoa, boolean bloqueada) {

@@ -1,5 +1,6 @@
 package org.forpdi.core.user;
 
+import org.hibernate.type.TimestampType;
 import org.forpdi.core.user.auth.PasswordPolicy;
 import org.forpdi.core.abstractions.BusinessRuleException;
 import java.util.ArrayList;
@@ -457,18 +458,29 @@ public class UserBS extends HibernateBusiness {
 			return null;
 		}
 		String renewed = SecureTokens.generate();
-		this.saveInvitation(user, renewed); // antes do envio, para que duas aberturas não gerem dois links
+		String digest = SecureTokens.digest(renewed);
+		boolean first = this.replaceInvitation(user, token, digest, new Date(System.currentTimeMillis() + INVITE_TTL));
 		try {
-			this.notificationBS.sendInvitationNow(user, this.invitationUrl(renewed));
+			if (first) { // de duas aberturas ao mesmo tempo, só uma envia
+				this.notificationBS.sendInvitationNow(user, this.invitationUrl(renewed));
+			}
 		} catch (EmailException | RuntimeException ex) {
 			// O código antigo volta a valer, para pedir outro quando o e-mail funcionar.
-			user.setInviteToken(token);
-			user.setInviteExpiration(null);
-			this.dao.persist(user);
+			this.replaceInvitation(user, digest, token, null);
 			LOGGER.error("Não foi possível enviar o novo link de um convite antigo.", ex);
 			return "Este convite é de uma versão anterior do sistema, e não foi possível enviar um novo link por e-mail. Peça ajuda a quem administra o sistema.";
 		}
 		return "Este convite é de uma versão anterior do sistema. Enviamos um novo link para o seu e-mail.";
+	}
+
+	/** @return false se o código já tiver sido trocado */
+	boolean replaceInvitation(User user, String oldToken, String newToken, Date expiration) {
+		int[] changed = new int[1];
+		this.dao.execute(session -> changed[0] = session
+				.createQuery("update " + User.class.getName() + " set inviteToken = :new, inviteExpiration = :expiration where id = :id and inviteToken = :old")
+				.setParameter("new", newToken).setParameter("expiration", expiration, TimestampType.INSTANCE)
+				.setParameter("id", user.getId()).setParameter("old", oldToken).executeUpdate());
+		return changed[0] == 1;
 	}
 
 	/**
