@@ -11,8 +11,16 @@ RUN mvn -B -ntp --strict-checksums -f libs/pom.xml clean install \
 FROM quay.io/wildfly/wildfly:42.0.1.Final-jdk25@sha256:45c931977da6caa8737508b2dbd83df2c6011a08b0e3b9ae43b1e9b7e70d9ae7
 
 USER root
-RUN mkdir -p /var/forpdi/files /var/forpdi/pdfs /var/www/html/forpdi/upload \
-    && chown -R jboss:jboss /var/forpdi /var/www/html/forpdi
+# Correções de segurança que a imagem de base ainda não tem, do repositório oficial da Red Hat e com a assinatura conferida.
+# O endereço de cada versão continua no ar depois que sai outra, então o build não muda nem quebra.
+COPY conf/pacotes.txt /tmp/pacotes.txt
+RUN repositorio=https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi10/10/$(uname -m)/baseos/os/Packages \
+    && sed -E "/noarch$/! s/$/.$(uname -m)/; s|^(.)(.*)$|$repositorio/\1/\1\2.rpm|" /tmp/pacotes.txt > /tmp/enderecos.txt \
+    && rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release \
+    && rpm -Uvh --define "_pkgverify_level all" $(cat /tmp/enderecos.txt) \
+    && rm /tmp/pacotes.txt /tmp/enderecos.txt
+RUN mkdir -p /var/forpdi /var/lib/forpdi /var/www/html/forpdi/upload \
+    && chown -R jboss:jboss /var/forpdi /var/lib/forpdi /var/www/html/forpdi
 USER jboss
 
 COPY conf/wildfly.cli /tmp/wildfly.cli
