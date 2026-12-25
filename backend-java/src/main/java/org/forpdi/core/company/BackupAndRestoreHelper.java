@@ -1,6 +1,12 @@
  	package org.forpdi.core.company;
 
+import jakarta.servlet.http.HttpServletRequest;
+import com.controladora.base.Controladora;
+import org.forpdi.system.FileStorage;
+import org.forpdi.system.factory.LegacyPictures;
+import org.forpdi.core.properties.SystemConfigs;
 import org.forpdi.core.abstractions.BusinessRuleException;
+import java.util.function.UnaryOperator;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -69,6 +75,7 @@ import jakarta.persistence.OneToOne;
 import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
+import com.google.gson.JsonDeserializer;
 import com.google.gson.reflect.TypeToken;
 
 import br.com.caelum.vraptor.boilerplate.HibernateBusiness;
@@ -90,6 +97,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	@Inject	private FieldsBS fieldsBS;
 	@Inject private ArchiveBS archiveBS;
 	@Inject @Current private CompanyDomain domain;
+	@Inject private HttpServletRequest request;
 	
 	@Inject
 	public BackupAndRestoreHelper(GsonSerializerBuilder gsonBuilder) {
@@ -101,6 +109,32 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 
 	@Deprecated
 	protected BackupAndRestoreHelper() {}
+
+	/**
+	 * Um backup das versões anteriores cita as imagens dos textos pelo nome que elas tinham, e ele podia ser o mesmo em
+	 * todos os servidores: trocar o de um backup de outro servidor mostraria a imagem errada.
+	 */
+	private void renewPictures(BackupArchive files) throws IOException {
+		final String published = this.request.getServletContext().getInitParameter(Controladora.URL_UPLOAD_FILE);
+		if (published == null || SystemConfigs.getConfig("store.files", null) == null || !this.isFromThisServer(files)) {
+			return;
+		}
+		final UnaryOperator<String> renewer = LegacyPictures.renewer(this.dao, new FileStorage(published), ArchiveBS.privateStorage());
+		this.reader = this.reader.newBuilder().registerTypeAdapter(String.class,
+				(JsonDeserializer<String>) (json, type, context) -> renewer.apply(json.getAsString())).create();
+	}
+
+	private boolean isFromThisServer(BackupArchive files) {
+		final String json = files.preview(Company.class);
+		if (!json.trim().startsWith("{")) {
+			return false;
+		}
+		final Company origin = this.reader.fromJson(json, Company.class);
+		final List<Object> names = new ArrayList<>();
+		this.dao.execute(session -> names.addAll(session.createQuery("select c.name from " + Company.class.getName() + " c where c.id = :id")
+				.setParameter("id", origin.getId()).list()));
+		return names.contains(origin.getName());
+	}
 
 	/** Consultar um plano de outra instituição lança uma exceção. */
 	public void requireOwnPlans(List<Long> planMacroIds) {
@@ -500,6 +534,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		}
 		
 		final BackupArchive files = BackupArchive.read(file);
+		this.renewPictures(files);
 		final Map<Long, BudgetElement> budgetElements = new LinkedHashMap<>();
 		final Map<Long, PlanMacro> plansMacro = new LinkedHashMap<>();
 		final Map<Long, Document> documents = new LinkedHashMap<>();

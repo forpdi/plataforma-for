@@ -207,6 +207,18 @@ public class FileStorage {
 		return storedName;
 	}
 
+	/** Copia uma imagem das versões anteriores com o nome indicado. Se falhar, não deixa nada na pasta. */
+	public void copyAs(Path legacy, String storedName) throws IOException {
+		Path copy = this.resolve(storedName).toPath();
+		try {
+			Files.copy(legacy, copy);
+			this.sync(Collections.singleton(storedName));
+		} catch (IOException ex) {
+			Files.deleteIfExists(copy);
+			throw ex;
+		}
+	}
+
 	/** Garante que os arquivos estão no disco, e não só na memória, onde sumiriam em uma queda de energia. */
 	public void sync(Collection<String> storedNames) throws IOException {
 		for (String storedName : storedNames) {

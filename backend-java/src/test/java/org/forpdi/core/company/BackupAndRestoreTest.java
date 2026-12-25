@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,6 +21,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import org.junit.rules.TemporaryFolder;
 import org.forpdi.planning.attribute.types.SelectPlan;
 import org.forpdi.planning.document.DocumentAttribute;
 import org.forpdi.core.user.User;
@@ -61,6 +64,8 @@ public class BackupAndRestoreTest {
 
 	@Rule
 	public Cenario cenario = new Cenario();
+	@Rule
+	public TemporaryFolder pasta = new TemporaryFolder();
 
 	private Company a;
 	private Company b;
@@ -192,6 +197,40 @@ public class BackupAndRestoreTest {
 	private int anexosDe(Archive arquivo) {
 		return cenario.dao().newCriteria(Attachment.class).add(Restrictions.eq("fileLink", ArchiveBS.linkOf(arquivo)))
 				.list().size();
+	}
+
+	/** Importa um backup que cita as imagens com os nomes antigos. Só a -.png tem a cópia com o nome novo. */
+	private String importarComImagens(String daInstituicao) throws Exception {
+		System.setProperty("store.files", pasta.getRoot().getPath());
+		try {
+			Path publica = pasta.newFolder().toPath();
+			cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", publica.toString());
+			Files.writeString(pasta.getRoot().toPath().resolve(".imagens-antigas"),
+					"-.png\t0f8fad5b-d9cb-469f-a165-70867728950e.png\n-.gif\t7c9e6679-7425-40de-944b-e07fc1f90ae7.gif\n");
+			Files.writeString(publica.resolve("0f8fad5b-d9cb-469f-a165-70867728950e.png"), "imagem");
+			byte[] backup = alterar(exportarDeA(), "PlanMacro.json",
+					json -> json.replaceFirst("\\{", "{\"description\": \"![a](/upload/-.png) ![b](/upload/-.gif)\","));
+			backup = alterar(backup, "Company.json", json -> json.replaceFirst("\"name\": *\"[^\"]*\"", "\"name\": \"" + daInstituicao + "\" "));
+			cenario.em(dominioB).como(bia);
+			assertTrue(enviar(backup).sucesso());
+			assertTrue(restaurar().sucesso());
+			return ultimo(PlanMacro.class).getDescription();
+		} finally {
+			System.clearProperty("store.files");
+		}
+	}
+
+	/** Quem importa um backup da versão antiga não pode depender de alguém reiniciar o servidor para ver as imagens. */
+	@Test
+	public void asImagensDeUmBackupAntigoSaoAchadas() throws Exception {
+		assertEquals("A que não tem a cópia não muda", "![a](/upload/0f8fad5b-d9cb-469f-a165-70867728950e.png) ![b](/upload/-.gif)",
+				importarComImagens(a.getName()));
+	}
+
+	/** Os servidores usavam os mesmos nomes: trocar mostraria a imagem de outra instituição. */
+	@Test
+	public void asImagensDeUmBackupDeOutroServidorNaoSaoConfundidas() throws Exception {
+		assertEquals("![a](/upload/-.png) ![b](/upload/-.gif)", importarComImagens("Outra universidade"));
 	}
 
 	@Test

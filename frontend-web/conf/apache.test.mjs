@@ -73,7 +73,7 @@ test("a pasta de uploads só publica imagens", () => {
 	for (const nome of ["ata.pdf", "dados.xlsx", "levelinstance-5_0.pdf", "levelinstance-5_0.png", "imageicon-5.pdf", "semextensao", "a.png.html", "pasta/a.png", ""]) {
 		assert.ok(negados.test("/upload/" + nome), nome);
 	}
-	for (const nome of ["3f2a.png", "logo.jpeg", "brasao.svg", "imageicon-5", "-.png"]) {
+	for (const nome of ["3f2a.png", "logo.jpeg", "brasao.svg", "imageicon-5", "-.png", "foto.avif"]) {
 		assert.ok(!negados.test("/upload/" + nome), nome);
 	}
 });

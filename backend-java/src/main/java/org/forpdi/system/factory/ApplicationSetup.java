@@ -1,5 +1,6 @@
 package org.forpdi.system.factory;
 
+import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 import jakarta.ejb.Startup;
@@ -38,6 +39,7 @@ public class ApplicationSetup {
 
 	private SessionFactory sessionFactory;
 	private LegacyUploads legacyUploads;
+	private LegacyPictures legacyPictures;
 	/** Visível para os testes. */
 	Thread mover;
 
@@ -65,22 +67,39 @@ public class ApplicationSetup {
 	 */
 	public void initializeAtStartup(@Observes @Initialized(ApplicationScoped.class) ServletContext context) {
 		SessionManager mngr = new SessionManager(this.sessionFactory);
-		this.legacyUploads = new LegacyUploads(new HibernateDAO(mngr),
-				new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE)), ArchiveBS.privateStorage());
+		FileStorage published = new FileStorage(context.getInitParameter(Controladora.URL_UPLOAD_FILE));
+		this.legacyUploads = new LegacyUploads(new HibernateDAO(mngr), published, ArchiveBS.privateStorage());
+		this.legacyPictures = new LegacyPictures(new HibernateDAO(mngr), published, ArchiveBS.privateStorage());
 		context.setAttribute(SecurityFilter.UPDATING, true);
 		this.mover = new Thread(() -> {
 			try {
-				this.legacyUploads.renewLinks();
-				this.legacyUploads.move();
-			} catch (RuntimeException ex) {
-				LOG.error("Os anexos antigos não foram retirados da pasta pública.", ex);
+				attempt(mngr, "Os anexos antigos não foram retirados da pasta pública.", () -> {
+					this.legacyUploads.renewLinks();
+					this.legacyUploads.move();
+				});
+				attempt(mngr, "As imagens antigas continuam com o nome antigo.", this.legacyPictures::rename);
 			} finally {
-				mngr.closeSession();
 				context.removeAttribute(SecurityFilter.UPDATING);
 			}
 		}, "anexos-antigos");
 		this.mover.setDaemon(true);
 		this.mover.start();
+	}
+
+	@FunctionalInterface
+	private interface Step {
+		void run() throws IOException;
+	}
+
+	/** Cada passo tem a própria sessão: a falha de um não impede o outro. */
+	private static void attempt(SessionManager mngr, String failure, Step step) {
+		try {
+			step.run();
+		} catch (IOException | RuntimeException ex) {
+			LOG.error(failure, ex);
+		} finally {
+			mngr.closeSession();
+		}
 	}
 
 	/**
@@ -92,6 +111,7 @@ public class ApplicationSetup {
 			return;
 		}
 		this.legacyUploads.stop();
+		this.legacyPictures.stop();
 		try {
 			this.mover.join(SHUTDOWN_WAIT);
 		} catch (InterruptedException ex) {

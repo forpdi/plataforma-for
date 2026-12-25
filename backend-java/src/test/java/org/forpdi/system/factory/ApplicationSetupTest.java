@@ -105,6 +105,7 @@ public class ApplicationSetupTest {
 		ana.setEmail("ana@a.edu.br");
 		ana.setPassword("hash antigo");
 		ana.setPasswordCompany(null);
+		ana.setPicture("/upload/imageicon-5");
 		CompanyUser vinculo = new CompanyUser();
 		vinculo.setUser(banco.salvar(ana));
 		vinculo.setCompany(a);
@@ -114,6 +115,7 @@ public class ApplicationSetupTest {
 		banco.salvar(antigo);
 		File publica = pasta.newFolder("publica");
 		Files.write(new File(publica, "contrato.pdf").toPath(), new byte[] { 1 });
+		Files.write(new File(publica, "imageicon-5").toPath(), new byte[] { 1 });
 		Process processo = new Process();
 		processo.setName("Processo");
 		processo.setObjective("Objetivo");
@@ -163,7 +165,9 @@ public class ApplicationSetupTest {
 		Assert.assertEquals(a.getId(), banco.dao().exists(ana.getId(), User.class).getPasswordCompany());
 		Assert.assertTrue(banco.dao().exists(antigo.getId(), Archive.class).getOwnerSearched());
 		Assert.assertNotNull(banco.dao().exists(antigo.getId(), Archive.class).getStoredName());
-		Assert.assertEquals(0, publica.list().length);
+		Assert.assertEquals("Só a foto continua pública", 1, publica.list().length);
+		Assert.assertEquals("/upload/" + publica.list()[0], banco.dao().exists(ana.getId(), User.class).getPicture());
+		Assert.assertNotEquals("imageicon-5", publica.list()[0]);
 		Assert.assertEquals("https://a.edu.br/plataforma-for/api/file/" + antigo.getId(),
 				banco.dao().exists(processo.getId(), Process.class).getFileLink());
 		Assert.assertEquals("Saldo preso por um PDI excluído", 1000,
