@@ -23,8 +23,8 @@ COPY conf/httpd.conf conf/plataforma-for.conf /usr/local/apache2/conf/
 RUN TRUSTED_PROXY=127.0.0.1 httpd -t && rm -rf /usr/local/apache2/htdocs/* /usr/local/apache2/cgi-bin
 COPY --from=build /usr/app/dist/ /usr/local/apache2/htdocs/
 
-# Endereço do proxy HTTPS que fica à frente deste contêiner. O padrão não confia em nenhum.
-ENV TRUSTED_PROXY=127.0.0.1
+# De onde chega o proxy HTTPS que fica à frente deste contêiner. O padrão são os endereços de redes internas.
+ENV TRUSTED_PROXY="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 fc00::/7 ::1"
 
 USER www-data
 EXPOSE 8080
