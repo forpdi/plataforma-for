@@ -16,6 +16,8 @@ public class EmailUtilsPluginTest {
 		System.clearProperty("smtp.ssl");
 		System.clearProperty("smtp.tls");
 		System.clearProperty("smtp.host");
+		System.clearProperty("smtp.user");
+		System.clearProperty("smtp.password");
 	}
 
 	@Test
@@ -38,6 +40,20 @@ public class EmailUtilsPluginTest {
 			SimpleEmail email = EmailUtilsPlugin.configure(new SimpleEmail());
 			assertEquals(caso[0], Boolean.valueOf(caso[1]), !email.isSSLCheckServerIdentity() && !email.isStartTLSRequired());
 			assertTrue(email.isStartTLSEnabled());
+		}
+	}
+
+	/** O docker-compose.yml deixa o usuário em branco, e a conta de exemplo do WAR faria o servidor recusar o envio. */
+	@Test
+	public void aContaDeExemploNaoEhUsada() throws Exception {
+		String[][] casos = { { "forpdi", "forpdiforpdiforpdi", "false" }, { "forpdi", "senha-de-verdade", "true" } };
+		for (String[] caso : casos) {
+			System.setProperty("smtp.host", "smtp.a.edu.br");
+			System.setProperty("smtp.user", caso[0]);
+			System.setProperty("smtp.password", caso[1]);
+			SimpleEmail email = EmailUtilsPlugin.configure(new SimpleEmail());
+			email.setFrom("a@a.br").addTo("b@b.br").setMsg("texto").buildMimeMessage();
+			assertEquals(caso[1], caso[2], String.valueOf(email.getMailSession().getProperty("mail.smtp.auth")).replace("null", "false"));
 		}
 	}
 

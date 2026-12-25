@@ -13,6 +13,9 @@ import org.forpdi.core.properties.SystemConfigs;
 
 
 public class EmailUtilsPlugin {
+
+	/** A senha de exemplo do docker.dev.properties. Sem outra definida, o envio é sem autenticação. */
+	private static final String EXAMPLE_PASSWORD = "forpdiforpdiforpdi";
 	
 	/**
 	 * Envia um e-mail de texto simples.
@@ -36,8 +39,9 @@ public class EmailUtilsPlugin {
 	 */
 	static <T extends Email> T configure(T email) throws EmailException {
 		String user = SystemConfigs.getConfig("smtp.user", null);
-		if (user != null) {
-			email.setAuthentication(user, SystemConfigs.getConfig("smtp.password", ""));
+		String password = SystemConfigs.getConfig("smtp.password", "");
+		if (user != null && !EXAMPLE_PASSWORD.equals(password)) {
+			email.setAuthentication(user, password);
 		}
 		boolean ssl = "true".equals(SystemConfigs.getConfig("smtp.ssl"));
 		boolean tls = "true".equals(SystemConfigs.getConfig("smtp.tls"));
