@@ -22,6 +22,18 @@ public class FullTextFont extends TrueTypeFontUnicode {
 		return metrics != null || isInvisible(character) ? metrics : super.getMetricsTT(SQUARE);
 	}
 
+	/** Sem isto, o texto copiado do PDF traria, em todos os quadrados, o primeiro símbolo que faltou. */
+	@Override
+	public PdfStream getToUnicode(Object[] metrics) {
+		int[] square = super.getMetricsTT(SQUARE);
+		for (Object metric : metrics) {
+			if (square != null && ((int[]) metric)[0] == square[0]) {
+				((int[]) metric)[2] = SQUARE;
+			}
+		}
+		return super.getToUnicode(metrics);
+	}
+
 	/** Junções, variações de emojis e caracteres de controle nunca aparecem. */
 	private static boolean isInvisible(int character) {
 		int type = Character.getType(character);
