@@ -223,6 +223,8 @@ escapada=$(printf %s "$senha" | sed "s/[\\\\']/\\\\&/g")
 	ALTER USER '$MYSQL_USER'@'%' IDENTIFIED BY '$escapada';
 	GRANT ALL ON \`$MYSQL_DATABASE\`.* TO '$MYSQL_USER'@'%';
 	ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED WITH auth_socket AS 'mysql';
+	CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH auth_socket ACCOUNT LOCK;
+	GRANT ALL ON \`$MYSQL_DATABASE\`.* TO 'root'@'%';
 	UPDATE mysql.user SET account_locked = 'Y' WHERE User = 'root' AND Host <> 'localhost';
 	FLUSH PRIVILEGES;
 SQL

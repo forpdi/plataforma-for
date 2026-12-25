@@ -72,7 +72,7 @@ confere_root() {
 	! docker exec $NOME mysql -h127.0.0.1 -uroot "-p$1" -e "SELECT 1" > /dev/null 2>&1 || erro "o root entra pela rede"
 	ok "o backup com o root funciona, e a senha dele não abre mais nada"
 }
-prepara() { limpa; no57 "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)) CHARSET=latin1; INSERT INTO fpdi_user VALUES (1, 'Conceição');"; }
+prepara() { limpa; no57 "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)) CHARSET=latin1; INSERT INTO fpdi_user VALUES (1, 'Conceição'); $DO_REMOTO"; }
 
 docker build -q -t $NOME . > /dev/null
 limpa
@@ -83,6 +83,7 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	inicia || erro "não iniciou"
 	confere "Conceição" "traz os dados com os acentos"
 	confere_root docker12345
+	confere_remoto
 	! docker top $NOME | grep /opt/mysql57 > /dev/null || erro "o MySQL 5.7 continua aberto, com a cópia dos dados no disco"
 	ok "encerra o MySQL 5.7"
 	docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --default-character-set=utf8mb4 -e "UPDATE plataformafor.fpdi_user SET name = \"≥ 1\""' 2> /dev/null
