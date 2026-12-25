@@ -75,6 +75,23 @@ public class SecureTokensTest {
 		assertNull(bs().retrieveValidToken(outro.getToken()));
 	}
 
+	private Date fimDaSessao(UserAccessToken token) {
+		cenario.novaRequisicao();
+		return cenario.dao().exists(token.getToken(), UserAccessToken.class).getExpiration();
+	}
+
+	/** O H2 não arredonda a hora como o MySQL das versões anteriores, que podia passá-la para o segundo seguinte. */
+	@Test
+	public void sessaoEncerradaNaoVoltaAValer() {
+		UserAccessToken token = bs().createToken(ana);
+		bs().revokeToken(token.getToken());
+		Date fim = fimDaSessao(token);
+		assertTrue("Sobra para o arredondamento", fim.getTime() <= System.currentTimeMillis() - 1000);
+		bs().revokeToken(token.getToken());
+		assertEquals("Sair de novo não muda uma sessão já encerrada", fim, fimDaSessao(token));
+		assertNull(bs().retrieveValidToken(token.getToken()));
+	}
+
 	@Test
 	public void trocarASenhaEncerraAsSessoesEOsPedidosDeRecuperacao() {
 		UserAccessToken token = bs().createToken(ana);

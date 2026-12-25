@@ -153,12 +153,19 @@ public class UserBS extends HibernateBusiness {
 		return token;
 	}
 
-	/** Encerra uma sessão do usuário. */
+	/**
+	 * Nas tabelas das versões anteriores, o MySQL arredonda a hora para o segundo mais próximo: a de agora poderia ficar
+	 * no futuro, e a sessão continuaria aberta até ela chegar.
+	 */
+	private static Date justEnded() {
+		return new Date(System.currentTimeMillis() - 1000);
+	}
+
+	/** Encerra uma sessão do usuário. O registro fica como histórico dos endereços usados pela pessoa. */
 	public void revokeToken(String digest) {
 		UserAccessToken token = this.dao.exists(digest, UserAccessToken.class);
-		if (token != null) {
-			// O registro fica como histórico dos endereços usados pela pessoa.
-			token.setExpiration(new Date());
+		if (token != null && token.getExpiration().after(new Date())) {
+			token.setExpiration(justEnded());
 			this.dao.persist(token);
 		}
 	}
