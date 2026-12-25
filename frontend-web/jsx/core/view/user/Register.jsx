@@ -105,9 +105,10 @@ export default React.createClass({
 			//location.assign("#/");
 		}, me);
 
-		UserSession.on("registertoken", (valid) => {
+		UserSession.on("registertoken", (valid, reason) => {
 			me.setState({
 				valid: valid,
+				reason: reason,
 				loading: false
 			});
 		}, me);
@@ -241,6 +242,7 @@ export default React.createClass({
 							<div className="fpdi-login-header">
 								<h1>{this.state.confirmed ? Messages.getEditable("label.registrationSuccessfullyCompleted","fpdi-nav-label")  :
 								 Messages.getEditable("label.pageNotAvailable","fpdi-nav-label")}</h1>
+								<p>{!this.state.confirmed && this.state.reason}</p>
 								<p><a className="btn btn-sm btn-primary" href="#/">{Messages.getEditable("label.returnToHomePage","fpdi-nav-label")}</a></p>
 							</div>
 						</div>

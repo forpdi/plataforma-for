@@ -740,4 +740,22 @@ public class UserControllerTest {
 		assertTrue(cenario.executar(CONTROLLER, "login", raiz.getEmail(), "senha-nova").sucesso());
 		assertNotNull(cenario.login().getTokenDigest());
 	}
+
+	/** O código dos convites antigos era previsível e ficava no banco como foi enviado. */
+	@Test
+	public void quemAbreUmConviteAntigoRecebeOutroNoEmail() {
+		User nova = cenario.membro("nova@a.edu.br", a, AccessLevels.COLABORATOR);
+		nova.setActive(false);
+		nova.setInviteToken("codigo-da-versao-antiga");
+		cenario.salvar(nova);
+		EmailSenderTask fila = cenario.fixar(EmailSenderTask.class, Mockito.mock(EmailSenderTask.class));
+		cenario.em(cenario.dominio(cenario.instituicao("Outra"), "outra.edu.br")).anonimo();
+		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
+		cenario.em(dominioA);
+		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("Enviamos um novo link"));
+		Mockito.verify(fila, Mockito.times(1)).add(Mockito.any());
+		String resumo = ler(nova).getInviteToken();
+		assertTrue("Já trocado", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
+		assertTrue("O resumo guardado não serve de código", cenario.executar(CONTROLLER, "canRegister", resumo).corpo().contains("inválida"));
+	}
 }

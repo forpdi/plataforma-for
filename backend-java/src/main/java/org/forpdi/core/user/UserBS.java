@@ -434,6 +434,26 @@ public class UserBS extends HibernateBusiness {
 	}
 
 	/**
+	 * Os links dos convites das versões anteriores eram previsíveis. Quem abre um deles recebe outro, no e-mail convidado.
+	 *
+	 * @return false se o código não for de um convite antigo ainda pendente
+	 */
+	public boolean renewOldInvitation(String token) throws EmailException {
+		if (GeneralUtils.isEmpty(token) || this.domain == null) {
+			return false;
+		}
+		User user = (User) this.dao.newCriteria(User.class).add(Restrictions.eq("inviteToken", token))
+				.add(Restrictions.isNull("inviteExpiration")).add(Restrictions.eq("active", false))
+				.add(Restrictions.eq("deleted", false)).uniqueResult();
+		CompanyUser link = user == null ? null : this.retrieveCompanyUser(user, this.domain.getCompany());
+		if (link == null || link.isBlocked()) {
+			return false;
+		}
+		this.sendInvitationEmail(user);
+		return true;
+	}
+
+	/**
 	 * Verificar se usuário é de uma determinada instituição.
 	 * 
 	 * @param user

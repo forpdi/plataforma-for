@@ -236,7 +236,7 @@ var UserSession = Backbone.Model.extend({
 				me.trigger("registertoken", true);
 			},
 			error(opts, status, errorMsg) {
-				me.trigger("registertoken", false);
+				me.trigger("registertoken", false, opts.responseJSON && opts.responseJSON.message);
 			}
 		});
 	},
