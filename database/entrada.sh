@@ -1,0 +1,123 @@
+#!/bin/bash
+# Prepara a senha e os dados e inicia o MySQL. Na primeira vez, traz os dados da versão anterior do volume antigo
+# (/var/lib/mysql), que continua servindo para voltar atrás. Se algo falhar no meio, a próxima inicialização recomeça.
+set -euo pipefail
+
+VOLUME=/var/lib/forpdi-banco
+ANTERIOR=/var/lib/mysql
+SEGREDO=/var/lib/forpdi-segredos/banco
+SOCKET57=/tmp/mysql57.sock
+SENHA_PUBLICADA=docker12345
+
+aviso() { echo "[banco] $*"; }
+falha() { echo "[banco] ERRO: $*" >&2; exit 1; }
+
+[ "${1:-}" = mysqld ] || exec docker-entrypoint.sh "$@"
+
+# "docker compose down" descarta de vista os volumes sem nome, que as versões anteriores usavam: os dados saem deles. Os
+# de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com as rotinas de backup que houver.
+volume_sem_nome() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo | grep -qE '/[0-9a-f]{64}/_data$'; }
+
+if [ ! -e $VOLUME/pronto ] && [ -d $ANTERIOR/mysql ] && ! volume_sem_nome $ANTERIOR; then
+	VOLUME=$ANTERIOR/plataforma-for
+	mkdir -p $VOLUME
+fi
+grep -q " ${VOLUME%/plataforma-for} " /proc/self/mountinfo || falha "monte um volume em $VOLUME. Sem ele, os dados se perderiam."
+DADOS=$VOLUME/dados
+COPIA=$VOLUME/copia
+PRONTO=$VOLUME/pronto
+export FORPDI_VOLUME=$VOLUME
+
+mysql57() {
+	local programa=$1
+	shift
+	gosu mysql /opt/mysql57/lib/ld-linux-x86-64.so.2 --library-path /opt/mysql57/lib "/opt/mysql57/$programa" --no-defaults "$@"
+}
+
+consulta57() { mysql --no-defaults --socket=$SOCKET57 --skip-column-names --batch --execute="$1"; }
+
+# Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
+exporta57() {
+	local tamanho livre banco pid
+	tamanho=$(du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1)
+	livre=$(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')
+	[ "$livre" -gt $((tamanho * 3)) ] || falha "faltam $((tamanho * 3 - livre)) MB livres para trazer os dados da versão anterior."
+
+	aviso "Trazendo os dados da versão anterior (${tamanho} MB). Os arquivos do MySQL 5.7 não são alterados."
+	mkdir "$COPIA"
+	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
+	chown -R mysql:mysql "$COPIA"
+	mysql57 mysqld --datadir="$COPIA" --socket=$SOCKET57 --pid-file=/tmp/mysql57.pid --lc-messages-dir=/opt/mysql57/share \
+		--character-sets-dir=/opt/mysql57/share/charsets --skip-grant-tables --skip-networking --secure-file-priv=NULL \
+		--log-error=/tmp/mysql57.log &
+	pid=$!
+	until mysqladmin --no-defaults --socket=$SOCKET57 ping --silent > /dev/null 2>&1; do
+		kill -0 $pid 2> /dev/null || { tail -30 /tmp/mysql57.log >&2; falha "não foi possível abrir os dados da versão anterior."; }
+		sleep 1
+	done
+
+	banco=$(consulta57 "SELECT table_schema FROM information_schema.tables WHERE table_name = 'fpdi_user'
+		ORDER BY table_schema = '$MYSQL_DATABASE' DESC LIMIT 1")
+	if [ -n "$banco" ]; then
+		# As tabelas antigas eram latin1, que não aceita símbolos como ≥ e →.
+		mysql57 mysqldump --socket=$SOCKET57 --character-sets-dir=/opt/mysql57/share/charsets --default-character-set=utf8mb4 \
+			--single-transaction --routines --triggers --events --hex-blob "$banco" \
+			| sed '/^) ENGINE=/s/CHARSET=latin1/CHARSET=utf8mb3/' > $VOLUME/anterior.sql
+		tail -1 $VOLUME/anterior.sql | grep -q '^-- Dump completed' || falha "a leitura dos dados anteriores não terminou."
+		chown mysql:mysql $VOLUME/anterior.sql
+	else
+		aviso "O volume antigo não tem as tabelas da Plataforma FOR. O banco começa vazio."
+	fi
+	# Rotinas de backup existentes continuam entrando com a mesma senha, agora só de dentro do contêiner.
+	if [ "$(consulta57 "SELECT COUNT(*) FROM mysql.user WHERE User = 'root' AND authentication_string = PASSWORD('$SENHA_PUBLICADA')")" != 0 ]; then
+		: "${MYSQL_ROOT_PASSWORD:=$SENHA_PUBLICADA}"
+	fi
+
+	kill $pid
+	wait $pid || true
+	rm -rf "$COPIA"
+}
+
+if [ -n "${DB_PASSWORD:-}" ]; then
+	senha=$DB_PASSWORD
+elif [ -s $SEGREDO ]; then
+	senha=$(cat $SEGREDO)
+else
+	senha=$(openssl rand -hex 24)
+fi
+# Lida só pelo usuário do contêiner do sistema (jboss, 1000).
+(umask 077 && printf %s "$senha" > $SEGREDO.novo)
+chown 1000:1000 $SEGREDO.novo
+mv $SEGREDO.novo $SEGREDO
+
+chown mysql:mysql $VOLUME
+if [ ! -e $PRONTO ]; then
+	rm -rf "$DADOS" "$COPIA" $VOLUME/anterior.sql
+	if [ -f $ANTERIOR/mysql.ibd ]; then
+		aviso "Copiando os dados do volume antigo, já em uma versão 8 do MySQL."
+		mkdir "$DADOS"
+		tar -C $ANTERIOR --exclude=./plataforma-for -cf - . | tar -C "$DADOS" -xf -
+		sync
+		touch $PRONTO
+	else
+		[ ! -d $ANTERIOR/mysql ] || exporta57
+		: "${MYSQL_ROOT_PASSWORD:=$(openssl rand -hex 24)}"
+		(umask 077 && printf %s "$MYSQL_ROOT_PASSWORD" > $VOLUME/senha-root)
+		export MYSQL_ROOT_PASSWORD MYSQL_PASSWORD=$senha
+	fi
+fi
+
+if [ -e $PRONTO ]; then
+	# A senha do sistema vale a cada início, mesmo que tenha mudado no .env ou que o volume dela tenha se perdido.
+	escapada=$(printf %s "$senha" | sed "s/[\\\\']/\\\\&/g")
+	(umask 077 && cat > /var/lib/mysql-files/usuario.sql <<-SQL
+		CREATE USER IF NOT EXISTS '$MYSQL_USER'@'%';
+		ALTER USER '$MYSQL_USER'@'%' IDENTIFIED BY '$escapada';
+		GRANT ALL ON \`$MYSQL_DATABASE\`.* TO '$MYSQL_USER'@'%';
+	SQL
+	)
+	chown mysql:mysql /var/lib/mysql-files/usuario.sql
+	set -- "$@" --init-file=/var/lib/mysql-files/usuario.sql
+fi
+
+exec docker-entrypoint.sh "$@" --datadir="$DADOS"
