@@ -123,9 +123,11 @@ public class UserBS extends HibernateBusiness {
 	 * Cria um token de acesso para o usuário. Cada login tem o seu.
 	 */
 	public UserAccessToken createToken(User user) {
+		// Os vencidos ficam por um tempo, porque dizem de quais endereços a pessoa costuma entrar.
 		this.dao.execute(session -> session
-				.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user and expiration <= :now")
-				.setParameter("user", user).setParameter("now", new Date()).executeUpdate());
+				.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user and expiration <= :now and creation <= :known")
+				.setParameter("user", user).setParameter("now", new Date())
+				.setParameter("known", new Date(System.currentTimeMillis() - KNOWN_ADDRESS_PERIOD)).executeUpdate());
 
 		UserAccessToken token = new UserAccessToken();
 		token.setUser(user);

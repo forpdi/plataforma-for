@@ -3,7 +3,11 @@ package org.forpdi.core.user.auth;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
@@ -106,6 +110,24 @@ public class AccessAttemptsTest {
 			assertTrue(tentar("ana@a.edu.br"));
 		}
 		assertFalse("Os próprios erros continuam contando", tentar("ana@a.edu.br"));
+	}
+
+	/** Sair no trabalho e entrar em casa não pode fazer a pessoa parecer estranha no trabalho. */
+	@Test
+	public void entrarDeOutroLugarNaoApagaOsEnderecosAnteriores() {
+		UserAccessToken doTrabalho = cenario.ip("10.0.0.1").executarBS(UserBS.class).createToken(ana);
+		cenario.executarBS(UserBS.class).revokeToken(doTrabalho.getToken());
+		cenario.ip("10.0.0.2").executarBS(UserBS.class).createToken(ana);
+		UserBS usuarios = cenario.executarBS(UserBS.class);
+		assertTrue(usuarios.hasRecentAccessFrom(ana, "10.0.0.1"));
+		assertFalse(usuarios.hasRecentAccessFrom(ana, "10.0.0.3"));
+		assertNull("A sessão encerrada não volta a valer", usuarios.retrieveValidToken(doTrabalho.getToken()));
+
+		UserAccessToken antigo = cenario.dao().exists(doTrabalho.getToken(), UserAccessToken.class);
+		antigo.setCreation(new Date(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(31)));
+		cenario.salvar(antigo);
+		cenario.executarBS(UserBS.class).createToken(ana);
+		assertNull("Não acumula para sempre", cenario.dao().exists(doTrabalho.getToken(), UserAccessToken.class));
 	}
 
 	@Test
