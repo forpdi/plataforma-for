@@ -13,16 +13,22 @@ import org.forpdi.core.properties.SystemConfigs;
 public final class AccessCookie {
 
 	static final String NAME = "plataforma_for_acesso";
+	private static final String SECURE_CONFIG = "session.cookie.secure";
 
 	private AccessCookie() {
 	}
 
 	/**
-	 * Os cookies só trafegam por HTTPS. Uma instalação sem HTTPS precisa definir a
-	 * configuração session.cookie.secure como false.
+	 * Sem a configuração session.cookie.secure, o cookie só exige HTTPS de quem acessa por HTTPS: exigir de todos
+	 * impediria o login nas instalações sem ele.
 	 */
-	public static boolean isSecure() {
-		return !"false".equalsIgnoreCase(SystemConfigs.getConfig("session.cookie.secure", "true"));
+	static boolean isSecure(HttpServletRequest request) {
+		String configured = SystemConfigs.getConfig(SECURE_CONFIG, null);
+		return configured == null ? request.isSecure() : !"false".equalsIgnoreCase(configured);
+	}
+
+	public static boolean isAlwaysSecure() {
+		return "true".equalsIgnoreCase(SystemConfigs.getConfig(SECURE_CONFIG, null));
 	}
 
 	static void write(HttpServletRequest request, HttpServletResponse response, UserAccessToken token) {
@@ -34,12 +40,14 @@ public final class AccessCookie {
 		add(request, response, "", 0);
 	}
 
-	/** Monta o cabeçalho à mão porque a API de cookies do Servlet não tem o atributo SameSite. */
+	/** O SameSite=Strict vem do undertow-handlers.conf: o Undertow ignora o atributo definido aqui. */
 	private static void add(HttpServletRequest request, HttpServletResponse response, String value, long maxAge) {
-		String path = request.getContextPath() == null || request.getContextPath().isEmpty() ? "/"
-				: request.getContextPath();
-		response.addHeader("Set-Cookie", NAME + "=" + value + "; Path=" + path + "; Max-Age=" + maxAge
-				+ "; HttpOnly; SameSite=Strict" + (isSecure() ? "; Secure" : ""));
+		Cookie cookie = new Cookie(NAME, value);
+		cookie.setPath(request.getContextPath() == null || request.getContextPath().isEmpty() ? "/" : request.getContextPath());
+		cookie.setMaxAge((int) maxAge);
+		cookie.setHttpOnly(true);
+		cookie.setSecure(isSecure(request));
+		response.addCookie(cookie); // o undertow-handlers.conf estragaria um cabeçalho montado à mão
 	}
 
 	/** @return o token recebido, ou null se não houver */

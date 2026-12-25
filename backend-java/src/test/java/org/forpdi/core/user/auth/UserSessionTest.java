@@ -129,8 +129,9 @@ public class UserSessionTest {
 
 	@Test
 	public void cookieDeAcessoEhProtegidoERestauraASessao() {
+		cenario.porHttps(true);
 		entrar();
-		for (String atributo : new String[] { "; HttpOnly", "; Secure", "; SameSite=Strict", "; Path=/plataforma-for" }) {
+		for (String atributo : new String[] { "; HttpOnly", "; Secure", "; Path=/plataforma-for" }) {
 			assertTrue(cenario.atributosDoCookie(), cenario.atributosDoCookie().contains(atributo));
 		}
 		String resumo = cenario.login().getTokenDigest();
@@ -147,14 +148,20 @@ public class UserSessionTest {
 		assertEquals(400, cenario.executar(UserController.class, "fetchSession").status());
 	}
 
+	/** Uma instalação sem HTTPS precisa continuar aceitando o login. */
 	@Test
-	public void cookieSoDeixaDeExigirHttpsPorConfiguracao() {
-		assertTrue(AccessCookie.isSecure());
-		System.setProperty("session.cookie.secure", "false");
-		try {
-			assertFalse(AccessCookie.isSecure());
-		} finally {
-			System.clearProperty("session.cookie.secure");
+	public void cookieSoExigeHttpsDeQuemAcessaPorEle() {
+		for (String[] caso : new String[][] { { null, "true", "true" }, { null, "false", "false" }, { "false", "true", "false" }, { "true", "false", "true" } }) {
+			if (caso[0] != null) {
+				System.setProperty("session.cookie.secure", caso[0]);
+			}
+			try {
+				cenario.porHttps(Boolean.parseBoolean(caso[1]));
+				entrar();
+				assertEquals(String.join(",", String.valueOf(caso[0]), caso[1]), Boolean.valueOf(caso[2]), cenario.atributosDoCookie().contains("; Secure"));
+			} finally {
+				System.clearProperty("session.cookie.secure");
+			}
 		}
 	}
 }

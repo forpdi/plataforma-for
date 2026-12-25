@@ -94,6 +94,7 @@ public class Cenario extends BancoDeTeste {
 	private TenantAwareDAO daoRestrito;
 	private LoginState login;
 	private String ip = "10.0.0.1";
+	private boolean https;
 	private HttpServletRequest request;
 	private HttpServletResponse response;
 	private StringWriter corpo;
@@ -447,6 +448,11 @@ public class Cenario extends BancoDeTeste {
 
 	// ---------------------------------------------------------------- infraestrutura web
 
+	/** Se as próximas requisições chegam por HTTPS. */
+	public void porHttps(boolean https) {
+		this.https = https;
+	}
+
 	private void iniciarRequisicao() {
 		this.novaRequisicao();
 		this.escopo = new HashMap<>();
@@ -458,6 +464,7 @@ public class Cenario extends BancoDeTeste {
 		Mockito.when(this.request.getSession()).thenReturn(http);
 		Mockito.when(this.request.getSession(Mockito.anyBoolean())).thenReturn(http);
 		Mockito.when(this.request.getRemoteAddr()).thenReturn(this.ip);
+		Mockito.when(this.request.isSecure()).thenReturn(this.https);
 		ServletContext contexto = Mockito.mock(ServletContext.class);
 		Mockito.when(contexto.getInitParameter(Mockito.anyString()))
 				.thenAnswer(chamada -> this.parametros.get(chamada.<String>getArgument(0)));
@@ -477,11 +484,12 @@ public class Cenario extends BancoDeTeste {
 		Mockito.doAnswer(chamada -> this.status = chamada.<Integer>getArgument(0)).when(this.response)
 				.setStatus(Mockito.anyInt());
 		Mockito.doAnswer(chamada -> {
-			String[] partes = chamada.<String>getArgument(1).split(";")[0].split("=", 2);
-			this.cookies.put(partes[0], partes[1]);
-			this.atributosDoCookie = chamada.getArgument(1);
+			Cookie cookie = chamada.getArgument(0);
+			this.cookies.put(cookie.getName(), cookie.getValue());
+			this.atributosDoCookie = "; Max-Age=" + cookie.getMaxAge() + "; Path=" + cookie.getPath()
+					+ (cookie.isHttpOnly() ? "; HttpOnly" : "") + (cookie.getSecure() ? "; Secure" : "");
 			return null;
-		}).when(this.response).addHeader(Mockito.eq("Set-Cookie"), Mockito.anyString());
+		}).when(this.response).addCookie(Mockito.any());
 
 		this.cabecalhosDaResposta = new HashMap<>();
 		Mockito.doAnswer(chamada -> this.cabecalhosDaResposta.put(chamada.getArgument(0), chamada.getArgument(1)))
@@ -551,7 +559,7 @@ public class Cenario extends BancoDeTeste {
 		return recebidos.toArray(new Cookie[0]);
 	}
 
-	/** Cabeçalho Set-Cookie mais recente. */
+	/** Atributos do cookie gravado por último. */
 	public String atributosDoCookie() {
 		return this.atributosDoCookie;
 	}

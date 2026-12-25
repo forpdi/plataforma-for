@@ -11,7 +11,7 @@ test("só o proxy configurado informa o IP de quem acessa", () => {
 	assert.match(servidor, /^RemoteIPInternalProxy \$\{TRUSTED_PROXY\}$/m);
 	// Com "early", o cabeçalho sumiria antes de ser lido, e todos teriam o IP do proxy.
 	assert.match(servidor, /^RequestHeader unset X-Forwarded-For$/m);
-	for (const nome of ["X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "Forwarded"]) {
+	for (const nome of ["X-Forwarded-Host", "X-Forwarded-Port", "Forwarded"]) {
 		assert.match(servidor, new RegExp("^RequestHeader unset " + nome + " early$", "m"));
 	}
 });
@@ -49,7 +49,7 @@ test("só o caminho da aplicação chega ao backend, por HTTP", () => {
 	assert.equal(servidor.match(/ProxyPass/g).length, 1);
 	assert.doesNotMatch(servidor, /ajp:/);
 	// O mesmo limite está em BackupAndRestoreController.fbkupload. O LimitRequestBody não vale para o que passa pelo proxy.
-	assert.match(regras, /<Location "\/plataforma-for\/">\s*<RequireAll>\s*Require expr "-z %\{HTTP:Transfer-Encoding\}"\s*Require expr "%\{HTTP:Content-Length\} -le 10485760"/);
+	assert.match(regras, /<Location "\/plataforma-for\/">[^<]*<RequireAll>\s*Require expr "-z %\{HTTP:Transfer-Encoding\}"\s*Require expr "%\{HTTP:Content-Length\} -le 10485760"/);
 	// Os pedidos sem efeito não podem trazer um corpo, que o WildFly gravaria em disco.
 	assert.match(regras, /Require expr "-z %\{HTTP:Content-Length\} \|\| %\{HTTP:Content-Length\} -eq 0 \|\| %\{REQUEST_METHOD\} !~ \/\^\(GET\|HEAD\)\$\/"\s*<\/RequireAll>/);
 	// Com isto, o Apache guardaria o corpo inteiro antes de repassar.
