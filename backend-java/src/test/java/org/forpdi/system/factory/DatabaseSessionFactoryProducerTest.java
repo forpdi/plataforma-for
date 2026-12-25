@@ -2,6 +2,7 @@ package org.forpdi.system.factory;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -68,5 +69,13 @@ public class DatabaseSessionFactoryProducerTest {
 		java.sql.Driver driver = new com.mysql.cj.jdbc.Driver();
 		int versao = driver.getMajorVersion() * 100 + driver.getMinorVersion();
 		assertTrue("Versão " + versao, versao >= 2610);
+	}
+
+	/** CVE-2026-0603: a linha 5.6 do Hibernate não terá correção, então a parte vulnerável não vai no WAR. */
+	@Test
+	public void hibernateNaoTemAEstrategiaVulneravel() {
+		for (String classe : new String[] { "InlineIdsOrClauseBulkIdStrategy", "InlineIdsInClauseBulkIdStrategy", "InlineIdsSubSelectValueListBulkIdStrategy" }) {
+			assertThrows(ClassNotFoundException.class, () -> Class.forName("org.hibernate.hql.spi.id.inline." + classe));
+		}
 	}
 }

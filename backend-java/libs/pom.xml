@@ -7,6 +7,7 @@
 	<packaging>pom</packaging>
 	<!-- Recompila, a partir dos fontes publicados no Maven Central, as bibliotecas sem manutenção. -->
 	<modules>
+		<module>hibernate</module>
 		<module>fileupload</module>
 		<module>vraptor</module>
 		<module>tasks</module>
