@@ -216,6 +216,14 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
 - O `docker-compose.yml` antigo também funciona com as imagens novas, mas use-o só provisoriamente. Com ele, o banco continua no MySQL 5.7, que não recebe mais correções e não aceita símbolos como `≥`, com a senha que está no repositório público e as portas abertas para a rede, e as imagens enviadas não aparecem nas telas. Elas ficam em um volume sem nome: antes de passar para o `docker-compose.yml` novo, copie a pasta de uploads como descrito acima. Com ele também não dá para voltar à versão antiga, que não lê as senhas regravadas.
 - Se você copiou a pasta de uploads, guarde a cópia: se voltar à versão antiga, recrie a pasta no contêiner dela e copie os arquivos de novo. Na versão nova, devolva-a com `docker compose cp ../upload/. forpdi-backend:/var/www/html/forpdi/upload` e `docker compose restart forpdi-backend`.
 - Um backup feito na versão antiga (o arquivo `.fbk` da tela de exportação) não leva as imagens dos textos. Se as de um backup deste servidor não aparecerem, reinicie o backend. Se o backup veio de outra instalação, mesmo que da mesma instituição, um texto poderia mostrar uma imagem deste servidor. Para evitar isso, siga esta ordem: copie da pasta de uploads de lá, como acima, os arquivos com nome começado por `-`, reinicie o backend, importe o backup e reinicie de novo.
+- As versões anteriores abriam para a rede as portas 8009 e 8080 do WildFly. Agora elas só atendem a própria máquina. Se o seu servidor web fica em outra, publique a porta que ele usa em um `docker-compose.override.yml`, com o IP deste servidor, e libere-a no firewall só para ele:
+
+  ```yaml
+  services:
+    forpdi-backend:
+      ports: ["192.168.0.10:8009:8009"]
+  ```
+
 - O `root` do MySQL só entra de dentro do contêiner, por `docker compose exec` e sem a opção `-h`, e a senha dele deixa de ser conferida, porque a das versões anteriores é pública. Uma rotina como `docker compose exec -T forpdi-database mysqldump -uroot -psenha plataformafor` continua funcionando. Se a sua usa `-h` ou `--protocol=tcp`, retire a opção.
 - Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
 

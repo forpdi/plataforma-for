@@ -38,7 +38,7 @@ services:
       SMTP_TLS: ${SMTP_TLS:-false}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-ForPDI}
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@forpdi.org}
-    # Só para um servidor web na própria máquina, como nas versões anteriores. Nunca abra estas portas para a rede.
+    # Só para um servidor web na própria máquina. As versões anteriores as abriam para a rede: veja o README se ele fica em outra.
     ports:
       - "127.0.0.1:8009:8009"
       - "127.0.0.1:8080:8080"
