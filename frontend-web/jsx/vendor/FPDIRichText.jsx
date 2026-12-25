@@ -2,10 +2,13 @@
 import 'react-quill/dist/quill.snow.css';
 
 import React from 'react';
-import ReactQuill from 'react-quill';
+import ReactQuill, { Quill } from 'react-quill';
+import sanitizeClipboard from "forpdi/jsx/vendor/sanitizeClipboard.js";
 import Modal from 'forpdi/jsx/core/widget/Modal.jsx';
 import { sanitizeHtml } from 'forpdi/jsx/core/util/Html.js';
 import FileStore from "forpdi/jsx/core/store/File.jsx";
+
+sanitizeClipboard(Quill, sanitizeHtml);
 
 export default React.createClass({
     contextTypes: {
