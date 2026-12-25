@@ -206,11 +206,13 @@ public class BackupAndRestoreTest {
 			Path publica = pasta.newFolder().toPath();
 			cenario.parametroDeContexto("ARQUIVO_UPLOAD_FORPDI", publica.toString());
 			Files.writeString(pasta.getRoot().toPath().resolve(".imagens-antigas"),
-					"-.png\t0f8fad5b-d9cb-469f-a165-70867728950e.png\n-.gif\t7c9e6679-7425-40de-944b-e07fc1f90ae7.gif\n");
+					"-.png\t0f8fad5b-d9cb-469f-a165-70867728950e.png\n-.gif\t7c9e6679-7425-40de-944b-e07fc1f90ae7.gif\n"
+							+ "-.png (2).gif\t16fd2706-8baf-433b-82eb-8c7fada847da.gif\n");
 			Files.writeString(publica.resolve("0f8fad5b-d9cb-469f-a165-70867728950e.png"), "imagem");
 			Files.writeString(publica.resolve("-.png (1).gif"), "outra imagem, que ainda não mudou de nome");
 			byte[] backup = alterar(exportarDeA(), "PlanMacro.json",
-					json -> json.replaceFirst("\\{", "{\"description\": \"![a](/upload/-.png) ![b](/upload/-.gif) ![c](/upload/-.png (1).gif)\","));
+					json -> json.replaceFirst("\\{", "{\"description\": \"![a](/upload/-.png) ![b](/upload/-.gif) ![c](/upload/-.png (1).gif)"
+							+ " ![d](/upload/-.png (2).gif)\","));
 			backup = alterar(backup, "Company.json", json -> json.replaceFirst("\"name\": *\"[^\"]*\"", "\"name\": \"" + daInstituicao + "\" "));
 			cenario.em(dominioB).como(bia);
 			assertTrue(enviar(backup).sucesso());
@@ -224,14 +226,15 @@ public class BackupAndRestoreTest {
 	/** Quem importa um backup da versão antiga não pode depender de alguém reiniciar o servidor para ver as imagens. */
 	@Test
 	public void asImagensDeUmBackupAntigoSaoAchadas() throws Exception {
-		assertEquals("A que não tem a cópia não muda", "![a](/upload/0f8fad5b-d9cb-469f-a165-70867728950e.png) ![b](/upload/-.gif) ![c](/upload/-.png (1).gif)",
-				importarComImagens(a.getName()));
+		assertEquals("A que não tem a cópia não muda", "![a](/upload/0f8fad5b-d9cb-469f-a165-70867728950e.png) ![b](/upload/-.gif)"
+				+ " ![c](/upload/-.png (1).gif) ![d](/upload/-.png (2).gif)", importarComImagens(a.getName()));
 	}
 
 	/** Os servidores usavam os mesmos nomes: trocar mostraria a imagem de outra instituição. */
 	@Test
 	public void asImagensDeUmBackupDeOutroServidorNaoSaoConfundidas() throws Exception {
-		assertEquals("![a](/upload/-.png) ![b](/upload/-.gif) ![c](/upload/-.png (1).gif)", importarComImagens("Outra universidade"));
+		assertEquals("![a](/upload/-.png) ![b](/upload/-.gif) ![c](/upload/-.png (1).gif) ![d](/upload/-.png (2).gif)",
+				importarComImagens("Outra universidade"));
 	}
 
 	@Test
