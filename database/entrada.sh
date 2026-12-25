@@ -67,16 +67,17 @@ tamanho_antigo() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
 # Quando há um banco desta versão para onde voltar.
 como_desistir() { [ ! -e $USAR ] && [ -z "$(guardado)" ] || echo " Para ficar com o banco desta versão, desista com $DESISTIR."; }
 
+# Recebe quantas vezes o tamanho do banco antigo precisa caber.
 confere_espaco() {
 	local falta
-	falta=$(($(tamanho_antigo) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
+	falta=$(($(tamanho_antigo) * $1 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
 	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode 'docker compose stop' e 'docker compose up -d'. Não use 'docker compose down'.$(como_desistir)"
 }
 
 # Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
 exporta57() {
 	local banco pid
-	confere_espaco
+	confere_espaco 3
 	aviso "Lendo os dados da versão anterior ($(tamanho_antigo) MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
@@ -158,7 +159,7 @@ if [ -e $MANTER ]; then
 fi
 if [ -e $USAR ]; then
 	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com $DESISTIR."
-	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco
+	if [ -f $ANTERIOR/mysql.ibd ]; then confere_espaco 1; else confere_espaco 3; fi
 	if [ -e $PRONTO ]; then
 		mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
 		sync
@@ -199,6 +200,7 @@ if [ ! -e $PRONTO ]; then
 	rm -rf "$DADOS"
 	rm -f $CONTEUDO
 	if [ -f $ANTERIOR/mysql.ibd ]; then
+		confere_espaco 1
 		aviso "Copiando os dados do volume antigo, já em uma versão 8 do MySQL."
 		mkdir "$DADOS"
 		tar -C $ANTERIOR --exclude=./plataforma-for -cf - . | tar -C "$DADOS" -xf -

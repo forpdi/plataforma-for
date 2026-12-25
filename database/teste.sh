@@ -7,10 +7,11 @@ cd "$(dirname "$0")"
 NOME=forpdi-teste-banco
 SEM_NOME=$(printf %s "$NOME" | sha256sum | cut -d' ' -f1) # o Docker dá aos volumes sem nome 64 dígitos hexadecimais
 MYSQL57=$(sed -n 's/^FROM .*\(mysql:5.7[^ ]*\) AS mysql57$/\1/p' Dockerfile)
+MYSQL8=$(sed -n 's/^FROM .*\(mysql:8[^ ]*\)$/\1/p' Dockerfile)
 antigo=$SEM_NOME
 
 limpa() {
-	docker rm -f $NOME $NOME-57 > /dev/null 2>&1 || true
+	docker rm -f $NOME $NOME-57 $NOME-8 > /dev/null 2>&1 || true
 	docker rm -f $NOME-segura > /dev/null 2>&1 || true
 	docker network rm $NOME > /dev/null 2>&1 || true
 	docker volume rm $SEM_NOME $NOME-antigo $NOME-novo $NOME-segredos > /dev/null 2>&1 || true
@@ -161,6 +162,24 @@ confere "Recuperado" "recupera o banco do volume indicado"
 [ -z "$(docker exec $NOME find /var/lib/mysql -name plataforma-for)" ] || erro "mudou de pasta no meio"
 ok "não muda de pasta se for interrompido"
 antigo=$SEM_NOME
+
+echo "== volume antigo já no MySQL 8"
+limpa
+docker run -d --name $NOME-8 -e MYSQL_ROOT_PASSWORD=docker12345 -e MYSQL_DATABASE=plataformafor -v $antigo:/var/lib/mysql "$MYSQL8" > /dev/null
+for i in $(seq 90); do
+	docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 -e "SELECT 1" > /dev/null 2>&1 && break
+	sleep 1
+done
+docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 plataformafor -e "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Do oito')" > /dev/null 2>&1 || erro "o MySQL 8 não executou"
+docker stop $NOME-8 > /dev/null
+docker rm $NOME-8 > /dev/null
+docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=20m $NOME-novo > /dev/null
+! inicia || erro "iniciou sem espaço para a cópia"
+docker logs $NOME 2>&1 | grep "faltam" > /dev/null || erro "não disse quanto espaço falta para a cópia"
+docker rm -f $NOME > /dev/null
+docker volume rm $NOME-novo > /dev/null
+inicia || erro "não iniciou"
+confere "Do oito" "copia os dados de um MySQL 8"
 
 echo "== senha própria do root"
 prepara
