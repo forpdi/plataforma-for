@@ -1,6 +1,7 @@
 package org.forpdi.planning.plan;
 
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -286,9 +287,11 @@ public class PlanBS extends HibernateBusiness {
 	public boolean duplicatePlanLevel(PlanMacro macro, PlanMacro copy, StructureBS sbs, Boolean keepContent,
 			Map<String, Plan> copies) {
 		try {
-			PaginatedList<Plan> list = this.listPlans(macro, false, 0, null, null, 1);
+			// Um plano arquivado também vai, e continua arquivado: os indicadores agregados podem ser compostos por ele.
+			List<Plan> plans = new ArrayList<>(this.listPlans(macro, false, 0, null, null, 1).getList());
+			plans.addAll(this.listPlans(macro, true, 0, null, null, 1).getList());
 			Map<Long, StructureLevelInstance> levelCopies = new LinkedHashMap<>();
-			for (Plan plan : list.getList()) {
+			for (Plan plan : plans) {
 				Plan clone = new Plan();
 				clone.setBegin(plan.getBegin());
 				clone.setDescription(plan.getDescription());
@@ -301,7 +304,7 @@ public class PlanBS extends HibernateBusiness {
 				clone.setId(null);
 				clone.setDeleted(false);
 				clone.setUpdated(plan.isUpdated());
-				clone.setArchived(false);
+				clone.setArchived(plan.isArchived());
 				clone.setUpdated(plan.isUpdated());
 				clone.setAuxValue(plan.getAuxValue());
 				if (keepContent) {

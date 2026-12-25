@@ -267,4 +267,16 @@ public class CopiaDePdiTest {
 		Mockito.doReturn(false).when(niveis).duplicateAttributeInstance(Mockito.any(), Mockito.any());
 		assertFalse(planos.duplicatePlanLevel(massa.um(PlanMacro.class), copia, niveis, true, new HashMap<>()));
 	}
+
+	/** Um agregado composto por um plano arquivado continuava ligado ao original. */
+	@Test
+	public void oPlanoArquivadoTambemEhCopiadoEContinuaArquivado() {
+		Plan arquivado = cenario.dao().exists(matriculas.getPlan().getId(), Plan.class);
+		arquivado.setArchived(true);
+		cenario.salvar(arquivado);
+		cenario.novaRequisicao();
+		Long pdi = copiar(true);
+		assertTrue(copiaDe(matriculas, pdi).getPlan().isArchived());
+		assertEquals(copiaDe(matriculas, pdi).getId() + " 50.0", composicao(copiaDe(agregado, pdi)).get(0));
+	}
 }
