@@ -31,7 +31,12 @@ no57() {
 	docker stop $NOME-57 > /dev/null
 	docker rm $NOME-57 > /dev/null
 }
-roda() { docker run "${@:2}" -v "$antigo:/var/lib/mysql" -v $NOME-novo:/var/lib/forpdi-banco -v $NOME-segredos:/var/lib/forpdi-segredos $NOME $1; }
+# Como o "docker compose run", os comandos não recebem o volume sem nome do serviço.
+roda() {
+	local volume=(-v "$antigo:/var/lib/mysql")
+	[ "$1" = mysqld ] || [ "$antigo" != $SEM_NOME ] || volume=()
+	docker run "${@:2}" "${volume[@]}" -v $NOME-novo:/var/lib/forpdi-banco -v $NOME-segredos:/var/lib/forpdi-segredos $NOME $1
+}
 inicia() {
 	docker rm -f $NOME > /dev/null 2>&1 || true
 	roda mysqld -d --name $NOME "$@" > /dev/null
@@ -108,6 +113,17 @@ docker start $NOME > /dev/null
 espera || erro "não retomou"
 confere "Conceição" "recomeça depois de interrompido"
 
+docker rm -f $NOME > /dev/null
+no57 "UPDATE fpdi_user SET name = 'Outra volta';"
+roda usar-banco-antigo --rm > /dev/null
+inicia || erro "não iniciou depois de usar-banco-antigo"
+docker rm -f $NOME > /dev/null
+docker run --rm -v $NOME-novo:/v --entrypoint rm $NOME /v/pronto # como se a leitura tivesse sido interrompida
+roda usar-banco-antigo --rm > /dev/null
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de desistir do banco antigo"
+confere "Conceição" "manter-banco-atual devolve o banco completo, não o interrompido"
+
 echo "== senha própria do root"
 prepara
 no57 "ALTER USER 'root'@'localhost' IDENTIFIED BY 'outra', 'root'@'%' IDENTIFIED BY 'outra';"
@@ -134,7 +150,8 @@ no57 "SELECT 1;"
 ! inicia || erro "o espaço deveria ter faltado"
 docker logs $NOME 2>&1 | grep "manter-banco-atual" > /dev/null || erro "não disse como seguir sem espaço"
 ok "diz como seguir se faltar espaço para conferir o banco antigo"
-! roda usar-banco-antigo --rm > /dev/null 2>&1 || erro "aceitou usar o banco antigo sem espaço para ele"
+roda usar-banco-antigo --rm > /dev/null
+! inicia || erro "aceitou usar o banco antigo sem espaço para ele"
 roda manter-banco-atual --rm > /dev/null
 inicia || erro "não iniciou depois de manter-banco-atual"
 confere "Conceição" "segue sem espaço para conferir"
@@ -145,7 +162,11 @@ inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com aspas na senha"
 ok "aceita qualquer senha"
 [ -z "$(docker exec $NOME ls -A /var/lib/mysql)" ] || erro "deixou arquivos no volume antigo"
 docker rm -f $NOME > /dev/null
-! roda usar-banco-antigo --rm > /dev/null 2>&1 || erro "aceitou usar um banco antigo que não existe"
+roda usar-banco-antigo --rm > /dev/null
+! inicia || erro "aceitou usar um banco antigo que não existe"
+roda manter-banco-atual --rm > /dev/null
+inicia || erro "não iniciou depois de desistir do banco antigo"
+docker rm -f $NOME > /dev/null
 ok "recusa um banco antigo que não existe"
 no57 "SELECT 1;"
 ok "a versão antiga ainda inicia no volume dela"

@@ -36,6 +36,7 @@ MARCA=$VOLUME/anterior.sha256
 CONTEUDO=$VOLUME/conteudo.sha256
 CONFERIDA=$VOLUME/conferida.sha256
 MANTER=$VOLUME/manter
+USAR=$VOLUME/usar-antigo
 USUARIO=/var/lib/mysql-files/usuario.sql
 export FORPDI_VOLUME=$VOLUME FORPDI_USUARIO=$USUARIO
 
@@ -105,17 +106,16 @@ exporta57() {
 	rm -rf "$COPIA"
 }
 
+# Só anotam a escolha: o "docker compose run" não recebe o volume sem nome do banco antigo.
 case "$1" in
 	usar-banco-antigo)
-		[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README."
-		[ -f $ANTERIOR/mysql.ibd ] || confere_espaco "este comando de novo"
-		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
-		rm -f $PRONTO
-		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficou guardado em $VOLUME."
+		rm -f $MANTER
+		touch $USAR
+		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficará guardado em $VOLUME."
 		exit
 		;;
 	manter-banco-atual)
-		if [ ! -e $PRONTO ]; then # desfaz o usar-banco-antigo, se ele não chegou ao fim
+		if [ ! -e $PRONTO ]; then # a leitura do banco antigo não chegou ao fim
 			guardado=$(find $VOLUME -maxdepth 1 -name 'dados-ate-*' | sort | tail -1)
 			[ -n "$guardado" ] || falha "não há um banco desta versão para manter."
 			rm -rf "$DADOS"
@@ -124,6 +124,7 @@ case "$1" in
 			touch $PRONTO
 		fi
 		touch $MANTER
+		rm -f $USAR
 		aviso "O banco atual continua valendo. O antigo não será alterado."
 		exit
 		;;
@@ -143,7 +144,16 @@ mv $SEGREDO.novo $SEGREDO
 
 chown mysql:mysql $VOLUME
 rm -rf "$COPIA" $VOLUME/anterior.sql
-[ -d "$DADOS" ] || rm -f $PRONTO # o usar-banco-antigo foi interrompido
+if [ -e $USAR ]; then
+	[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README, ou desista com 'docker compose stop', 'docker compose run --rm forpdi-database manter-banco-atual' e 'docker compose up -d'."
+	[ -f $ANTERIOR/mysql.ibd ] || confere_espaco "'docker compose stop' e 'docker compose up -d'"
+	if [ -e $PRONTO ] && [ -d "$DADOS" ]; then # sem o pronto, é o resto de uma leitura interrompida
+		mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
+		sync
+	fi
+	rm -f $PRONTO
+	rm -f $USAR
+fi
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
 	# Abrir a versão antiga já muda a marca. Só importa se ela gravou algo.
 	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ] && [ "$(marca)" != "$(cat $CONFERIDA 2> /dev/null)" ]; then
