@@ -21,7 +21,8 @@ test("uma falha ao listar ou excluir domínios não passa por exclusão", async 
 	const tela = await abrir("jsx/core/view/system/domains/CompanyDomains.jsx", {}, ["CompanyDomain", "Fluxbone"]);
 	pedidos[0].error(queda());
 	assert.deepEqual([pedidos.length, tela.sucessos], [1, []], "sem listar de novo, sem parar");
-	assert.ok(tela.elemento.querySelector("[role=alert]").textContent, "o motivo aparece");
+	assert.ok(tela.instancia.state.error);
+	assert.ok(tela.elemento.querySelector("[role=alert]").textContent.includes(tela.instancia.state.error), "o motivo aparece");
 	assert.equal(tela.instancia.state.loading, false);
 	tela.instancia.deleteRecord({ id: 3, host: "a.edu.br" });
 	pedidos[1].error(queda());
@@ -51,4 +52,13 @@ test("excluir uma pessoa da lista mostra só o sucesso", async () => {
 	tela.instancia.removeUser(5);
 	pedidos.find(({ method }) => method === "DELETE").success({ success: true, data: { id: 5 } });
 	assert.deepEqual([tela.sucessos, tela.avisos], [["label.success.removerUser"], []]);
+});
+
+test("uma falha ao listar instituições não passa por exclusão", async () => {
+	const pedidos = servidor();
+	const tela = await abrir("jsx/core/view/system/companies/Companies.jsx", {}, ["Company", "Fluxbone"]);
+	const eventos = [];
+	tela.modulo("jsx/core/store/Company.jsx").default.on("all", evento => eventos.push(evento));
+	pedidos[0].error(queda());
+	assert.deepEqual([eventos.includes("remove"), eventos.includes("fail")], [false, true]);
 });
