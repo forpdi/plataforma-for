@@ -77,6 +77,10 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	! inicia || erro "ignorou o que a versão antiga gravou"
 	docker logs $NOME 2>&1 | grep -q "usar-banco-antigo" || erro "não disse como escolher"
 	ok "para se a versão antiga gravou"
+	docker start $NOME > /dev/null
+	! espera || erro "iniciou sem a escolha"
+	[ "$(docker logs $NOME 2>&1 | grep -c "Conferindo")" = 1 ] || erro "leu os dados antigos de novo ao reiniciar"
+	ok "não lê os dados antigos de novo a cada reinício"
 	roda manter-banco-atual --rm > /dev/null
 	inicia || erro "não iniciou depois de manter-banco-atual"
 	confere "≥ 1" "manter-banco-atual"

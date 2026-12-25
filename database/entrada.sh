@@ -34,6 +34,7 @@ COPIA=$VOLUME/copia
 PRONTO=$VOLUME/pronto
 MARCA=$VOLUME/anterior.sha256
 CONTEUDO=$VOLUME/conteudo.sha256
+CONFERIDA=$VOLUME/conferida.sha256
 MANTER=$VOLUME/manter
 USUARIO=/var/lib/mysql-files/usuario.sql
 export FORPDI_VOLUME=$VOLUME FORPDI_USUARIO=$USUARIO
@@ -129,13 +130,15 @@ chown mysql:mysql $VOLUME
 rm -rf "$COPIA" $VOLUME/anterior.sql
 if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)" != "$(cat $MARCA 2> /dev/null)" ]; then
 	# Abrir a versão antiga já muda a marca. Só importa se ela gravou algo.
-	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ]; then
+	if [ -s $CONTEUDO ] && [ ! -f $ANTERIOR/mysql.ibd ] && [ "$(marca)" != "$(cat $CONFERIDA 2> /dev/null)" ]; then
 		aviso "A versão antiga foi aberta depois da atualização. Conferindo se ela gravou algo..."
 		set +e
 		(set -e; exporta57)
 		set -e
 		if [ -s $VOLUME/anterior.sql ] && sha256sum --status -c $CONTEUDO; then
 			touch $MANTER
+		elif [ -s $VOLUME/anterior.sql ]; then
+			marca > $CONFERIDA # o contêiner reinicia até alguém escolher: não lê tudo de novo a cada vez
 		fi
 		rm -f $VOLUME/anterior.sql
 	fi
@@ -147,7 +150,7 @@ if [ -e $PRONTO ] && [ -f $ANTERIOR/ibdata1 ] && [ ! -e $MANTER ] && [ "$(marca)
 fi
 if [ ! -e $PRONTO ] || [ -e $MANTER ]; then
 	marca > $MARCA
-	rm -f $MANTER
+	rm -f $MANTER $CONFERIDA
 fi
 if [ ! -e $PRONTO ]; then
 	rm -rf "$DADOS"
