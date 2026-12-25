@@ -691,9 +691,15 @@ public class StructureBS extends HibernateBusiness {
 				attribute.setActionPlans(actionPlans.getList());
 			} else if (attribute.getType().equals(ScheduleField.class.getCanonicalName())) {
 				Schedule schedule = this.fieldsBS.scheduleByAttribute(attribute.getId(), false);
+				if (schedule != null) {
+					schedule.setScheduleInstances(this.fieldsBS.listScheduleInstance(schedule, levelInstance));
+				}
 				attribute.setSchedule(schedule);
 			} else if (attribute.getType().equals(TableField.class.getCanonicalName())) {
 				TableFields tableFields = this.fieldsBS.tableFieldsByAttribute(attribute.getId(), false, false);
+				if (tableFields != null) {
+					tableFields.setTableInstances(this.fieldsBS.listTableInstance(tableFields, levelInstance));
+				}
 				attribute.setTableFields(tableFields);
 			} else {
 				AttributeInstance attributeInstance = attrHelper.retrieveAttributeInstance(levelInstance, attribute);
@@ -1232,6 +1238,7 @@ public class StructureBS extends HibernateBusiness {
 					}
 				}
 			}
+			this.fieldsBS.duplicateRows(instance, instanceClone);
 			this.fieldsBS.duplicateAttachments(instance, instanceClone);
 			return true;
 		} catch (Exception e) {

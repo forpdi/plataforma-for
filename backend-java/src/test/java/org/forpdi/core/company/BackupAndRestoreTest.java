@@ -595,4 +595,32 @@ public class BackupAndRestoreTest {
 		assertEquals(400, cenario.executar(BackupAndRestoreController.class, "export", macro.toString()).status());
 		assertEquals(0, cenario.arquivoDaResposta().length);
 	}
+
+	/** As linhas de outro PDI, na mesma estrutura, não podem ir junto nem aparecer em todos os níveis de quem importa. */
+	@Test
+	public void cadaLinhaContinuaNoProprioNivel() throws Exception {
+		Massa massa = new Massa(cenario, a, ana);
+		Long macro = massa.um(PlanMacro.class).getId();
+		StructureLevelInstance nivel = massa.um(StructureLevelInstance.class);
+		Plan outroPlano = massa.novo(Plan.class);
+		outroPlano.setParent(cenario.salvar(massa.novo(PlanMacro.class)));
+		StructureLevelInstance deOutroPdi = massa.novo(StructureLevelInstance.class);
+		deOutroPdi.setPlan(cenario.salvar(outroPlano));
+		cenario.salvar(deOutroPdi);
+		ScheduleInstance linha = massa.um(ScheduleValues.class).getScheduleInstance();
+		for (boolean doPdi : new boolean[] { false, true }) {
+			ScheduleInstance gravada = cenario.dao().exists(linha.getId(), ScheduleInstance.class);
+			gravada.setLevelInstanceId((doPdi ? nivel : deOutroPdi).getId());
+			cenario.dao().persist(gravada);
+			cenario.novaRequisicao();
+			int antes = cenario.dao().newCriteria(ScheduleInstance.class).list().size();
+			ByteArrayOutputStream saida = new ByteArrayOutputStream();
+			cenario.em(dominioA).como(ana).executarBS(BackupAndRestoreHelper.class).export(a, saida, Collections.singletonList(macro));
+			assertTrue(enviar(saida.toByteArray()).sucesso());
+			Resposta resposta = restaurar();
+			assertTrue(resposta.toString(), resposta.sucesso());
+			assertEquals(antes + (doPdi ? 1 : 0), cenario.dao().newCriteria(ScheduleInstance.class).list().size());
+		}
+		assertEquals(ultimo(StructureLevelInstance.class).getId(), ultimo(ScheduleInstance.class).getLevelInstanceId());
+	}
 }

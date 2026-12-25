@@ -226,6 +226,8 @@ public class FieldsController extends AbstractController {
 	 *            data de início
 	 * @param endDate,
 	 *            data de fim
+	 * @param levelInstanceId,
+	 *            id do nível em que a linha foi criada, ou vazio em um documento
 	 * @return existentScheduleInstance, instancia do cronograma que foi salvo
 	 */
 	@Post(BASEPATH + "/field/schedule")
@@ -233,7 +235,8 @@ public class FieldsController extends AbstractController {
 	@NoCache
 	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
 			ManageDocumentPermission.class })
-	public void saveSchedule(ScheduleInstance scheduleInstance, Long scheduleId, String beginDate, String endDate) {
+	public void saveSchedule(ScheduleInstance scheduleInstance, Long scheduleId, String beginDate, String endDate,
+			Long levelInstanceId) {
 		try {
 			if (beginDate != null && endDate != null) {
 				DateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
@@ -251,8 +254,10 @@ public class FieldsController extends AbstractController {
 			ScheduleInstance existentScheduleInstance = new ScheduleInstance();
 			if (scheduleInstance.getId() != null && scheduleInstance.getId() != 0)
 				existentScheduleInstance = this.bs.retrieveScheduleInstance(scheduleInstance.getId());
-			else
+			else {
 				existentScheduleInstance.setNumber(this.bs.getScheduleInstanceNumber(schedule));
+				existentScheduleInstance.setLevelInstanceId(this.levelOf(levelInstanceId, schedule.isDocument()));
+			}
 			if (scheduleInstance.getDescription().length() > 4000) {
 				this.fail("Texto muito longo para descrição (Limite 4000 caracteres)");
 				return;
@@ -271,6 +276,18 @@ public class FieldsController extends AbstractController {
 			LOGGER.error("Unexpected runtime error", e);
 			this.fail(e);
 		}
+	}
+
+	/** Confere o nível em que a linha foi criada. Os documentos não têm níveis. */
+	private Long levelOf(Long levelInstanceId, boolean isDocument) {
+		if (levelInstanceId == null || isDocument) {
+			return null;
+		}
+		StructureLevelInstance level = this.bs.exists(levelInstanceId, StructureLevelInstance.class);
+		if (level == null || level.isDeleted()) {
+			throw new BusinessRuleException("O nível não existe mais.");
+		}
+		return level.getId();
 	}
 
 	/**
@@ -312,7 +329,7 @@ public class FieldsController extends AbstractController {
 	@NoCache
 	@Permissioned(value = AccessLevels.MANAGER, permissions = { ManagePlanPermission.class,
 			ManageDocumentPermission.class })
-	public void saveTableFields(TableInstance tableInstance, Long tableFieldsId) {
+	public void saveTableFields(TableInstance tableInstance, Long tableFieldsId, Long levelInstanceId) {
 		try {
 			TableFields tableFields = this.bs.retrieveTableFields(tableFieldsId);
 			if (tableFields == null) {
@@ -322,6 +339,8 @@ public class FieldsController extends AbstractController {
 			TableInstance existentTableInstance = new TableInstance();
 			if (tableInstance.getId() != null && tableInstance.getId() != 0)
 				existentTableInstance = this.bs.retrieveTableInstance(tableInstance.getId());
+			else
+				existentTableInstance.setLevelInstanceId(this.levelOf(levelInstanceId, tableFields.isDocument()));
 			existentTableInstance.setTableFields(tableFields);
 			this.bs.persist(existentTableInstance);
 			this.bs.saveTableValues(existentTableInstance, tableInstance.getTableValues());

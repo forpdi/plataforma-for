@@ -22,6 +22,14 @@ import br.com.caelum.vraptor.serialization.SkipSerialization;
 @Entity(name = ScheduleInstance.TABLE)
 @Table(name = ScheduleInstance.TABLE)
 public class ScheduleInstance extends SimpleLogicalDeletableEntity{
+	public Long getLevelInstanceId() {
+		return levelInstanceId;
+	}
+
+	public void setLevelInstanceId(Long levelInstanceId) {
+		this.levelInstanceId = levelInstanceId;
+	}
+
 	public static final String TABLE = "fpdi_schedule_instance";
 	private static final long serialVersionUID = 1L;
 	
@@ -46,6 +54,9 @@ public class ScheduleInstance extends SimpleLogicalDeletableEntity{
 	@Column(nullable = true, length=255)
 	private String periodicity;
 	
+	/** O nível a que a linha pertence. Vazio nas linhas de documentos e nas de versões anteriores, que valem em todos os níveis. */
+	private Long levelInstanceId;
+
 	@SkipSerialization
 	@ManyToOne(targetEntity=Schedule.class, optional=false, fetch=FetchType.EAGER)
 	private Schedule schedule;

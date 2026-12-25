@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 
+import org.hibernate.criterion.Criterion;
 import org.apache.commons.mail.EmailException;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.company.CompanyDomain;
@@ -886,6 +887,63 @@ public class FieldsBS extends HibernateBusiness {
 		Criteria criteria = this.dao.newCriteria(ScheduleValues.class).add(Restrictions.eq("deleted", false))
 				.add(Restrictions.eq("scheduleStructure", structure));
 		return this.dao.findByCriteria(criteria, ScheduleValues.class);
+	}
+
+	/** As linhas do cronograma que aparecem neste nível. */
+	public List<ScheduleInstance> listScheduleInstance(Schedule schedule, StructureLevelInstance level) {
+		return this.dao.findByCriteria(this.dao.newCriteria(ScheduleInstance.class).add(Restrictions.eq("deleted", false))
+				.add(Restrictions.eq("schedule", schedule)).add(isOf(level)).addOrder(Order.asc("id")), ScheduleInstance.class);
+	}
+
+	/** As linhas da tabela que aparecem neste nível. */
+	public List<TableInstance> listTableInstance(TableFields table, StructureLevelInstance level) {
+		return this.dao.findByCriteria(this.dao.newCriteria(TableInstance.class).add(Restrictions.eq("deleted", false))
+				.add(Restrictions.eq("tableFields", table)).add(isOf(level)).addOrder(Order.asc("id")), TableInstance.class);
+	}
+
+	private static Criterion isOf(StructureLevelInstance level) {
+		return Restrictions.or(Restrictions.isNull("levelInstanceId"), Restrictions.eq("levelInstanceId", level.getId()));
+	}
+
+	/** Copia as linhas de cronogramas e tabelas que são só deste nível. As das versões anteriores já aparecem na cópia. */
+	public void duplicateRows(StructureLevelInstance level, StructureLevelInstance copy) {
+		for (ScheduleInstance row : this.dao.findByCriteria(this.dao.newCriteria(ScheduleInstance.class)
+				.add(Restrictions.eq("deleted", false)).add(Restrictions.eq("levelInstanceId", level.getId())), ScheduleInstance.class)) {
+			ScheduleInstance rowCopy = new ScheduleInstance();
+			rowCopy.setLevelInstanceId(copy.getId());
+			rowCopy.setSchedule(row.getSchedule());
+			rowCopy.setNumber(row.getNumber());
+			rowCopy.setDescription(row.getDescription());
+			rowCopy.setBegin(row.getBegin());
+			rowCopy.setEnd(row.getEnd());
+			rowCopy.setPeriodicity(row.getPeriodicity());
+			this.persist(rowCopy);
+			for (ScheduleValues value : this.lsitScheduleValues(row)) {
+				ScheduleValues valueCopy = new ScheduleValues();
+				valueCopy.setScheduleInstance(rowCopy);
+				valueCopy.setScheduleStructure(value.getScheduleStructure());
+				valueCopy.setValue(value.getValue());
+				valueCopy.setValueAsDate(value.getValueAsDate());
+				valueCopy.setValueAsNumber(value.getValueAsNumber());
+				this.persist(valueCopy);
+			}
+		}
+		for (TableInstance row : this.dao.findByCriteria(this.dao.newCriteria(TableInstance.class)
+				.add(Restrictions.eq("deleted", false)).add(Restrictions.eq("levelInstanceId", level.getId())), TableInstance.class)) {
+			TableInstance rowCopy = new TableInstance();
+			rowCopy.setLevelInstanceId(copy.getId());
+			rowCopy.setTableFields(row.getTableFields());
+			this.persist(rowCopy);
+			for (TableValues value : this.listTableValuesByInstance(row, false)) {
+				TableValues valueCopy = new TableValues();
+				valueCopy.setTableInstance(rowCopy);
+				valueCopy.setTableStructure(value.getTableStructure());
+				valueCopy.setValue(value.getValue());
+				valueCopy.setValueAsDate(value.getValueAsDate());
+				valueCopy.setValueAsNumber(value.getValueAsNumber());
+				this.persist(valueCopy);
+			}
+		}
 	}
 
 	/**

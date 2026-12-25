@@ -38,6 +38,7 @@ var ScheduleStore = Fluxbone.Store.extend({
 			data: JSON.stringify({
 				scheduleInstance: data.scheduleInstance,
 				scheduleId: data.scheduleId,
+				levelInstanceId: data.levelInstanceId,
 				beginDate: data.beginDate,
 				endDate: data.endDate
 			}),

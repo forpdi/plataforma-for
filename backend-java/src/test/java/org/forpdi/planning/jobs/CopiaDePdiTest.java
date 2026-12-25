@@ -10,6 +10,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.forpdi.planning.fields.table.TableValues;
+import org.forpdi.planning.fields.table.TableInstance;
+import org.forpdi.planning.fields.schedule.ScheduleValues;
+import org.forpdi.planning.fields.schedule.ScheduleInstance;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -278,5 +282,24 @@ public class CopiaDePdiTest {
 		Long pdi = copiar(true);
 		assertTrue(copiaDe(matriculas, pdi).getPlan().isArchived());
 		assertEquals(copiaDe(matriculas, pdi).getId() + " 50.0", composicao(copiaDe(agregado, pdi)).get(0));
+	}
+
+	@Test
+	public void asLinhasDoNivelVaoComACopia() {
+		ScheduleValues valor = massa.um(ScheduleValues.class);
+		valor.getScheduleInstance().setLevelInstanceId(matriculas.getId());
+		cenario.salvar(valor.getScheduleInstance());
+		TableValues daTabela = massa.um(TableValues.class);
+		daTabela.getTableInstance().setLevelInstanceId(evasao.getId());
+		cenario.salvar(daTabela.getTableInstance());
+		cenario.novaRequisicao();
+		Long pdi = copiar(true);
+		ScheduleInstance linha = (ScheduleInstance) cenario.dao().newCriteria(ScheduleInstance.class)
+				.add(Restrictions.eq("levelInstanceId", copiaDe(matriculas, pdi).getId())).uniqueResult();
+		assertEquals(valor.getScheduleInstance().getDescription(), linha.getDescription());
+		assertEquals(valor.getValue(), linha.getScheduleValues().get(0).getValue());
+		TableInstance copiada = (TableInstance) cenario.dao().newCriteria(TableInstance.class)
+				.add(Restrictions.eq("levelInstanceId", copiaDe(evasao, pdi).getId())).uniqueResult();
+		assertEquals(daTabela.getValue(), copiada.getTableValues().get(0).getValue());
 	}
 }

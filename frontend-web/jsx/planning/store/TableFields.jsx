@@ -37,7 +37,8 @@ var TableStore = Fluxbone.Store.extend({
 			contentType: 'application/json',
 			data: JSON.stringify({
 				tableInstance: data.tableInstance,
-				tableFieldsId: data.tableFieldsId
+				tableFieldsId: data.tableFieldsId,
+				levelInstanceId: data.levelInstanceId
 			}),
 			success(model) {
 				if (data.tableInstance.id)

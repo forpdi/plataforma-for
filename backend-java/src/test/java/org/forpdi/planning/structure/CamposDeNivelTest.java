@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import java.util.Collections;
 import java.util.stream.Collectors;
 
+import org.forpdi.planning.attribute.types.TableField;
+import org.forpdi.planning.attribute.types.ScheduleField;
 import org.forpdi.core.company.Company;
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.authz.AccessLevels;
@@ -95,7 +97,7 @@ public class CamposDeNivelTest {
 		linha.setDescription("Reunião");
 		linha.setScheduleValues(Collections.singletonList(valor));
 		String cronograma = "\"scheduleId\":" + coluna.getSchedule().getId();
-		Resposta salva = cenario.executar(FieldsController.class, "saveSchedule", linha, coluna.getSchedule().getId(), "01/02/2026", "02/02/2026");
+		Resposta salva = cenario.executar(FieldsController.class, "saveSchedule", linha, coluna.getSchedule().getId(), "01/02/2026", "02/02/2026", null);
 		assertContem(salva, cronograma, "\"deleted\":false", "\"scheduleStructure\":{");
 		cenario.novaRequisicao();
 		Long id = cenario.dao().findByCriteria(cenario.dao().newCriteria(ScheduleInstance.class), ScheduleInstance.class).get(0).getId();
@@ -104,6 +106,45 @@ public class CamposDeNivelTest {
 		TableInstance daTabela = massa.um(TableInstance.class);
 		assertContem(cenario.executar(FieldsController.class, "deleteTableInstance", daTabela.getId()),
 				"\"tableFieldsId\":" + daTabela.getTableFields().getId(), "\"deleted\":true");
+	}
+
+	/** Nas versões anteriores, as linhas apareciam em todos os níveis do tipo. As que já existem continuam assim. */
+	@Test
+	public void aLinhaNovaSoApareceNoNivelEmQueFoiCriada() {
+		Long[] niveis = { massa.um(StructureLevelInstance.class).getId(), cenario.salvar(massa.novo(StructureLevelInstance.class)).getId() };
+		Attribute[] campos = new Attribute[2];
+		for (int i = 0; i < 2; i++) {
+			campos[i] = massa.novo(Attribute.class);
+			campos[i].setType((i == 0 ? ScheduleField.class : TableField.class).getCanonicalName());
+			cenario.salvar(campos[i]);
+		}
+		massa.com("Schedule.attributeId", campos[0].getId()).com("TableFields.attributeId", campos[1].getId());
+		ScheduleInstance cronogramaAntigo = massa.um(ScheduleInstance.class);
+		TableInstance tabelaAntiga = massa.um(TableInstance.class);
+		ScheduleInstance linha = new ScheduleInstance();
+		linha.setDescription("Só do primeiro");
+		linha.setScheduleValues(Collections.emptyList());
+		TableInstance daTabela = new TableInstance();
+		daTabela.setTableValues(Collections.emptyList());
+		assertTrue(cenario.executar(FieldsController.class, "saveSchedule", linha, cronogramaAntigo.getSchedule().getId(), "01/02/2026", "02/02/2026", niveis[0]).sucesso());
+		assertTrue(cenario.executar(FieldsController.class, "saveTableFields", daTabela, tabelaAntiga.getTableFields().getId(), niveis[0]).sucesso());
+		cenario.novaRequisicao();
+		StructureBS bs = cenario.executarBS(StructureBS.class);
+		for (int i = 0; i < 2; i++) { // na mesma requisição, um nível não pode mudar o que o outro mostra
+			StructureLevelInstance nivel = bs.retrieveLevelInstance(niveis[i]);
+			for (Attribute campo : bs.setAttributesInstances(nivel, bs.retrieveLevelAttributes(nivel.getLevel()))) {
+				if (campo.getSchedule() != null) {
+					assertEquals("Cronograma, nível " + i, 2 - i, campo.getSchedule().getScheduleInstances().size());
+				} else if (campo.getTableFields() != null) {
+					assertEquals("Tabela, nível " + i, 2 - i, campo.getTableFields().getTableInstances().size());
+				}
+			}
+		}
+		cenario.novaRequisicao();
+		StructureLevelInstance excluido = cenario.dao().exists(niveis[1], StructureLevelInstance.class);
+		excluido.setDeleted(true);
+		cenario.salvar(excluido);
+		assertEquals(400, cenario.executar(FieldsController.class, "saveTableFields", daTabela, tabelaAntiga.getTableFields().getId(), niveis[1]).status());
 	}
 
 	private static void assertContem(Resposta resposta, String... textos) {

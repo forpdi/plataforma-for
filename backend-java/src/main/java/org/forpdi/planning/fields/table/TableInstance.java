@@ -29,6 +29,9 @@ public class TableInstance extends SimpleLogicalDeletableEntity{
 	@Column(nullable = false)
 	private Date creation = new Date();
 	
+	/** O nível a que a linha pertence. Vazio nas linhas de documentos e nas de versões anteriores, que valem em todos os níveis. */
+	private Long levelInstanceId;
+
 	@SkipSerialization
 	@ManyToOne(targetEntity=TableFields.class, optional=false, fetch=FetchType.EAGER)
 	private TableFields tableFields;
@@ -42,6 +45,14 @@ public class TableInstance extends SimpleLogicalDeletableEntity{
 	
 	@Transient
 	private Long exportTableFieldsId;
+
+	public Long getLevelInstanceId() {
+		return levelInstanceId;
+	}
+
+	public void setLevelInstanceId(Long levelInstanceId) {
+		this.levelInstanceId = levelInstanceId;
+	}
 
 	public Date getCreation() {
 		return creation;

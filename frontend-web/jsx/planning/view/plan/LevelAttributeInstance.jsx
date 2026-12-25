@@ -415,6 +415,7 @@ export default React.createClass({
 					scheduleValues: scheduleInstance.scheduleValues
 				},
 				scheduleId: scheduleInstance.scheduleId,
+				levelInstanceId: this.props.params.levelInstanceId,
 				beginDate: scheduleInstance.begin,
 				endDate: scheduleInstance.end
 			},
@@ -432,7 +433,8 @@ export default React.createClass({
 					id: tableInstance.id,
 					tableValues: tableInstance.tableValues
 				},
-				tableFieldsId: tableInstance.tableFieldsId
+				tableFieldsId: tableInstance.tableFieldsId,
+				levelInstanceId: this.props.params.levelInstanceId
 			},
 			opts: {
 				wait: true

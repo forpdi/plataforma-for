@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -386,7 +387,9 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		}
 		
 		//Exportando os instâncias de cronogramas
-		final List<ScheduleInstance> scheduleInstances = this.fieldsBS.listAllScheduleInstancesBySchedules(schedules);
+		final Set<Long> levelIds = structureLevelInstances.stream().map(level -> level.getId()).collect(Collectors.toSet());
+		final List<ScheduleInstance> scheduleInstances = new ArrayList<>(this.fieldsBS.listAllScheduleInstancesBySchedules(schedules));
+		scheduleInstances.removeIf(row -> isOfAnotherLevel(row.getLevelInstanceId(), levelIds));
 		if(!GeneralUtils.isEmpty(scheduleInstances)) {
 			for (final ScheduleInstance scheduleInstance : scheduleInstances) {
 				scheduleInstance.setExportScheduleId(scheduleInstance.getSchedule().getId());
@@ -408,7 +411,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		}
 
 		//Exportando os valores de cronogramas
-		if (!GeneralUtils.isEmpty(scheduleInstances) || !GeneralUtils.isEmpty(scheduleStructures)) {
+		if (!GeneralUtils.isEmpty(scheduleInstances) && !GeneralUtils.isEmpty(scheduleStructures)) {
 			final List<ScheduleValues> scheduleValues = this.fieldsBS.listAllScheduleValuesByInstancesAndStructures(scheduleInstances, scheduleStructures);
 			if(!GeneralUtils.isEmpty(scheduleValues)) {
 				for (final ScheduleValues scheduleValue : scheduleValues) {
@@ -437,7 +440,8 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		}
 		
 		//Exportando os instâncias de tabelas
-		final List<TableInstance> tableInstances = this.fieldsBS.listAllTableInstancesByTableFields(tableFields);
+		final List<TableInstance> tableInstances = new ArrayList<>(this.fieldsBS.listAllTableInstancesByTableFields(tableFields));
+		tableInstances.removeIf(row -> isOfAnotherLevel(row.getLevelInstanceId(), levelIds));
 		if(!GeneralUtils.isEmpty(tableInstances)) {
 			for (final TableInstance tableInstance : tableInstances) {
 				tableInstance.setExportTableFieldsId(tableInstance.getTableFields().getId());
@@ -460,7 +464,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 		}
 		
 		//Exportando os valores de tabelas
-		if (!GeneralUtils.isEmpty(tableInstances) || !GeneralUtils.isEmpty(tableStructures)) {
+		if (!GeneralUtils.isEmpty(tableInstances) && !GeneralUtils.isEmpty(tableStructures)) {
 			final List<TableValues> tableValues = this.fieldsBS.listAllTableValuesByInstancesAndStructures(tableInstances, tableStructures);
 			if(!GeneralUtils.isEmpty(tableValues)) {
 				for (final TableValues tableValue : tableValues) {
@@ -837,6 +841,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					final Long oldId = scheduleInstance.getId();
 					scheduleInstance.setId(null);
 					scheduleInstance.setSchedule(schedules.get(scheduleInstance.getExportScheduleId()));
+					scheduleInstance.setLevelInstanceId(copyOf(scheduleInstance.getLevelInstanceId(), structureLevelInstances));
 					session.persist(scheduleInstance);
 					scheduleInstances.put(oldId, scheduleInstance);
 				});
@@ -897,6 +902,7 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 					final Long oldId = tableInstance.getId();
 					tableInstance.setId(null);
 					tableInstance.setTableFields(tableFields.get(tableInstance.getExportTableFieldsId()));
+					tableInstance.setLevelInstanceId(copyOf(tableInstance.getLevelInstanceId(), structureLevelInstances));
 					session.persist(tableInstance);
 					tableInstances.put(oldId, tableInstance);
 				});
@@ -1007,6 +1013,15 @@ public class BackupAndRestoreHelper extends HibernateBusiness {
 	/** Os registros importados só podem apontar para quem participa da instituição de destino. */
 	private static boolean isId(String value) {
 		return value != null && value.matches("\\d{1,18}");
+	}
+
+	/** As linhas de versões anteriores não têm nível e valem em todos. */
+	private static boolean isOfAnotherLevel(Long levelId, Set<Long> exported) {
+		return levelId != null && !exported.contains(levelId);
+	}
+
+	private static Long copyOf(Long levelId, Map<Long, StructureLevelInstance> levels) {
+		return levels.containsKey(levelId) ? levels.get(levelId).getId() : null;
 	}
 
 	private static boolean isResponsible(String type) {
