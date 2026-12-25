@@ -58,6 +58,8 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	prepara
 	inicia || erro "não iniciou"
 	confere "Conceição" "traz os dados com os acentos"
+	! docker top $NOME | grep -q /opt/mysql57 || erro "o MySQL 5.7 continua aberto, com a cópia dos dados no disco"
+	ok "encerra o MySQL 5.7"
 	docker exec $NOME sh -c 'mysql -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --default-character-set=utf8mb4 -e "UPDATE plataformafor.fpdi_user SET name = \"≥ 1\""' 2> /dev/null
 	docker restart $NOME > /dev/null
 	espera || erro "não reiniciou"

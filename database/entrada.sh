@@ -81,6 +81,7 @@ exporta57() {
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
 	chown -R mysql:mysql "$COPIA"
+	rm -f $SOCKET57 $SOCKET57.lock # sobram se o contêiner foi interrompido
 	mysql57 mysqld --datadir="$COPIA" --socket=$SOCKET57 --pid-file=/tmp/mysql57.pid --lc-messages-dir=/opt/mysql57/share \
 		--character-sets-dir=/opt/mysql57/share/charsets --skip-grant-tables --skip-networking --secure-file-priv=NULL \
 		--log-error=/tmp/mysql57.log &
@@ -107,7 +108,7 @@ exporta57() {
 		: "${MYSQL_ROOT_PASSWORD:=$SENHA_PUBLICADA}"
 	fi
 
-	kill $pid
+	mysqladmin --no-defaults --socket=$SOCKET57 shutdown
 	wait $pid || true
 	rm -rf "$COPIA"
 }
