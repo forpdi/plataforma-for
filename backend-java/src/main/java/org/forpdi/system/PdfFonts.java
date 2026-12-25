@@ -8,6 +8,7 @@ import com.itextpdf.text.DocumentException;
 import com.itextpdf.text.Font;
 import com.itextpdf.text.FontProvider;
 import com.itextpdf.text.pdf.BaseFont;
+import com.itextpdf.text.pdf.FullTextFont;
 
 /**
  * As fontes dos PDFs. A Liberation Serif tem as mesmas medidas da Times, que não tem símbolos como ≥ e →: o iText os
@@ -58,7 +59,7 @@ final class PdfFonts {
 	private static BaseFont load(String style) {
 		String name = "LiberationSerif-" + style + ".ttf";
 		try (InputStream input = PdfFonts.class.getResourceAsStream("/fonts/" + name)) {
-			return BaseFont.createFont(name, BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, input.readAllBytes(), null);
+			return new FullTextFont(name, input.readAllBytes());
 		} catch (IOException | DocumentException ex) {
 			throw new IllegalStateException("A fonte " + name + " não pôde ser lida.", ex);
 		}

@@ -344,13 +344,13 @@ public class PDFgenerateTest {
 		Company a = cenario.instituicao("A");
 		User chefe = cenario.membro("chefe@a.edu.br", a, AccessLevels.COMPANY_ADMIN);
 		Massa massa = new Massa(cenario, a, chefe).com("FieldItem.isText", true).com("FieldItem.name", "Média ≥ 7 → aprovação")
-				.com("FieldItem.description", "<p>Σ notas ≤ <strong>10 ≠ 0</strong></p>");
+				.com("FieldItem.description", "<p>Σ notas ≤ <strong>10 ≠ 0</strong> ✓ fim</p>");
 		massa.um(FieldItem.class);
 		cenario.em(cenario.dominio(a, "a.edu.br")).como(chefe);
 		Long item = massa.um(Item.class).getId();
 		String texto = texto(cenario.executarBS(PDFgenerate.class).exportPolicyReport(massa.um(Policy.class).getId(), "Política ≥ 1",
 				"Chefe", item.toString(), ""));
-		for (String trecho : new String[] { "Política ≥ 1", "Média ≥ 7 → aprovação", "Σ notas ≤ 10 ≠ 0" }) {
+		for (String trecho : new String[] { "Política ≥ 1", "Média ≥ 7 → aprovação", "Σ notas ≤ 10 ≠ 0", "0 ✓ fim" }) {
 			assertTrue(trecho + " em " + texto, texto.contains(trecho));
 		}
 	}
