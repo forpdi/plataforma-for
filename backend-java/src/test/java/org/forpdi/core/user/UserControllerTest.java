@@ -752,10 +752,20 @@ public class UserControllerTest {
 		cenario.em(cenario.dominio(cenario.instituicao("Outra"), "outra.edu.br")).anonimo();
 		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		cenario.em(dominioA);
+		bloquear(nova, true);
+		assertTrue("Bloqueada", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
+		bloquear(nova, false);
 		assertTrue(cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("Enviamos um novo link"));
 		Mockito.verify(fila, Mockito.times(1)).add(Mockito.any());
 		String resumo = ler(nova).getInviteToken();
 		assertTrue("Já trocado", cenario.executar(CONTROLLER, "canRegister", "codigo-da-versao-antiga").corpo().contains("inválida"));
 		assertTrue("O resumo guardado não serve de código", cenario.executar(CONTROLLER, "canRegister", resumo).corpo().contains("inválida"));
+	}
+
+	private void bloquear(User pessoa, boolean bloqueada) {
+		CompanyUser vinculo = (CompanyUser) cenario.dao().newCriteria(CompanyUser.class).add(Restrictions.eq("user", pessoa)).uniqueResult();
+		vinculo.setBlocked(bloqueada);
+		cenario.dao().persist(vinculo);
+		cenario.novaRequisicao();
 	}
 }

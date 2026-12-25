@@ -94,6 +94,9 @@
 			<plugin>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
+				<configuration>
+					<environmentVariables><TESTE_PREENCHIDA>do ambiente</TESTE_PREENCHIDA><TESTE_VAZIA></TESTE_VAZIA></environmentVariables>
+				</configuration>
 			</plugin>
 			<plugin>
 				<artifactId>maven-resources-plugin</artifactId>
