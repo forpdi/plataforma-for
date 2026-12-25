@@ -240,6 +240,15 @@ public class PdfImagesTest {
 		}
 	}
 
+	@Test(timeout = 30000)
+	public void umSiteQueNaoRespondeNaoGastaOPrazoDosOutros() throws Exception {
+		try (java.net.ServerSocket mudo = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+			ExternalImages imagens = semRestricaoDeEndereco(java.time.Duration.ofSeconds(10));
+			assertNull(imagens.fetch("http://" + mudo.getInetAddress().getHostAddress() + ":" + mudo.getLocalPort() + "/a.png", false));
+			assertNotNull(imagens.fetch(endereco, false));
+		}
+	}
+
 	private static void conferirPrazo(String comeco) throws Exception {
 		try (java.net.ServerSocket lento = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
 			Thread servidorLento = new Thread(() -> {

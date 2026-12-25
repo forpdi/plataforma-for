@@ -37,6 +37,8 @@ public class ExternalImages {
 	private static final int MAX_TOTAL = 4 * MAX_BYTES;
 	private static final int MAX_IMAGES = 30;
 	private static final int MAX_REDIRECTS = 3;
+	/** Quantas podem não responder sem gastar o prazo das outras. */
+	private static final int IMAGES_WITHOUT_ANSWER = 5;
 	private static final HttpClient CLIENT = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
 			.version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
 	private final Duration maxTime;
@@ -100,7 +102,7 @@ public class ExternalImages {
 		int limit = Math.min(MAX_BYTES, MAX_TOTAL - this.total);
 		CompletableFuture<HttpResponse<byte[]>> response = CLIENT.sendAsync(request, info -> new LimitedBody(limit));
 		try {
-			return response.get(this.deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+			return response.get(Math.min(this.deadline - System.nanoTime(), this.maxTime.toNanos() / IMAGES_WITHOUT_ANSWER), TimeUnit.NANOSECONDS);
 		} catch (TimeoutException ex) {
 			throw new IOException("tempo esgotado", ex);
 		} catch (ExecutionException ex) {
