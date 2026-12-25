@@ -49,7 +49,7 @@ O [vídeo dos primeiros passos](https://youtu.be/4INjIqucYRo) mostra as configur
 - Dê ao proxy um tempo de resposta de 15 minutos. Importar ou copiar planos grandes demora, e um tempo menor mostra erro em uma operação que termina: quem a repete duplica os planos.
 - Não deixe a porta 80 do sistema acessível sem passar pelo proxy. Se ele estiver na mesma máquina, defina `HTTP_BIND=127.0.0.1:8088`, ou outra porta livre que não seja a 8009 nem a 8080, que o sistema já usa; se estiver em outra, libere a porta no firewall só para ele.
 - Preencha no `.env` os dados do servidor de e-mail (`SMTP_*`). Sem ele não funcionam os convites, a recuperação de senha nem o primeiro acesso de quem já tem conta em outra instituição.
-- Nunca publique as portas do banco nem do WildFly. As 8009 e 8080 só atendem a própria máquina, para quem usa um Apache instalado nela.
+- Nunca publique as portas do banco nem do WildFly. As 8009 e 8080 só atendem a própria máquina, para quem usa um Apache instalado nela. Se ele se conecta por AJP, você pode exigir uma senha dele com `AJP_SECRET`, no `.env`, e `secret=`, no `ProxyPass`.
 - Faça backup do banco com `docker compose exec -T forpdi-database sh -c 'mysqldump -h127.0.0.1 -uforpdi -p"$(cat /var/lib/forpdi-segredos/banco)" --single-transaction --no-tablespaces plataformafor' > banco.sql` e dos volumes `arquivos` e `imagens`. Se você deu ao sistema os seus próprios volumes ou pastas, os arquivos ficam neles.
 - As imagens são fixadas por digest e não se atualizam sozinhas. Acompanhe as correções de segurança e troque os digests nos `Dockerfile` e no `docker-compose.yml`. Os verificadores de dependências não apontam todas: confira também os avisos da Oracle (MySQL e Connector/J), do WildFly e do Apache.
 
@@ -88,6 +88,7 @@ As configurações são lidas, nesta ordem, da variável de ambiente, da proprie
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL`, `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL` | Envio de e-mails. `SMTP_TLS` e `SMTP_SSL` exigem a conexão cifrada e o certificado do servidor. Se ele estiver na rede interna, o certificado pode ter outro nome. Com `SMTP_TLS`, um servidor interno que nunca ofereceu a conexão cifrada continua recebendo sem ela, com um aviso no log. Um que já a usou com esta versão deixa de receber se parar de oferecê-la: se a mudança for esperada, use `SMTP_TLS=false` |
 | `STORE_FILES`, `STORE_PDFS` | Pastas dos anexos e dos PDFs temporários. O usuário do WildFly precisa poder gravar nelas, e o Apache não deve servi-las |
 | `SESSION_COOKIE_SECURE` | `true` só aceita o login por HTTPS. Sem ela, os cookies exigem HTTPS apenas de quem acessa por HTTPS |
+| `AJP_SECRET` | Opcional, para quem liga o Apache por AJP: a senha que ele precisa informar, como em `ProxyPass ajp://localhost:8009/plataforma-for secret=a-senha`. Sem ela, o AJP aceita quem chegar à porta 8009 |
 
 As imagens enviadas ficam em `/var/www/html/forpdi/upload` (`web.xml`), que o Apache publica em `/upload`.
 

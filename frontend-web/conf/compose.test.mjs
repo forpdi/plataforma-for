@@ -25,6 +25,11 @@ test("o banco não tem porta publicada, e o WildFly só atende a própria máqui
 	assert.deepEqual(portas, ["127.0.0.1:8009:8009", "127.0.0.1:8080:8080"]);
 });
 
+/** O ConfiguracaoDoWildflyTest confere o uso dela no servidor. */
+test("a senha do AJP chega ao WildFly e é opcional", { skip }, () => {
+	assert.match(servico("forpdi-backend"), /^      AJP_SECRET: \$\{AJP_SECRET:-\}$/m);
+});
+
 /** Quem atualiza só troca o código: nada pode depender de um .env, e os volumes antigos não podem ser encobertos. */
 test("o sistema sobe sem configuração, com os volumes e a porta das versões anteriores", { skip }, () => {
 	const compose = readFileSync(COMPOSE, "utf8");

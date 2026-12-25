@@ -5,6 +5,8 @@ embed-server --server-config=standalone.xml --std-out=echo
 /subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=proxy-address-forwarding, value=true)
 # O README das versões anteriores mandava ligar o Apache por AJP, sem segredo: exigir um derrubaria essas instalações.
 /system-property=io.undertow.ajp.REQUIRE_AJP_SECRET:add(value=false)
+# Quem definir AJP_SECRET passa a exigir que o Apache a informe.
+/system-property=io.undertow.ajp.AJP_SECRET:add(value="${env.AJP_SECRET:}")
 /socket-binding-group=standard-sockets/socket-binding=ajp:add(port=8009)
 /subsystem=undertow/server=default-server/ajp-listener=ajp:add(socket-binding=ajp)
 
