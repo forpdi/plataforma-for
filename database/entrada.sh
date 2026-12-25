@@ -233,4 +233,8 @@ SQL
 chown mysql:mysql $USUARIO
 [ ! -e $PRONTO ] || set -- "$@" --init-file=$USUARIO # em um banco novo, quem o executa é o dados-anteriores.sh
 
+if [ ! -e $PRONTO ] && [ -n "$(guardado)" ]; then
+	aviso "Se a leitura do banco antigo falhar, ela recomeça sozinha.$(como_desistir)"
+fi
+
 exec docker-entrypoint.sh "$@" --datadir="$DADOS"

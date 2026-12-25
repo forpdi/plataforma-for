@@ -121,6 +121,7 @@ no57 "UPDATE fpdi_user SET name = 'Outra volta';"
 roda usar-banco-antigo --rm > /dev/null
 interrompe "ao guardar o banco atual"
 interrompe "ao ler o antigo"
+docker logs $NOME 2>&1 | grep "recomeça sozinha.*manter-banco-atual" > /dev/null || erro "não disse como desistir da leitura"
 roda usar-banco-antigo --rm > /dev/null
 interrompe "ao ler o antigo de novo"
 roda manter-banco-atual --rm > /dev/null
