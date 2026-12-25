@@ -249,6 +249,23 @@ public class PdfImagesTest {
 		}
 	}
 
+	@Test(timeout = 30000)
+	public void umaImagemQueDemoraAChegarPodeUsarORestoDoPrazo() throws Exception {
+		servidor.createContext("/lenta", troca -> {
+			troca.sendResponseHeaders(200, 2);
+			troca.getResponseBody().write(1);
+			troca.getResponseBody().flush();
+			try {
+				Thread.sleep(3000);
+			} catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
+			}
+			troca.getResponseBody().write(2);
+			troca.close();
+		});
+		assertArrayEquals(new byte[] { 1, 2 }, semRestricaoDeEndereco(java.time.Duration.ofSeconds(10)).fetch(endereco.replace("x.png", "lenta"), false));
+	}
+
 	private static void conferirPrazo(String comeco) throws Exception {
 		try (java.net.ServerSocket lento = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
 			Thread servidorLento = new Thread(() -> {

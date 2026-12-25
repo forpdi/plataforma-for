@@ -37,8 +37,8 @@ public class ExternalImages {
 	private static final int MAX_TOTAL = 4 * MAX_BYTES;
 	private static final int MAX_IMAGES = 30;
 	private static final int MAX_REDIRECTS = 3;
-	/** Quantas podem não responder sem gastar o prazo das outras. */
-	private static final int IMAGES_WITHOUT_ANSWER = 5;
+	/** Que parte do prazo cada site tem para começar a responder, para que um parado não gaste o dos outros. */
+	private static final int ANSWER_SHARE = 5;
 	private static final HttpClient CLIENT = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
 			.version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
 	private final Duration maxTime;
@@ -100,9 +100,14 @@ public class ExternalImages {
 	/** Só o cancelamento encerra a leitura de quem responde aos poucos: os limites de cada leitura seriam renovados. */
 	private HttpResponse<byte[]> send(HttpRequest request) throws IOException, InterruptedException {
 		int limit = Math.min(MAX_BYTES, MAX_TOTAL - this.total);
-		CompletableFuture<HttpResponse<byte[]>> response = CLIENT.sendAsync(request, info -> new LimitedBody(limit));
+		CompletableFuture<Void> answered = new CompletableFuture<>();
+		CompletableFuture<HttpResponse<byte[]>> response = CLIENT.sendAsync(request, info -> {
+			answered.complete(null);
+			return new LimitedBody(limit);
+		});
 		try {
-			return response.get(Math.min(this.deadline - System.nanoTime(), this.maxTime.toNanos() / IMAGES_WITHOUT_ANSWER), TimeUnit.NANOSECONDS);
+			CompletableFuture.anyOf(answered, response).get(Math.min(this.remaining(), this.maxTime.toNanos() / ANSWER_SHARE), TimeUnit.NANOSECONDS);
+			return response.get(this.remaining(), TimeUnit.NANOSECONDS);
 		} catch (TimeoutException ex) {
 			throw new IOException("tempo esgotado", ex);
 		} catch (ExecutionException ex) {
@@ -110,6 +115,10 @@ public class ExternalImages {
 		} finally {
 			response.cancel(true);
 		}
+	}
+
+	private long remaining() {
+		return this.deadline - System.nanoTime();
 	}
 
 	/** Guarda a resposta até o limite de tamanho. */
