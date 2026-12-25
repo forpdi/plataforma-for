@@ -63,7 +63,8 @@ export default React.createClass({
 
 		CompanyDomainStore.on("fail", (msg) => {
 			me.setState({
-				error: msg
+				error: msg,
+				loading: false
 			});
 		}, this);
 
@@ -161,6 +162,15 @@ export default React.createClass({
 						{Messages.getEditable("label.addDomain","fpdi-nav-label")}
 					</Link>
 				</ul>
+				{
+					this.state.error &&
+					<div className="alert alert-danger animated fadeIn" role="alert">
+						<button type="button" className="close" aria-label="Fechar Alerta" onClick={this.closeAlert}>
+							<span aria-hidden="true">&times;</span>
+						</button>
+						{this.state.error}
+					</div>
+				}
 				{this.state.loading ? <LoadingGauge /> : this.renderRecords()}
 			</div>
 		);

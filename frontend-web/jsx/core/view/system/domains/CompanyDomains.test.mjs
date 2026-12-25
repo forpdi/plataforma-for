@@ -21,6 +21,8 @@ test("uma falha ao listar ou excluir domínios não passa por exclusão", async 
 	const tela = await abrir("jsx/core/view/system/domains/CompanyDomains.jsx", {}, ["CompanyDomain", "Fluxbone"]);
 	pedidos[0].error(queda());
 	assert.deepEqual([pedidos.length, tela.sucessos], [1, []], "sem listar de novo, sem parar");
+	assert.ok(tela.elemento.querySelector("[role=alert]").textContent, "o motivo aparece");
+	assert.equal(tela.instancia.state.loading, false);
 	tela.instancia.deleteRecord({ id: 3, host: "a.edu.br" });
 	pedidos[1].error(queda());
 	assert.deepEqual([pedidos.length, tela.sucessos], [2, []]);
