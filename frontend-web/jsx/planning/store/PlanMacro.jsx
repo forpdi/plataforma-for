@@ -131,7 +131,7 @@ var PlanMacroStore = Fluxbone.Store.extend({
 				me.trigger("planmacrocreated", model);
 			},
 			error(opts, status, errorMsg) {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], opts);
 			}
 		});
 	},
@@ -198,7 +198,7 @@ var PlanMacroStore = Fluxbone.Store.extend({
 				me.trigger("recalculation-scheduled", model);
 			},
 			error(opts, response, errorMsg) {
-				me.handleRequestErrors([], response);
+				me.handleRequestErrors([], opts);
 			}
 		});
 	},

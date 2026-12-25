@@ -86,3 +86,19 @@ test("reenviar um convite só avisa o que o servidor respondeu", async () => {
 	reenviar().success({ success: true });
 	assert.deepEqual(tela.sucessos, ["label.success.invitionUserAgain"]);
 });
+
+test("a recusa ao criar um PDI avisa e libera o botão", async () => {
+	const pedidos = servidor();
+	const tela = await abrir("jsx/planning/view/plan/PlanMacroEdit.jsx", { params: {} }, ["PlanMacro", "Fluxbone", "Form"]);
+	const { default: store } = tela.modulo("jsx/planning/store/PlanMacro.jsx");
+	const recusar = () => pedidos.at(-1).error({ status: 400, responseText: '{"message":"Data inválida."}' }, "error", "Bad Request");
+	const botao = tela.elemento.querySelector("[type=submit]");
+	botao.disabled = true;
+	store.newPlan({});
+	recusar();
+	assert.equal(botao.disabled, false);
+	assert.equal(document.body.textContent.split("Data inválida.").length - 1, 1);
+	store.scheduleRecalculation(1);
+	recusar();
+	assert.equal(document.body.textContent.split("Data inválida.").length - 1, 2);
+});
