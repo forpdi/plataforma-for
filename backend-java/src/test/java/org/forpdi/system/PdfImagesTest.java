@@ -221,4 +221,67 @@ public class PdfImagesTest {
 		assertEquals(0, acessos.get());
 		assertArrayEquals(png, imagens.fetch(endereco, false));
 	}
+
+	private static ExternalImages semRestricaoDeEndereco(java.time.Duration prazo) {
+		return new ExternalImages(prazo) {
+			@Override
+			boolean accepts(java.net.URI address, boolean isLogo) {
+				return true;
+			}
+		};
+	}
+
+	/** Cada byte renovava o limite da leitura. */
+	@Test(timeout = 15000)
+	public void umaRespostaAosPoucosNaoPrendeAExportacao() throws Exception {
+		try (java.net.ServerSocket lento = new java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+			Thread servidorLento = new Thread(() -> {
+				try (java.net.Socket conexao = lento.accept()) {
+					for (int i = 0; i < 200; i++) {
+						conexao.getOutputStream().write(i == 0 ? "HTTP/1.1 200 OK\r\nX: ".getBytes() : "a".getBytes());
+						conexao.getOutputStream().flush();
+						Thread.sleep(200);
+					}
+				} catch (IOException | InterruptedException ex) {
+					return; // a conexão foi fechada no prazo
+				}
+			});
+			servidorLento.setDaemon(true);
+			servidorLento.start();
+			long inicio = System.nanoTime();
+			assertNull(semRestricaoDeEndereco(java.time.Duration.ofSeconds(2)).fetch("http://" + lento.getInetAddress().getHostAddress() + ":"
+					+ lento.getLocalPort() + "/a.png", false));
+			long segundos = (System.nanoTime() - inicio) / 1_000_000_000;
+			assertTrue(segundos + " s", segundos < 6);
+		}
+	}
+
+	@Test
+	public void aQuantidadeEOTamanhoDasImagensTemLimite() throws Exception {
+		servidor.createContext("/grande", troca -> {
+			acessos.incrementAndGet();
+			int tamanho = Integer.parseInt(troca.getRequestURI().getQuery().split("-")[0]) * 1024 * 1024;
+			troca.sendResponseHeaders(200, tamanho);
+			try {
+				troca.getResponseBody().write(new byte[tamanho]);
+			} catch (IOException ex) {
+				return; // quem pediu desistiu no limite
+			} finally {
+				troca.close();
+			}
+		});
+		String grande = endereco.replace("x.png", "grande?");
+		ExternalImages imagens = semRestricaoDeEndereco(java.time.Duration.ofSeconds(30));
+		assertNull("Maior que 5 MB", imagens.fetch(grande + "6", false));
+		imagens = semRestricaoDeEndereco(java.time.Duration.ofSeconds(30));
+		for (int i = 1; i <= 6; i++) {
+			assertEquals("Imagem " + i + " de 4 MB, com 20 no total", i <= 5, imagens.fetch(grande + "4-" + i, false) != null);
+		}
+		imagens = semRestricaoDeEndereco(java.time.Duration.ofSeconds(30));
+		acessos.set(0);
+		for (int i = 0; i < 40; i++) {
+			imagens.fetch(endereco + "?" + i, false);
+		}
+		assertEquals(30, acessos.get());
+	}
 }

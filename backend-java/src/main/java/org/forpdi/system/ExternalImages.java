@@ -23,12 +23,22 @@ public class ExternalImages {
 
 	private static final Logger LOG = Logger.getLogger(ExternalImages.class);
 	private static final int MAX_BYTES = 5 * 1024 * 1024;
+	private static final int MAX_TOTAL = 4 * MAX_BYTES;
 	private static final int MAX_IMAGES = 30;
 	private static final int MAX_REDIRECTS = 3;
-	private static final Duration MAX_TIME = Duration.ofSeconds(30);
+	private final Duration maxTime;
 
 	private final Map<String, byte[]> found = new HashMap<>();
 	private long deadline;
+	private int total;
+
+	public ExternalImages() {
+		this(Duration.ofSeconds(30));
+	}
+
+	ExternalImages(Duration maxTime) {
+		this.maxTime = maxTime;
+	}
 
 	/** @return o conteúdo, ou null se o endereço não for aceito ou não responder a tempo */
 	public byte[] fetch(String address, boolean isLogo) {
@@ -36,7 +46,7 @@ public class ExternalImages {
 			return null;
 		}
 		if (this.deadline == 0) {
-			this.deadline = System.nanoTime() + MAX_TIME.toNanos();
+			this.deadline = System.nanoTime() + this.maxTime.toNanos();
 		}
 		String key = isLogo + address;
 		if (!this.found.containsKey(key) && this.found.size() < MAX_IMAGES) {
@@ -59,6 +69,7 @@ public class ExternalImages {
 		connection.setInstanceFollowRedirects(false); // cada endereço precisa ser conferido
 		connection.setConnectTimeout(this.remaining());
 		connection.setReadTimeout(this.remaining());
+		Thread limit = this.closeAtDeadline(connection);
 		try {
 			int status = connection.getResponseCode();
 			if (status >= 300 && status < 400 && connection.getHeaderField("Location") != null) {
@@ -74,6 +85,7 @@ public class ExternalImages {
 				return this.read(connection, input);
 			}
 		} finally {
+			limit.interrupt();
 			connection.disconnect();
 		}
 	}
@@ -83,12 +95,29 @@ public class ExternalImages {
 		byte[] block = new byte[8192];
 		for (int size = input.read(block); size >= 0; size = input.read(block)) {
 			content.write(block, 0, size);
-			if (content.size() > MAX_BYTES) {
-				throw new IOException("imagem grande demais");
+			this.total += size;
+			if (content.size() > MAX_BYTES || this.total > MAX_TOTAL) {
+				throw new IOException("imagens grandes demais");
 			}
 			connection.setReadTimeout(this.remaining());
 		}
 		return content.toByteArray();
+	}
+
+	/** Quem responde aos poucos renovaria o limite de cada leitura e prenderia a exportação. */
+	private Thread closeAtDeadline(HttpURLConnection connection) {
+		long nanos = this.deadline - System.nanoTime();
+		Thread limit = new Thread(() -> {
+			try {
+				Thread.sleep(Duration.ofNanos(nanos).toMillis());
+				connection.disconnect();
+			} catch (InterruptedException ex) {
+				Thread.currentThread().interrupt(); // a resposta terminou antes
+			}
+		}, "pdf-image-limit");
+		limit.setDaemon(true);
+		limit.start();
+		return limit;
 	}
 
 	private int remaining() throws IOException {
