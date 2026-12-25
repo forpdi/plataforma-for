@@ -27,7 +27,8 @@ import org.jboss.logging.Logger;
  * <li>recusa alterações disparadas por páginas de outros sites (CSRF);</li>
  * <li>envia os cabeçalhos de segurança;</li>
  * <li>descarta os cabeçalhos de CORS que a biblioteca base envia liberando
- * qualquer origem: a interface é servida no mesmo endereço da API.</li>
+ * qualquer origem: a interface é servida no mesmo endereço da API;</li>
+ * <li>impede que um valor quebre os cabeçalhos da resposta.</li>
  * </ul>
  */
 public class SecurityFilter implements Filter {
@@ -40,6 +41,7 @@ public class SecurityFilter implements Filter {
 	private static final Set<String> BODY_TYPES = new HashSet<>(Arrays.asList("application/json", "json",
 			"multipart/form-data", "application/x-www-form-urlencoded"));
 
+	private static final int MAX_HEADER = 4096;
 	private static final int MAX_PAGE = 1000000;
 	/** A interface pede no máximo 500 itens por página. */
 	private static final int MAX_PAGE_SIZE = 500;
@@ -90,7 +92,7 @@ public class SecurityFilter implements Filter {
 			response.sendError(HttpServletResponse.SC_BAD_REQUEST);
 			return;
 		}
-		chain.doFilter(request, new WithoutCors(response));
+		chain.doFilter(request, new SafeResponse(response));
 	}
 
 	/** O VRaptor continuaria a execução mesmo sem conseguir ler o corpo da requisição. */
@@ -158,9 +160,18 @@ public class SecurityFilter implements Filter {
 		}
 	}
 
-	private static class WithoutCors extends HttpServletResponseWrapper {
+	/**
+	 * O Undertow deixa passar quebras de linha quando os cabeçalhos da resposta são muito grandes (CVE-2026-149713, ainda
+	 * sem correção), e um valor escolhido por quem acessa poderia criar outros cabeçalhos.
+	 */
+	static String headerValue(String value) {
+		String clean = value == null ? null : value.replaceAll("\\p{Cntrl}", " ");
+		return clean == null || clean.length() <= MAX_HEADER ? clean : clean.substring(0, MAX_HEADER);
+	}
 
-		WithoutCors(HttpServletResponse response) {
+	private static class SafeResponse extends HttpServletResponseWrapper {
+
+		SafeResponse(HttpServletResponse response) {
 			super(response);
 		}
 
@@ -173,15 +184,20 @@ public class SecurityFilter implements Filter {
 		@Override
 		public void setHeader(String name, String value) {
 			if (!isBlocked(name, value)) {
-				super.setHeader(name, value);
+				super.setHeader(name, headerValue(value));
 			}
 		}
 
 		@Override
 		public void addHeader(String name, String value) {
 			if (!isBlocked(name, value)) {
-				super.addHeader(name, value);
+				super.addHeader(name, headerValue(value));
 			}
+		}
+
+		@Override
+		public void sendRedirect(String location) throws IOException {
+			super.sendRedirect(headerValue(location));
 		}
 	}
 }

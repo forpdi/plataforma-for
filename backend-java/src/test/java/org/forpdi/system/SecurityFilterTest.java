@@ -166,4 +166,12 @@ public class SecurityFilterTest {
 		new SecurityFilter().doFilter(request, response, Mockito.mock(FilterChain.class));
 		Mockito.verify(response).sendError(HttpServletResponse.SC_BAD_REQUEST);
 	}
+
+	/** CVE-2026-149713: o Undertow não confere os valores quando os cabeçalhos da resposta são muito grandes. */
+	@Test
+	public void valorDeCabecalhoNaoCriaOutros() {
+		assertEquals("a.pdf  Set-Cookie: x=1", SecurityFilter.headerValue("a.pdf\r\nSet-Cookie: x=1"));
+		assertEquals(4096, SecurityFilter.headerValue("á".repeat(20000)).length());
+		assertEquals("ação.pdf", SecurityFilter.headerValue("ação.pdf"));
+	}
 }
