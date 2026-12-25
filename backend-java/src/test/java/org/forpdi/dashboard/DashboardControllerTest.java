@@ -1,12 +1,14 @@
 package org.forpdi.dashboard;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import org.hibernate.stat.Statistics;
 import org.forpdi.planning.attribute.Attribute;
 import org.forpdi.planning.attribute.AttributeHelper;
 import org.forpdi.planning.attribute.AttributeInstance;
@@ -151,5 +153,39 @@ public class DashboardControllerTest {
 		cenario.como(ana);
 		Resposta resposta = cenario.executar(DashboardController.class, "listBudgets", null, null, null, null);
 		assertEquals(resposta.toString(), 1110, resposta.dados().getAsJsonObject().get("committed").getAsDouble(), 0.001);
+	}
+
+	private long consultasDoOrcamento(User pessoa, int novos) {
+		for (int i = 0; i < novos; i++) {
+			Budget orcamento = massa.novo(Budget.class);
+			orcamento.setLevelInstance(nivel("Nível " + i, nivel("Pai " + i, null)));
+			cenario.salvar(orcamento);
+		}
+		cenario.como(pessoa);
+		Statistics estatisticas = cenario.factory().getStatistics();
+		estatisticas.setStatisticsEnabled(true);
+		estatisticas.clear();
+		assertTrue(cenario.executar(DashboardController.class, "listBudgets", null, null, null, null).sucesso());
+		return estatisticas.getPrepareStatementCount();
+	}
+
+	/** Com uma sequência de consultas para cada orçamento, um volume grande passava de 40 segundos. */
+	@Test
+	public void oOrcamentoDoPainelNaoConsultaNivelPorNivel() {
+		User ana = cenario.membro("ana@a.edu.br", a, AccessLevels.COLABORATOR);
+		long comPoucos = consultasDoOrcamento(ana, 3);
+		assertEquals(comPoucos, consultasDoOrcamento(ana, 20));
+	}
+
+	@Test
+	public void objetivoExcluidoNaoApareceNoPainel() {
+		massa.com("StructureLevel.objective", true);
+		StructureLevelInstance emUso = nivel("Em uso", null);
+		StructureLevelInstance excluido = nivel("Excluído", null);
+		excluido.setDeleted(true);
+		cenario.salvar(excluido);
+		List<StructureLevelInstance> objetivos = cenario.executarBS(StructureBS.class).listObjectives(null, null).getList();
+		assertTrue(objetivos.contains(emUso));
+		assertFalse(objetivos.contains(excluido));
 	}
 }
