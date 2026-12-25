@@ -1015,6 +1015,8 @@ public class StructureController extends AbstractController {
 																// aquig
 
 					this.success(levelInstance);
+				} else {
+					this.fail("Este nível não tem um campo de valor alcançado.");
 				}
 			}
 		} catch (Throwable e) {
