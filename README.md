@@ -183,7 +183,7 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
   docker compose run --rm forpdi-database sh -c 'ls -d /var/lib/forpdi-banco/dados*'
   ```
 
-  E devolva-a, trocando `DATA`. Se o nome estiver errado, nada muda:
+  E devolva-a, trocando `DATA`. Se o nome estiver errado, nada muda e o sistema continua parado, sem nenhuma mensagem: corrija-o e repita, ou desista com `docker compose up -d`.
 
   ```shell
   docker compose run --rm forpdi-database sh -c 'cd /var/lib/forpdi-banco && test -d dados-ate-DATA && mv dados dados-trocados-$(date +%s) && mv dados-ate-DATA dados' && docker compose up -d
