@@ -11,8 +11,8 @@ MYSQL8=$(sed -n 's/^FROM .*\(mysql:8[^ ]*\)$/\1/p' Dockerfile)
 antigo=$SEM_NOME
 
 limpa() {
-	docker rm -f $NOME $NOME-57 $NOME-8 > /dev/null 2>&1 || true
-	docker rm -f $NOME-segura > /dev/null 2>&1 || true
+	docker rm -fv $NOME $NOME-57 $NOME-8 > /dev/null 2>&1 || true
+	docker rm -fv $NOME-segura > /dev/null 2>&1 || true
 	docker network rm $NOME > /dev/null 2>&1 || true
 	docker volume rm $SEM_NOME $NOME-antigo $NOME-novo $NOME-segredos > /dev/null 2>&1 || true
 }
@@ -33,7 +33,7 @@ no57() {
 	done
 	docker exec -i $NOME-57 mysql -h127.0.0.1 -uroot -pdocker12345 --default-character-set=utf8 plataformafor <<< "$1" > /dev/null 2>&1 || erro "o MySQL 5.7 não executou: $1"
 	docker stop $NOME-57 > /dev/null
-	docker rm $NOME-57 > /dev/null
+	docker rm -v $NOME-57 > /dev/null
 }
 # Como o "docker compose run", os comandos não recebem o volume sem nome do serviço.
 roda() {
@@ -42,7 +42,7 @@ roda() {
 	docker run "${@:2}" "${volume[@]}" -v $NOME-novo:/var/lib/forpdi-banco -v $NOME-segredos:/var/lib/forpdi-segredos $NOME $1
 }
 inicia() {
-	docker rm -f $NOME > /dev/null 2>&1 || true
+	docker rm -fv $NOME > /dev/null 2>&1 || true
 	roda mysqld -d --name $NOME "$@" > /dev/null
 	espera
 }
@@ -90,15 +90,15 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	docker restart $NOME > /dev/null
 	espera || erro "não reiniciou"
 	confere "≥ 1" "mantém os dados e aceita símbolos depois de reiniciar"
-	docker volume rm $NOME-segredos > /dev/null 2>&1 || { docker rm -f $NOME > /dev/null; docker volume rm $NOME-segredos > /dev/null; }
+	docker volume rm $NOME-segredos > /dev/null 2>&1 || { docker rm -fv $NOME > /dev/null; docker volume rm $NOME-segredos > /dev/null; }
 	inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com outra senha"
 	confere "≥ 1" "aceita outra senha"
 
-	docker rm -f $NOME > /dev/null
+	docker rm -fv $NOME > /dev/null
 	no57 "SELECT 1;"
 	inicia || erro "parou sem a versão antiga ter gravado"
 	confere "≥ 1" "segue sozinho se a versão antiga só foi aberta"
-	docker rm -f $NOME > /dev/null
+	docker rm -fv $NOME > /dev/null
 	no57 "UPDATE fpdi_user SET name = 'Gravado na volta';"
 	! inicia || erro "ignorou o que a versão antiga gravou"
 	docker logs $NOME 2>&1 | grep "usar-banco-antigo" > /dev/null || erro "não disse como escolher"
@@ -110,13 +110,13 @@ for antigo in $SEM_NOME $NOME-antigo; do
 	roda manter-banco-atual --rm > /dev/null
 	inicia || erro "não iniciou depois de manter-banco-atual"
 	confere "≥ 1" "manter-banco-atual"
-	docker rm -f $NOME > /dev/null
+	docker rm -fv $NOME > /dev/null
 	no57 "UPDATE fpdi_user SET name = 'Outra volta';"
 	roda usar-banco-antigo --rm > /dev/null
 	roda manter-banco-atual --rm > /dev/null
 	inicia || erro "não iniciou depois de desfazer usar-banco-antigo"
 	confere "≥ 1" "manter-banco-atual desfaz usar-banco-antigo"
-	docker rm -f $NOME > /dev/null
+	docker rm -fv $NOME > /dev/null
 	roda usar-banco-antigo --rm > /dev/null
 	inicia || erro "não iniciou depois de usar-banco-antigo"
 	confere "Outra volta" "usar-banco-antigo"
@@ -131,7 +131,7 @@ interrompe() { ! inicia "${corte[@]}" || erro "não parou no meio: $1"; }
 interrompe "primeira leitura"
 inicia || erro "não retomou"
 confere "Conceição" "recomeça a primeira leitura"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 no57 "UPDATE fpdi_user SET name = 'Outra volta';"
 roda usar-banco-antigo --rm > /dev/null
 interrompe "ao guardar o banco atual"
@@ -143,19 +143,19 @@ roda manter-banco-atual --rm > /dev/null
 interrompe "ao devolver o banco atual"
 inicia || erro "não iniciou depois de desistir do banco antigo"
 confere "Conceição" "manter-banco-atual devolve o banco completo"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 roda usar-banco-antigo --rm > /dev/null
 interrompe "ao guardar o banco atual"
 roda manter-banco-atual --rm > /dev/null
 inicia || erro "não iniciou depois de desistir logo no começo"
 confere "Conceição" "manter-banco-atual devolve o banco que acabou de ser guardado"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 roda usar-banco-antigo --rm > /dev/null
 interrompe "ao guardar o banco atual"
 interrompe "ao ler o antigo"
 inicia || erro "não retomou a escolha"
 confere "Outra volta" "usar-banco-antigo recomeça"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 docker run --rm -v $antigo:/v --entrypoint sh $NOME -c "head -c 2M /dev/urandom > /v/ibdata1"
 roda usar-banco-antigo --rm > /dev/null
 ! inicia || erro "iniciou com o banco antigo estragado"
@@ -167,7 +167,7 @@ confere "Outra volta" "volta ao banco atual se o antigo não abrir"
 echo "== volume nomeado depois de o sistema ter subido vazio"
 limpa
 inicia || erro "não iniciou"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 antigo=$NOME-antigo
 no57 "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Recuperado');"
 roda usar-banco-antigo --rm > /dev/null
@@ -188,11 +188,11 @@ for i in $(seq 90); do
 done
 docker exec $NOME-8 mysql -h127.0.0.1 -uroot -pdocker12345 plataformafor -e "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Do oito'); $DO_REMOTO CREATE USER 'root'@'10.%' IDENTIFIED BY 'docker12345'" > /dev/null 2>&1 || erro "o MySQL 8 não executou"
 docker stop $NOME-8 > /dev/null
-docker rm $NOME-8 > /dev/null
+docker rm -v $NOME-8 > /dev/null
 docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=20m $NOME-novo > /dev/null
 ! inicia || erro "iniciou sem espaço para a cópia"
 docker logs $NOME 2>&1 | grep "faltam" > /dev/null || erro "não disse quanto espaço falta para a cópia"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 docker volume rm $NOME-novo > /dev/null
 inicia || erro "não iniciou"
 confere "Do oito" "copia os dados de um MySQL 8"
@@ -222,7 +222,7 @@ tamanho=$(docker run --rm -v $antigo:/v --entrypoint du $NOME -sm /v | cut -f1)
 docker volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=$((tamanho * 3 + 100))m $NOME-novo > /dev/null
 docker run -d --name $NOME-segura -v $NOME-novo:/v --entrypoint sleep $NOME infinity > /dev/null # mantém o conteúdo
 inicia || erro "não iniciou"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 no57 "SELECT 1;"
 ! inicia || erro "o espaço deveria ter faltado"
 docker logs $NOME 2>&1 | grep "manter-banco-atual" > /dev/null || erro "não disse como seguir sem espaço"
@@ -245,12 +245,12 @@ limpa
 inicia -e "DB_PASSWORD=a'b\\c d" || erro "não iniciou com aspas na senha"
 ok "aceita qualquer senha"
 [ -z "$(docker exec $NOME ls -A /var/lib/mysql)" ] || erro "deixou arquivos no volume antigo"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 roda usar-banco-antigo --rm > /dev/null
 ! inicia || erro "aceitou usar um banco antigo que não existe"
 roda manter-banco-atual --rm > /dev/null
 inicia || erro "não iniciou depois de desistir do banco antigo"
-docker rm -f $NOME > /dev/null
+docker rm -fv $NOME > /dev/null
 ok "recusa um banco antigo que não existe"
 no57 "SELECT 1;"
 ok "a versão antiga ainda inicia no volume dela"
