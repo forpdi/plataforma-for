@@ -17,6 +17,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceException;
 
 import org.forpdi.core.company.Company;
 import org.forpdi.core.tenancy.Transactions;
@@ -197,8 +198,7 @@ public class ItensTest {
 		Thread gravacao = new Thread(() -> {
 			long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 			while (!esperou.get() && System.nanoTime() < limite) {
-				esperou.set(((Number) outra.createNativeQuery(
-						"select count(*) from information_schema.sessions where blocker_id is not null").uniqueResult()).intValue() > 0);
+				esperou.set(this.alguemEspera());
 				LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
 			}
 			try {
@@ -216,6 +216,16 @@ public class ItensTest {
 		assertTrue("As duas alterações precisam ocorrer ao mesmo tempo: " + resposta, esperou.get());
 		assertNull("Uma esperou pela outra: " + falha.get(), falha.get());
 		return resposta;
+	}
+
+	/** O H2 às vezes falha ao listar as sessões, se uma delas termina a transação naquele instante: basta perguntar de novo. */
+	private boolean alguemEspera() {
+		try (Session vigia = cenario.factory().openSession()) {
+			return ((Number) vigia.createNativeQuery("select count(*) from information_schema.sessions where blocker_id is not null")
+					.uniqueResult()).intValue() > 0;
+		} catch (PersistenceException ex) {
+			return false;
+		}
 	}
 
 	private void salvarDuranteOutraAlteracao(SimpleLogicalDeletableEntity dono, SimpleLogicalDeletableEntity campoDaOutra,
