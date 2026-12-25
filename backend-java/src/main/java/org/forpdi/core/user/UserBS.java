@@ -3,6 +3,7 @@ package org.forpdi.core.user;
 import org.hibernate.type.TimestampType;
 import org.forpdi.core.user.auth.PasswordPolicy;
 import org.forpdi.core.abstractions.BusinessRuleException;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Collections;
@@ -162,12 +163,17 @@ public class UserBS extends HibernateBusiness {
 		}
 	}
 
-	/** Informa se a conta foi acessada deste IP nos últimos 30 dias. */
+	/** Informa se a pessoa entrou deste IP, ou criou uma senha nele com o link do e-mail, nos últimos 30 dias. */
 	public boolean hasRecentAccessFrom(User user, String ip) {
+		return this.isRecent(UserAccessToken.class, "creation", "creationIp", user, ip)
+				|| this.isRecent(UserRecoverRequest.class, "recover", "recoverIp", user, ip);
+	}
+
+	private boolean isRecent(Class<? extends Serializable> type, String date, String address, User user, String ip) {
 		Date since = new Date(System.currentTimeMillis() - KNOWN_ADDRESS_PERIOD);
-		Criteria criteria = this.dao.newCriteria(UserAccessToken.class)
-				.add(Restrictions.eq("user", user)).add(Restrictions.eq("creationIp", ip))
-				.add(Restrictions.gt("creation", since)).setProjection(Projections.rowCount());
+		Criteria criteria = this.dao.newCriteria(type)
+				.add(Restrictions.eq("user", user)).add(Restrictions.eq(address, ip))
+				.add(Restrictions.gt(date, since)).setProjection(Projections.rowCount());
 		return (Long) criteria.uniqueResult() > 0;
 	}
 

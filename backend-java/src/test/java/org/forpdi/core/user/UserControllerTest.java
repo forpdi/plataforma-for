@@ -563,6 +563,21 @@ public class UserControllerTest {
 		assertTrue(cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "senha-nova-1").sucesso());
 	}
 
+	/** Trocar a senha encerra as sessões, que dizem de quais endereços a pessoa costuma entrar. */
+	@Test
+	public void quemRedefiniuASenhaNaoFicaDeForaPelosErrosDeOutros() throws Exception {
+		cenario.fixar(RateLimiter.class, new RateLimiter());
+		cenario.em(dominioA).anonimo();
+		for (int i = 0; i < 100; i++) {
+			cenario.executar(CONTROLLER, "login", "pessoa" + i + "@a.edu.br", "errada");
+		}
+		cenario.anonimo();
+		String pedido = cenario.executarBS(UserBS.class).requestRecover(ler(colaborador)).getRawToken();
+		assertTrue(cenario.executar(CONTROLLER, "resetUserPassword", "senha-nova-1", pedido).sucesso());
+		cenario.anonimo();
+		assertTrue(cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "senha-nova-1").sucesso());
+	}
+
 	@Test
 	public void emailsSoSaoIguaisComAsMesmasLetras() {
 		assertTrue(UserBS.isSameEmail(" ANA@a.edu.br", "ana@a.edu.br"));
