@@ -24,7 +24,7 @@ esac
 # de um volume ou de uma pasta escolhidos por quem instalou ficam onde estão, com as rotinas de backup que houver.
 montado() { awk -v pasta="$1" '$5 == pasta { print $4 }' /proc/self/mountinfo; }
 
-if [ ! -e $VOLUME/dados/forpdi-pronto ] && [ -n "$(montado $ANTERIOR)" ] && ! montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
+if [ ! -e $VOLUME/anterior.sha256 ] && [ -n "$(montado $ANTERIOR)" ] && ! montado $ANTERIOR | grep -qE '/[0-9a-f]{64}/_data$'; then
 	VOLUME=$ANTERIOR/plataforma-for
 	mkdir -p $VOLUME
 fi

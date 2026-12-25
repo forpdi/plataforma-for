@@ -139,6 +139,21 @@ interrompe "ao ler o antigo"
 inicia || erro "não retomou a escolha"
 confere "Outra volta" "usar-banco-antigo recomeça"
 
+echo "== volume nomeado depois de o sistema ter subido vazio"
+limpa
+inicia || erro "não iniciou"
+docker rm -f $NOME > /dev/null
+antigo=$NOME-antigo
+no57 "CREATE TABLE fpdi_user (id INT PRIMARY KEY, name VARCHAR(50)); INSERT INTO fpdi_user VALUES (1, 'Recuperado');"
+roda usar-banco-antigo --rm > /dev/null
+interrompe "ao guardar o banco vazio"
+interrompe "ao ler o antigo"
+inicia || erro "não iniciou com o volume indicado"
+confere "Recuperado" "recupera o banco do volume indicado"
+[ -z "$(docker exec $NOME find /var/lib/mysql -name plataforma-for)" ] || erro "mudou de pasta no meio"
+ok "não muda de pasta se for interrompido"
+antigo=$SEM_NOME
+
 echo "== senha própria do root"
 prepara
 no57 "ALTER USER 'root'@'localhost' IDENTIFIED BY 'outra', 'root'@'%' IDENTIFIED BY 'outra';"
