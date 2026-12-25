@@ -123,9 +123,18 @@ public class UserController extends AbstractController {
 			this.fail("Este usuário não pode ser vinculado à instituição.");
 			return false;
 		}
+		if (existent != null && !existent.isActive() && !existent.isDeleted() && this.isBlockedHere(existent)) {
+			this.fail("Este usuário já foi convidado e está bloqueado. Desbloqueie-o antes de enviar outro convite.");
+			return false;
+		}
 		return true;
 	}
 	
+	private boolean isBlockedHere(User user) {
+		CompanyUser link = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
+		return link != null && link.isBlocked();
+	}
+
 	/**
 	 * Cadastra um usuário já ativo na instituição atual.
 	 */
@@ -231,8 +240,7 @@ public class UserController extends AbstractController {
 				this.fail("Este usuário já concluiu o cadastro.");
 				return;
 			}
-			CompanyUser link = this.bs.retrieveCompanyUser(user, this.domain.getCompany());
-			if (link != null && link.isBlocked()) {
+			if (this.isBlockedHere(user)) {
 				this.fail("Este usuário está bloqueado. Desbloqueie-o antes de reenviar o convite.");
 				return;
 			}

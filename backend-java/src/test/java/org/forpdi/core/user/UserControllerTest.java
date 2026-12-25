@@ -535,6 +535,9 @@ public class UserControllerTest {
 		cenario.salvar(vinculo);
 		cenario.como(chefe);
 		assertRecusada(cenario.executar(CONTROLLER, "resendInvitation", leo.getId()));
+		assertRecusada(cenario.executar(CONTROLLER, "save", "Léo", "leo@a.edu.br", 15));
+		assertRecusada(cenario.executar(CONTROLLER, "importUsers", new String[] { "Eva", "Léo" },
+				new String[] { "eva@a.edu.br", "leo@a.edu.br" }, new Integer[] { 15, 15 }));
 		assertEquals(convite, ler(leo).getInviteToken());
 	}
 
