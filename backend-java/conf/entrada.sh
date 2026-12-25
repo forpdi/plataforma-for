@@ -22,7 +22,8 @@ if [ $pasta = $VOLUME ]; then
 	if [ ! -e $VOLUME/completo ]; then
 		cp -r --preserve=mode,timestamps $ANTERIOR/. $VOLUME/ || falha "não foi possível copiar os arquivos de $ANTERIOR."
 	else # os que a versão antiga gravou, se voltou a ser usada
-		(cd $ANTERIOR && find . -type f -newer $VOLUME/completo -exec cp --parents --preserve=mode,timestamps {} $VOLUME/ \;)
+		(cd $ANTERIOR && find . -type f -newer $VOLUME/completo -exec cp --parents --preserve=mode,timestamps -t $VOLUME/ {} +) \
+			|| falha "não foi possível copiar os arquivos que a versão anterior gravou em $ANTERIOR."
 	fi
 	touch -r "$agora" $VOLUME/completo
 	rm "$agora"
