@@ -87,7 +87,7 @@ docker run -d --name forpdi-web --network plataforma-for_default -p 127.0.0.1:80
 ### Configuração
 
 - `SystemConfigs` lê, nesta ordem: variável de ambiente (`db.password` ou `DB_PASSWORD`), propriedade da JVM e `properties/system.properties`, que o Maven preenche no build com o `dev.properties`.
-- **Nenhuma senha vai para o repositório nem para o WAR.** Um teste confere os arquivos `.properties`.
+- **Nenhuma senha vai para o repositório nem para o WAR.** Um teste confere os arquivos `.properties`. A exceção é o `docker.dev.properties`, com as que já eram públicas: valem só para quem mantém o `docker-compose.yml` antigo.
 - Os perfis `-P prd`, `-P test` e `-P mirror` usam arquivos `.properties` que não são versionados.
 
 ## Backend
