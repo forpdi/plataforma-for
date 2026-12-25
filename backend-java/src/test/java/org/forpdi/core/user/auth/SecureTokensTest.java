@@ -101,6 +101,7 @@ public class SecureTokensTest {
 
 		assertTrue(bs().resetPassword("nova-senha", usado.getRawToken()));
 
+		assertTrue("Sobra para o arredondamento", fimDaSessao(token).getTime() <= System.currentTimeMillis() - 1000);
 		assertNull(bs().retrieveValidToken(token.getToken()));
 		assertNull(bs().retrieveRecoverRequest(pendente.getRawToken()));
 		assertFalse("O pedido só pode ser usado uma vez", bs().resetPassword("outra-senha", usado.getRawToken()));
