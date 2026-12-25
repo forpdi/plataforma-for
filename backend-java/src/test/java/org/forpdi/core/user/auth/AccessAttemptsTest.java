@@ -156,6 +156,16 @@ public class AccessAttemptsTest {
 	}
 
 	@Test
+	public void trocarASenhaNaoApagaOsEnderecosAnteriores() {
+		UserAccessToken doTrabalho = cenario.ip("10.0.0.1").executarBS(UserBS.class).createToken(ana);
+		UserBS doOutroLugar = cenario.ip("10.0.0.2").executarBS(UserBS.class);
+		doOutroLugar.changePassword("senha-nova-1", cenario.dao().exists(ana.getId(), User.class));
+		UserBS usuarios = cenario.executarBS(UserBS.class);
+		assertTrue(usuarios.hasRecentAccessFrom(ana, "10.0.0.1"));
+		assertNull("As sessões são encerradas", usuarios.retrieveValidToken(doTrabalho.getToken()));
+	}
+
+	@Test
 	public void quemJaUsaOEnderecoTambemTemUmLimiteEmConjunto() {
 		for (int i = 0; i < 100; i++) {
 			assertTrue(tentar("pessoa" + i + "@a.edu.br"));

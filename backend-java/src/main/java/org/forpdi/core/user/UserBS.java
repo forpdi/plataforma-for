@@ -203,8 +203,8 @@ public class UserBS extends HibernateBusiness {
 	/** Encerra todas as sessões do usuário e invalida os pedidos de recuperação de senha. */
 	public void revokeAllTokens(User user) {
 		this.dao.execute(session -> {
-			session.createQuery("delete from " + UserAccessToken.TABLE + " where user = :user")
-					.setParameter("user", user).executeUpdate();
+			session.createQuery("update " + UserAccessToken.TABLE + " set expiration = :ended where user = :user and expiration > :ended")
+					.setParameter("user", user).setParameter("ended", justEnded()).executeUpdate();
 			session.createQuery("update " + UserRecoverRequest.TABLE + " set used = true where user = :user")
 					.setParameter("user", user).executeUpdate();
 		});

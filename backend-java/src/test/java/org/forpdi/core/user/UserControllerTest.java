@@ -563,7 +563,7 @@ public class UserControllerTest {
 		assertTrue(cenario.executar(CONTROLLER, "login", colaborador.getEmail(), "senha-nova-1").sucesso());
 	}
 
-	/** Trocar a senha encerra as sessões, que dizem de quais endereços a pessoa costuma entrar. */
+	/** A pessoa pode nunca ter entrado pelo endereço em que redefine a senha. */
 	@Test
 	public void quemRedefiniuASenhaNaoFicaDeForaPelosErrosDeOutros() throws Exception {
 		cenario.fixar(RateLimiter.class, new RateLimiter());
