@@ -62,13 +62,13 @@ tamanho57() { du -sm --exclude=plataforma-for "$ANTERIOR" | cut -f1; }
 confere_espaco() {
 	local falta
 	falta=$(($(tamanho57) * 3 - $(df -Pm "$VOLUME" | awk 'NR == 2 { print $4 }')))
-	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e tente de novo, sem usar 'docker compose down'."
+	[ $falta -lt 0 ] || falha "faltam $falta MB livres para trazer os dados da versão anterior. Libere espaço e rode $1. Não use 'docker compose down'."
 }
 
 # Lê os dados do MySQL 5.7 em uma cópia, porque abri-los já os altera.
 exporta57() {
 	local banco pid
-	confere_espaco
+	confere_espaco "'docker compose stop' e 'docker compose up -d'"
 	aviso "Lendo os dados da versão anterior ($(tamanho57) MB). Os arquivos do MySQL 5.7 não são alterados."
 	mkdir "$COPIA"
 	tar -C "$ANTERIOR" --exclude=./plataforma-for -cf - . | tar -C "$COPIA" -xf -
@@ -108,7 +108,7 @@ exporta57() {
 case "$1" in
 	usar-banco-antigo)
 		[ -f $ANTERIOR/ibdata1 ] || falha "não há um banco antigo em $ANTERIOR. Indique o volume dele, como mostra o README."
-		[ -f $ANTERIOR/mysql.ibd ] || confere_espaco
+		[ -f $ANTERIOR/mysql.ibd ] || confere_espaco "este comando de novo"
 		[ ! -d "$DADOS" ] || mv "$DADOS" "$VOLUME/dados-ate-$(date +%Y-%m-%d-%H%M%S)"
 		rm -f $PRONTO
 		aviso "O banco antigo será trazido de novo na próxima inicialização. O atual ficou guardado em $VOLUME."
