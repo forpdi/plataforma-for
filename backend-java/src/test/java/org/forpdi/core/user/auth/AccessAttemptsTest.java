@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.forpdi.core.user.User;
 import org.forpdi.core.user.UserBS;
+import org.forpdi.core.user.UserRecoverRequest;
 import org.forpdi.core.user.authz.AccessLevels;
 import org.forpdi.testes.Cenario;
 import org.junit.Before;
@@ -153,6 +154,34 @@ public class AccessAttemptsTest {
 		cenario.salvar(antigo);
 		cenario.executarBS(UserBS.class).createToken(ana);
 		assertNull("Não acumula para sempre", cenario.dao().exists(doTrabalho.getToken(), UserAccessToken.class));
+	}
+
+	/** Qualquer pessoa pode pedir a recuperação da senha de outra: só conta quem abriu o link do e-mail. */
+	@Test
+	public void pedirARecuperacaoNaoTornaOEnderecoConhecido() {
+		UserRecoverRequest pedido = cenario.ip("10.0.0.1").executarBS(UserBS.class)
+				.requestRecover(cenario.dao().exists(ana.getId(), User.class));
+		assertFalse(cenario.executarBS(UserBS.class).hasRecentAccessFrom(ana, "10.0.0.1"));
+		assertTrue(cenario.ip("10.0.0.2").executarBS(UserBS.class).resetPassword("senha-nova-1", pedido.getRawToken()));
+		UserBS usuarios = cenario.executarBS(UserBS.class);
+		assertFalse(usuarios.hasRecentAccessFrom(ana, "10.0.0.1"));
+		assertTrue(usuarios.hasRecentAccessFrom(ana, "10.0.0.2"));
+	}
+
+	@Test
+	public void umEnderecoDeixaDeSerConhecidoDepoisDeTrintaDias() {
+		Date antes = new Date(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(31));
+		UserAccessToken sessao = cenario.ip("10.0.0.1").executarBS(UserBS.class).createToken(ana);
+		sessao.setCreation(antes);
+		cenario.salvar(sessao);
+		UserRecoverRequest pedido = cenario.executarBS(UserBS.class).requestRecover(cenario.dao().exists(ana.getId(), User.class));
+		assertTrue(cenario.ip("10.0.0.2").executarBS(UserBS.class).resetPassword("senha-nova-1", pedido.getRawToken()));
+		UserRecoverRequest usado = cenario.dao().exists(pedido.getToken(), UserRecoverRequest.class);
+		usado.setRecover(antes);
+		cenario.salvar(usado);
+		UserBS usuarios = cenario.executarBS(UserBS.class);
+		assertFalse("Entrou", usuarios.hasRecentAccessFrom(ana, "10.0.0.1"));
+		assertFalse("Redefiniu a senha", usuarios.hasRecentAccessFrom(ana, "10.0.0.2"));
 	}
 
 	@Test
