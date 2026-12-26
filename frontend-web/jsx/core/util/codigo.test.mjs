@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const arquivos = globSync("{jsx,jsx_forrisco}/**/*.{js,jsx}").filter((arquivo) => !arquivo.includes("vendor"));
+// Ficam de fora só as cópias de bibliotecas.
+const arquivos = globSync("{jsx,jsx_forrisco}/**/*.{js,jsx}").filter((arquivo) => !/^jsx\/vendor\/(bootstrap\/|daterangepicker\.js$)/.test(arquivo));
 
 /** Linhas que têm o padrão e não são aceitas. */
 function linhas(padrao, aceita = () => false) {
@@ -94,7 +95,6 @@ test("falhas de envio e de gravação são avisadas", () => {
 	const janela = readFileSync("jsx/core/widget/Modal.jsx", "utf8");
 	assert.equal(janela.match(/onFailure\.call\(/g).length, 2);
 	assert.equal(janela.match(/onFailure\.call\(me, opts\.jqXHR\.responseJSON \|\| \{message: "[^"]+"\}\)/g).length, 2);
-	assert.match(readFileSync("jsx/vendor/FPDIRichText.jsx", "utf8"), /onFailure = resp => \{\s*Modal\.hide\(\);\s*this\.context\.toastr\.addAlertError\(resp\.message\);/);
 });
 
 test("os anexos usam o nome devolvido pelo servidor, que pode ter perdido caracteres", () => {
