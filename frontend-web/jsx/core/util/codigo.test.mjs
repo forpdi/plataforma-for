@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -54,14 +55,23 @@ test("não carrega conteúdo de outros servidores", () => {
 	assert.deepEqual(linhas(/target="_blan(?!.*noopener)/), []);
 });
 
-// O botão, o carrossel e as dicas de contexto do Bootstrap 3 têm falhas que não serão corrigidas: ficam fora do projeto.
+// O botão e as dicas de contexto do Bootstrap 3 têm falhas que não serão corrigidas: ficam fora do projeto.
 test("do Bootstrap, só há os componentes sem falhas conhecidas", () => {
-	const usados = ["dropdown.js", "modal.js", "transition.js"];
+	const originais = { // sha256 dos arquivos do pacote 3.4.1
+		"dropdown.js": "0261c06fcfe41df6cca79148c3b4f2cd7e6966ce61c93ea325b6c8f2295e8904",
+		"modal.js": "102481f4363d9070b4bf992b3c1d6c4d3e59f41e1a5384eb7cc56b2fa0a03da2",
+		"transition.js": "dfd38a036a1ed2f6362413696c71555c108aa06b2ffef68577705df1b1983bc2"
+	};
+	const usados = Object.keys(originais);
 	const carregados = globSync("{*.js,{jsx,jsx_forrisco}/**/*.{js,jsx}}").filter((arquivo) => !arquivo.startsWith("jsx/vendor/bootstrap/"))
 		.flatMap((arquivo) => [...readFileSync(arquivo, "utf8").matchAll(/["'`]((?:[^"'`\s]*[/!])?bootstrap(?:-sass)?(?:\/[^"'`]*)?)["'`]/g)])
 		.map(([, modulo]) => modulo);
 	assert.deepEqual(carregados.sort(), usados.map((nome) => "forpdi/jsx/vendor/bootstrap/" + nome));
 	assert.deepEqual(globSync("jsx/vendor/bootstrap/**/*.js").sort(), usados.map((nome) => "jsx/vendor/bootstrap/" + nome));
+	for (const [nome, resumo] of Object.entries(originais)) {
+		const codigo = readFileSync("jsx/vendor/bootstrap/" + nome, "utf8").replaceAll("\r\n", "\n");
+		assert.equal(createHash("sha256").update(codigo).digest("hex"), resumo, nome + " precisa ser igual ao original");
+	}
 	assert.doesNotMatch(readFileSync("package.json", "utf8"), /"bootstrap(-sass)?"/);
 	assert.doesNotMatch(readFileSync("yarn.lock", "utf8"), /^"?bootstrap(-sass)?@/m);
 });

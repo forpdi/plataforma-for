@@ -222,7 +222,7 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 
 - O histórico de monitoramento (`MonitorHistory`) conta os meses de 0 a 11, e o de riscos (`RiskHistory`), de 1 a 12. Cada gráfico espera o formato do seu.
 - Colaboradores podem registrar, editar e excluir monitoramentos, incidentes e contingências de qualquer risco da instituição. É o comportamento previsto na tela.
-- O Bootstrap 3 não é um pacote: `jsx/vendor/bootstrap` tem cópias, sem alterações, dos três componentes da versão 3.4.1 que as telas usam, porque os outros têm falhas sem correção. Como é cópia, o Dependabot não avisa de falhas novas nela.
+- O Bootstrap 3 não é um pacote: `jsx/vendor/bootstrap` tem cópias, sem alterações, dos três componentes da versão 3.4.1 que as telas usam, porque o botão e as dicas de contexto têm falhas sem correção. Como é cópia, o Dependabot não avisa de falhas novas nela.
 - O Quill 1 tem um alerta sem correção disponível. O HTML que as telas entregam ao editor passa pela `sanitizeHtml`. O que a pessoa cola é limpo pelo navegador, não por ela.
 - React 15, Bootstrap 3, Quill 1, Hibernate 5.6, iText 5 e VRaptor 4 não têm mais suporte dos autores. Falhas novas neles não terão correção: a saída é substituí-los.
 - O carregador dos gráficos (`www.gstatic.com/charts/loader.js`) é o único código de fora e não tem integridade conferida. A versão dos gráficos é fixa (`chartVersion`).
