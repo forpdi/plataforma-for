@@ -720,8 +720,7 @@ export default React.createClass({
 						}else{
 							document.getElementById("documentAuthor").className = "";
 							document.getElementById("documentTitle").className = "";
-							var url = DocumentStore.url + "/exportdocument" + "?title=" + title + "&author=" + author + "&lista=" + lista;
-							url = url.replace(" ", "+");
+							var url = DocumentStore.url + "/exportdocument" + "?title=" + encodeURIComponent(title) + "&author=" + encodeURIComponent(author) + "&lista=" + lista;
 							Modal.hide();
 							var w = window.open(url,title);
 						}

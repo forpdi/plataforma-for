@@ -68,7 +68,7 @@ const Titulo = ({ fieldDef }) => React.createElement("input", { id: "field-" + f
 	onChange: fieldDef.onChange });
 const mensagem = chave => chave;
 
-/** Em "reais", os componentes que o teste precisa usar como são, e não a versão simplificada. */
+/** Em "reais", os componentes que o teste precisa usar como são, e não a versão simplificada. Sem propriedades (null), devolve o componente sem desenhá-lo. */
 export async function abrir(arquivo, propriedades = {}, reais = []) {
 	const modulos = new Map();
 	const stores = new Map();
@@ -110,6 +110,9 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 	}
 
 	const Tela = carregar(path.join(raiz, arquivo)).default;
+	if (propriedades === null) {
+		return Tela;
+	}
 	const avisos = [];
 	const sucessos = [];
 	const contexto = {

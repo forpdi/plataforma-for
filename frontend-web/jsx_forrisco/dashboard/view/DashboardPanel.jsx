@@ -222,8 +222,7 @@ export default React.createClass({
 			document.getElementById("documentAuthor").className = "";
 			document.getElementById("documentTitle").className = "";
 
-			var url = PlanRiskStore.url + "/exportBoardReport" + "?planId=" + this.state.plans[this.state.selectedPlan].id + "&title=" + title + "&author=" + author + "&pre=" + pre + "&selecao=" + selecao
-			url = url.replace(" ", "+");
+			var url = PlanRiskStore.url + "/exportBoardReport" + "?planId=" + this.state.plans[this.state.selectedPlan].id + "&title=" + encodeURIComponent(title) + "&author=" + encodeURIComponent(author) + "&pre=" + pre + "&selecao=" + selecao
 
 			if (pre) {
 				window.open(url, title);

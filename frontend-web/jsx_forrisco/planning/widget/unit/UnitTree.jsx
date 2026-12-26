@@ -642,8 +642,7 @@ export default React.createClass({
 			document.getElementById("documentTitle").className = "";
 
 
-			var url = UnitStore.url + "/exportUnitReport" + "?title=" + title + "&author=" + author + "&pre=" + pre + "&units=" + item + "&subunits=" + subitem;
-			url = url.replace(" ", "+");
+			var url = UnitStore.url + "/exportUnitReport" + "?title=" + encodeURIComponent(title) + "&author=" + encodeURIComponent(author) + "&pre=" + pre + "&units=" + item + "&subunits=" + subitem;
 
 			if (pre) {
 				window.open(url, title);

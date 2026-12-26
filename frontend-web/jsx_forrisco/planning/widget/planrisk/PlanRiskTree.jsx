@@ -434,8 +434,7 @@ export default React.createClass({
 			document.getElementById("documentAuthor").className = "";
 			document.getElementById("documentTitle").className = "";
 
-			var url = PlanRiskStore.url + "/exportReport" + "?title=" + title + "&author=" + author + "&pre=" + pre + "&planId=" + this.props.planRisk.id + "&itens=" + item + "&subitens=" + subitem;
-			url = url.replace(" ", "+");
+			var url = PlanRiskStore.url + "/exportReport" + "?title=" + encodeURIComponent(title) + "&author=" + encodeURIComponent(author) + "&pre=" + pre + "&planId=" + this.props.planRisk.id + "&itens=" + item + "&subitens=" + subitem;
 
 			if (pre) {
 				window.open(url, title);
