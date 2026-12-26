@@ -24,6 +24,7 @@ test("todo HTML dinâmico é tratado", () => {
 	assert.deepEqual(linhas(/\b(innerHTML|outerHTML)\b\s*\+?=|insertAdjacentHTML|document\.write/,
 		(linha) => /innerHTML = "<\/?br\/?>"/.test(linha)), []);
 	assert.deepEqual(linhas(/\.html\([^)]/), []);
+	assert.deepEqual(linhas(/\.(parseHTML|createContextualFragment|append|prepend|after|before|replaceWith|wrap|wrapAll|wrapInner)\(/), []);
 	// O jQuery monta na página o HTML que recebe: só elementos e seletores fixos.
 	assert.deepEqual(linhas(/(?<![\w$])(\$|jQuery)\((?!document\)|\(\) =>|["'][#.[]|this\.(\$el|refs\[[^\]]+\]|getInputNode\(\))\))/), []);
 });

@@ -85,12 +85,13 @@ test("ids não podem substituir elementos da página", () => {
 });
 
 test("o texto do HTML sai sem as marcas e sem montar nada na página", () => {
-	const { createElement } = document;
-	document.createElement = () => assert.fail("O HTML não pode ser montado no documento da tela");
+	for (const metodo of ["createElement", "createRange", "createDocumentFragment"]) {
+		document[metodo] = () => assert.fail("O HTML não pode ser montado no documento da tela");
+	}
 	try {
 		assert.equal(htmlToText("<p>Meta <b>1</b> &amp; 2<img src=x onerror=x()></p>"), "Meta 1 & 2");
 	} finally {
-		document.createElement = createElement;
+		["createElement", "createRange", "createDocumentFragment"].forEach(metodo => delete document[metodo]);
 	}
 	assert.equal(htmlToText("Meta: 100% (até 2027)"), "Meta: 100% (até 2027)");
 	assert.equal(htmlToText(null), "");
