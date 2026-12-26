@@ -347,11 +347,8 @@ export default React.createClass({
 													</div>
 													<span className="pdi-normal-text">
 														<div
-															id={this.props.field.fieldName}> {
-																this.props.field.fieldContent?
-																this.props.field.fieldContent.replace(/(?:<style.+?>.+?<\/style>|<script.+?>.+?<\/script>|<(?:!|\/?[a-zA-Z]+).*?\/?>)/g, "")
-																:""
-															}
+															id={this.props.field.fieldName}>
+																{htmlToText(this.props.field.fieldContent)}
 														</div>
 													</span>
 												</div>

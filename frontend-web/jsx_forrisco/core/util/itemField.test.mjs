@@ -84,12 +84,12 @@ for (const [nome, abrirTela] of Object.entries(TELAS)) {
 		assert.deepEqual(resumo((await naEdicao()).salvar()), CAMPOS);
 	});
 
-	test(nome + ": o texto de um campo aparece sem as marcas e sem ser lido como seletor", async () => {
-		const isText = !nome.includes("plano de risco"); // lá, este trecho mostra os campos sem tipo e sem arquivo
+	// O plano de risco mostra em outro trecho da tela os campos sem tipo e sem arquivo.
+	for (const isText of nome.includes("plano de risco") ? [true, false] : [true]) test(nome + ": o texto de um campo aparece sem as marcas e sem ser lido como seletor, isText=" + isText, async () => {
 		campos = [{ ...TEXTO, isText, description: "<p>Meta <b>1</b> &amp; 2</p>" }, { ...TEXTO, isText, name: "Simples", description: "Meta: 100% (até 2027)" }];
 		try {
 			const tela = await naEdicao();
-			assert.deepEqual([...tela.elemento.querySelectorAll(".card-field-content")].map(no => no.textContent.trim()),
+			assert.deepEqual([...tela.elemento.querySelectorAll(".pdi-normal-text")].map(no => no.textContent.trim()),
 				["Meta 1 & 2", "Meta: 100% (até 2027)"]);
 		} finally {
 			campos = CAMPOS;
