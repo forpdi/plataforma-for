@@ -53,12 +53,16 @@ test("não carrega conteúdo de outros servidores", () => {
 	assert.deepEqual(linhas(/target="_blan(?!.*noopener)/), []);
 });
 
-// O botão, o carrossel e as dicas de contexto do Bootstrap 3 têm falhas que não serão corrigidas.
-test("só carrega os componentes do Bootstrap sem falhas conhecidas", () => {
-	const carregados = globSync("{*.js,{jsx,jsx_forrisco}/**/*.{js,jsx}}")
+// O botão, o carrossel e as dicas de contexto do Bootstrap 3 têm falhas que não serão corrigidas: ficam fora do projeto.
+test("do Bootstrap, só há os componentes sem falhas conhecidas", () => {
+	const usados = ["dropdown.js", "modal.js", "transition.js"];
+	const carregados = globSync("{*.js,{jsx,jsx_forrisco}/**/*.{js,jsx}}").filter((arquivo) => !arquivo.startsWith("jsx/vendor/bootstrap/"))
 		.flatMap((arquivo) => [...readFileSync(arquivo, "utf8").matchAll(/["'`]((?:[^"'`\s]*[/!])?bootstrap(?:-sass)?(?:\/[^"'`]*)?)["'`]/g)])
 		.map(([, modulo]) => modulo);
-	assert.deepEqual(carregados.sort(), ["bootstrap/js/dropdown", "bootstrap/js/modal", "bootstrap/js/transition"]);
+	assert.deepEqual(carregados.sort(), usados.map((nome) => "forpdi/jsx/vendor/bootstrap/" + nome));
+	assert.deepEqual(globSync("jsx/vendor/bootstrap/**/*.js").sort(), usados.map((nome) => "jsx/vendor/bootstrap/" + nome));
+	assert.doesNotMatch(readFileSync("package.json", "utf8"), /"bootstrap(-sass)?"/);
+	assert.doesNotMatch(readFileSync("yarn.lock", "utf8"), /^"?bootstrap(-sass)?@/m);
 });
 
 test("só imagens de perfil vão para a pasta pública", () => {

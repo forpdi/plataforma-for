@@ -12,11 +12,11 @@ require("forpdi/css/daterangepicker.css");
 require("jquery");
 require("blueimp-file-upload/js/jquery.iframe-transport.js")
 require("blueimp-file-upload");
-// Só os componentes que as telas usam. O Bootstrap 3 não terá correção para o botão, o carrossel e as dicas de contexto
-// (CVE-2024-6485, CVE-2024-6484 e CVE-2025-1647).
-require("bootstrap/js/transition");
-require("bootstrap/js/dropdown");
-require("bootstrap/js/modal");
+// Cópias, sem alterações, dos componentes do Bootstrap 3.4.1 que as telas usam. O pacote traz também o botão, o carrossel e as
+// dicas de contexto, que não terão correção (CVE-2024-6485, CVE-2024-6484 e CVE-2025-1647).
+require("forpdi/jsx/vendor/bootstrap/transition.js");
+require("forpdi/jsx/vendor/bootstrap/dropdown.js");
+require("forpdi/jsx/vendor/bootstrap/modal.js");
 require("forpdi/jsx/vendor/daterangepicker.js");
 require("forpdi/jsx/vendor/FPDIRichText.jsx");
 require("forpdi/jsx/AppSetup.jsx");

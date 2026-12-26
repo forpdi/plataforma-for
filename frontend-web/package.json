@@ -30,7 +30,6 @@
 	"dependencies": {
 		"backbone": "1.4.0",
 		"blueimp-file-upload": "9.32.0",
-		"bootstrap": "3.4.1",
 		"dompurify": "3.5.1",
 		"flux": "4.0.4",
 		"history": "4.9.0",
