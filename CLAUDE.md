@@ -211,7 +211,7 @@ As stores estendem `Fluxbone.Store` (`jsx/core/store/Fluxbone.jsx`), uma Collect
 ### Segurança na tela
 
 - HTML vindo da API só entra na página por `sanitizeHtml` ou `markdownToHtml`, e links digitados por `safeUrl` (`jsx/core/util/Html.js`). Para mostrar só o texto de um HTML, use `htmlToText`, nunca `$(html)`: o jQuery monta o que recebe. Um teste procura `dangerouslySetInnerHTML`, `innerHTML`, `$(...)` e `eval` sem tratamento.
-- A CSP (`conf/plataforma-for.conf`) só permite scripts do próprio domínio e do `www.gstatic.com`, usado pelos gráficos. Não coloque scripts no `index.html` nem recursos de outros sites.
+- A CSP (`conf/plataforma-for.conf`) só permite scripts do próprio domínio e de `www.gstatic.com/charts/`, usado pelos gráficos. Não coloque scripts no `index.html` nem recursos de outros sites.
 
 ### Mensagens e estilos
 

@@ -18,7 +18,8 @@ test("só o proxy configurado informa o IP de quem acessa", () => {
 
 test("a política de conteúdo não permite scripts embutidos nem de outros sites", () => {
 	const scripts = /script-src ([^;]+);/.exec(regras)[1].split(" ");
-	assert.deepEqual(scripts, ["'self'", "https://www.gstatic.com"]);
+	assert.deepEqual(scripts, ["'self'", "https://www.gstatic.com/charts/"], "Do Google, só os gráficos: o endereço também publica outras bibliotecas");
+	assert.doesNotMatch(regras, /gstatic\.com(?!\/charts\/)/);
 	assert.match(regras, /object-src 'none'/);
 	assert.match(regras, /frame-ancestors 'none'/);
 });
