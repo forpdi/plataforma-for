@@ -56,6 +56,11 @@ export function markdownToHtml(text) {
 	return sanitizeHtml(marked.parse(text || ""));
 }
 
+/** Devolve só o texto do HTML. O documento criado aqui não executa nem carrega nada, ao contrário do que o jQuery monta. */
+export function htmlToText(html) {
+	return new window.DOMParser().parseFromString(html === null || html === undefined ? "" : String(html), "text/html").body.textContent;
+}
+
 /** Devolve o endereço se ele for relativo, http ou https. Caso contrário, undefined. */
 export function safeUrl(url) {
 	if (typeof url !== "string") {

@@ -5,13 +5,14 @@ import { JSDOM } from "jsdom";
 let sanitizeHtml;
 let markdownToHtml;
 let safeUrl;
+let htmlToText;
 
 before(async () => {
 	// O DOMPurify usa o navegador; aqui, o jsdom faz esse papel.
 	const { window } = new JSDOM("");
 	globalThis.window = window;
 	globalThis.document = window.document;
-	({ sanitizeHtml, markdownToHtml, safeUrl } = await import("./Html.js"));
+	({ sanitizeHtml, markdownToHtml, safeUrl, htmlToText } = await import("./Html.js"));
 });
 
 /** Carrega o HTML em um documento e lista tudo o que poderia executar código. */
@@ -81,6 +82,19 @@ test("links em nova aba não expõem a janela de origem", () => {
 
 test("ids não podem substituir elementos da página", () => {
 	assert.equal(sanitizeHtml("<p id=\"main-body\" name=\"x\">a</p>"), "<p>a</p>");
+});
+
+test("o texto do HTML sai sem as marcas e sem montar nada na página", () => {
+	const { createElement } = document;
+	document.createElement = () => assert.fail("O HTML não pode ser montado no documento da tela");
+	try {
+		assert.equal(htmlToText("<p>Meta <b>1</b> &amp; 2<img src=x onerror=x()></p>"), "Meta 1 & 2");
+	} finally {
+		document.createElement = createElement;
+	}
+	assert.equal(htmlToText("Meta: 100% (até 2027)"), "Meta: 100% (até 2027)");
+	assert.equal(htmlToText(null), "");
+	assert.equal(htmlToText(undefined), "");
 });
 
 test("só aceita endereços relativos, http e https", () => {

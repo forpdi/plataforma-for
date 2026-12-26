@@ -1,5 +1,5 @@
 import React from "react";
-import { safeUrl } from "forpdi/jsx/core/util/Html.js";
+import { htmlToText, safeUrl } from "forpdi/jsx/core/util/Html.js";
 import { editedField } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import $ from "jquery";
 import Messages from "forpdi/jsx/core/util/Messages";
@@ -376,7 +376,7 @@ export default React.createClass({
 																	{this.props.field.fieldContent || this.props.field.fieldName}
 																</a>
 																:
-																$(this.props.field.fieldContent).text()
+																htmlToText(this.props.field.fieldContent)
 															}
 															{/* {this.props.field.fieldContent} */}
 														</div>

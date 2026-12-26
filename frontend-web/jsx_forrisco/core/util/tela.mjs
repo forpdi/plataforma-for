@@ -23,6 +23,7 @@ const React = requerer("react");
 const ReactDOM = requerer("react-dom");
 const { Simulate } = requerer("react-dom/test-utils");
 requerer("jquery").fn.daterangepicker = () => {}; // o calendário não é aberto nos testes
+const { htmlToText } = await import("../../../jsx/core/util/Html.js"); // depende do window acima
 
 /** Uma store que guarda o que a tela enviou e entrega as respostas do teste. */
 function criarStore() {
@@ -96,7 +97,7 @@ export async function abrir(arquivo, propriedades = {}, reais = []) {
 			return JSON.parse(readFileSync(caminho, "utf8"));
 		}
 		return DE_VERDADE.test(caminho.replace(/\.jsx?$/, "")) || reais.includes(path.basename(caminho, ".jsx")) ? carregar(caminho)
-			: { __esModule: true, default: trocado(caminho), safeUrl: url => url, sanitizeHtml: html => html };
+			: { __esModule: true, default: trocado(caminho), safeUrl: url => url, sanitizeHtml: html => html, htmlToText };
 	}
 	function carregar(caminho) {
 		if (!modulos.has(caminho)) {

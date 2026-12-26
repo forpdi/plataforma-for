@@ -1,5 +1,5 @@
 import React from "react";
-import { safeUrl } from "forpdi/jsx/core/util/Html.js";
+import { htmlToText, safeUrl } from "forpdi/jsx/core/util/Html.js";
 import { editedField } from "forpdi/jsx_forrisco/core/util/itemField.js";
 import Messages from "forpdi/jsx/core/util/Messages.jsx";
 import AttributeTypes from 'forpdi/jsx/planning/enum/AttributeTypes.json';
@@ -7,7 +7,6 @@ import RichText from 'forpdi/jsx/vendor/FPDIRichText';
 import Validation from 'forpdi/jsx_forrisco/core/util/Validation.jsx';
 import FileStore from "forpdi/jsx/core/store/File.jsx"
 import Modal from "forpdi/jsx/core/widget/Modal.jsx";
-import $ from "jquery";
 
 var Validate = Validation.validate;
 
@@ -202,7 +201,7 @@ export default React.createClass({
 					<span className="pdi-normal-text">
 						<div className="card-field-content" id={this.props.field.name}>
 							{this.props.field.isText ?
-								$(this.props.field.description).text()
+								htmlToText(this.props.field.description)
 								:
 								<a target="_blank" rel="noopener noreferrer" href={safeUrl(this.props.field.fileLink)}>
 									{this.props.field.description || this.props.field.value}
