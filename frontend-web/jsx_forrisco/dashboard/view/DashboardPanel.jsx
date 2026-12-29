@@ -198,7 +198,7 @@ export default React.createClass({
 
 		for (i = 0; i < this.state.itens.length; i++) {
 			if (document.getElementById("checkbox-item-" + i).checked == true) {
-				sections = sections.concat(this.state.itens[i].name + "%2C");
+				sections = sections.concat(encodeURIComponent(this.state.itens[i].name) + "%2C");
 			}
 		}
 

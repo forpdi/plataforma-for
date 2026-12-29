@@ -38,11 +38,28 @@ for (const [tela, dono] of Object.entries(TELAS)) {
 	});
 }
 
+test("os níveis de risco escolhidos no painel chegam inteiros ao servidor", async () => {
+	const Tela = await abrir("jsx_forrisco/dashboard/view/DashboardPanel.jsx", null);
+	const nomes = ["Riscos - Alto & Crítico Ameaças", "Riscos - Nível #1+ Oportunidades", "Riscos em dia"];
+	const pagina = document.createElement("div");
+	pagina.innerHTML = "<input id='documentTitle' value='a'><input id='documentAuthor' value='b'><p id='paramError'></p>"
+		+ nomes.map((nome, i) => "<input type='checkbox' checked id='checkbox-item-" + i + "'>").join("");
+	document.body.append(pagina);
+	let endereco;
+	window.open = url => { endereco = new URL(url, "http://localhost/"); };
+	try {
+		Tela.prototype.visualization.call({ props: {}, state: { itens: nomes.map(name => ({ name })), plans: [{ id: 5 }], selectedPlan: 0 } }, true);
+	} finally {
+		pagina.remove();
+	}
+	assert.deepEqual(endereco.searchParams.get("selecao").split(","), nomes);
+});
+
 test("nenhuma tela põe o título ou o autor no endereço sem codificar", () => {
 	const telas = globSync("{jsx,jsx_forrisco}/**/*.jsx").map(arquivo => [arquivo, readFileSync(arquivo, "utf8")])
 		.filter(([, codigo]) => /[?&]title=/.test(codigo));
 	assert.equal(telas.length, 5);
 	for (const [arquivo, codigo] of telas) {
-		assert.doesNotMatch(codigo, /[?&](title|author)=("\s*\+\s*|\$\{)(?!\s|encodeURIComponent\()/, arquivo);
+		assert.doesNotMatch(codigo, /[?&](title|author)=(["']\s*\+\s*|\$\{)(?!\s|encodeURIComponent\()/, arquivo);
 	}
 });
