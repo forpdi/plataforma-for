@@ -1,4 +1,4 @@
-# Os testes descritos no CLAUDE.md, com as mesmas imagens dos Dockerfiles.
+# Testes e build do backend e do frontend, com as mesmas imagens dos Dockerfiles.
 name: Testes
 
 on:
