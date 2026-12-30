@@ -1,6 +1,9 @@
 
 ![PlataformaFor_logo](https://raw.githubusercontent.com/forpdi/plataforma-for/master/frontend-web/img/plataforma-for-logo.svg)
 
+[![Testes](https://github.com/forpdi/plataforma-for/actions/workflows/testes.yml/badge.svg?branch=master)](https://github.com/forpdi/plataforma-for/actions/workflows/testes.yml?query=branch%3Amaster)
+[![Última versão](https://img.shields.io/github/v/release/forpdi/plataforma-for?label=vers%C3%A3o)](https://github.com/forpdi/plataforma-for/releases/latest)
+
 Plataforma Open Source para:
 
 - Criação, gerenciamento, acompanhamento e divulgação de Planos de Desenvolvimento Institucional (PDI).
