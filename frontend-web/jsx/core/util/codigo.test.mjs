@@ -76,6 +76,7 @@ test("do Bootstrap, só há os componentes sem falhas conhecidas", () => {
 	assert.doesNotMatch(readFileSync("yarn.lock", "utf8"), /^"?bootstrap(-sass)?@/m);
 });
 
+// A partir da 2.0, a licença do ua-parser-js é AGPL: fica na linha 1.x, que é MIT.
 test("o ua-parser-js é uma versão com as correções publicadas", () => {
 	const versoes = [...readFileSync("yarn.lock", "utf8").matchAll(/^"?ua-parser-js@.*:\n {2}version "([^"]+)"/gm)].map(([, versao]) => versao);
 	assert.ok(versoes.length > 0);
