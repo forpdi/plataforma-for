@@ -228,7 +228,7 @@ Os volumes continuam os mesmos, e o sistema traz sozinho o banco e os arquivos n
   ```
 
 - O `root` do MySQL só entra de dentro do contêiner, por `docker compose exec` e sem a opção `-h`, e a senha dele deixa de ser conferida, porque a das versões anteriores é pública. Uma rotina como `docker compose exec -T forpdi-database mysqldump -uroot -psenha plataformafor` continua funcionando. Se a sua usa `-h` ou `--protocol=tcp`, retire a opção.
-- Não use `docker compose down -v` nem `docker volume prune` antes de conferir os dados: eles apagam o banco antigo.
+- Não use `docker compose down -v`: ele apaga o banco, os anexos e as imagens do sistema já atualizado, e o sistema sobe vazio. Antes de conferir os dados, também não use `docker volume prune`: depois de um `docker compose down`, ele apaga o banco antigo.
 
 Depois, veja se há algo a conferir:
 
