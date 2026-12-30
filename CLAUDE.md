@@ -51,7 +51,7 @@ yarnfor test                                  # node --test em {jsx,jsx_forrisco
 yarnfor build                                 # frontend-web/dist
 ```
 
-Não há linter. **Toda correção leva teste.**
+Não há linter. **Toda correção leva teste.** O GitHub Actions (`.github/workflows/testes.yml`) roda esses testes e o build em cada PR e em cada push no `master`. O repositório só aceita actions fixadas pelo SHA do commit.
 
 ### Subir o ambiente
 

@@ -1,0 +1,54 @@
+# Os testes descritos no CLAUDE.md, com as mesmas imagens dos Dockerfiles.
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# Um envio novo no mesmo PR cancela a execução anterior.
+concurrency:
+  group: testes-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Testes e WAR
+        run: |
+          imagem="$(sed -n 's/^FROM \(maven[^ ]*\).*/\1/p' backend-java/Dockerfile)"
+          mkdir "$RUNNER_TEMP/m2"
+          mvnfor() {
+            docker run --rm -u "$(id -u):$(id -g)" -v "$RUNNER_TEMP/m2:/var/maven/.m2" -e MAVEN_CONFIG=/var/maven/.m2 \
+              -v "$PWD/backend-java:/app" -w /app "$imagem" mvn -B -ntp -C -Duser.home=/var/maven "$@"
+          }
+          mvnfor -f libs/pom.xml clean install
+          mvnfor clean package
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Testes e build
+        run: |
+          imagem="$(sed -n 's/^FROM \(node[^ ]*\).*/\1/p' frontend-web/Dockerfile)"
+          # O repositório inteiro, porque alguns testes leem o docker-compose.yml, o README.md e os textos do backend.
+          yarnfor() {
+            docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo/frontend-web "$imagem" yarn "$@"
+          }
+          yarnfor install --frozen-lockfile --ignore-scripts
+          yarnfor test
+          yarnfor build
