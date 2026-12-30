@@ -1,6 +1,6 @@
 {
 	"name": "plataforma-for-web",
-	"version": "3.0.0",
+	"version": "3.1.0",
 	"description": "ForPDI web client.",
 	"scripts": {
 		"dev": "webpack serve",

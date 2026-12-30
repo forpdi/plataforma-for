@@ -23,6 +23,8 @@ Commits seguem o Conventional Commits, com tipo em inglês e descrição curta e
 
 **Atualizar precisa ser só trocar a versão, com os mesmos volumes.** Nada pode exigir um passo manual, uma configuração nova ou uma migração feita por quem instalou, nem deixar de abrir dados gravados por versões anteriores. O que os dados antigos precisarem é feito na inicialização (`ApplicationSetup`, `database/entrada.sh` e `backend-java/conf/entrada.sh`). Uma mudança de segurança que altere o que já funcionava precisa manter o uso de quem atualiza.
 
+A versão fica no `backend-java/pom.xml` e no `frontend-web/package.json`. A tag da versão publicada é só o número, como `3.1.0`.
+
 ## Comandos
 
 Tudo roda em containers sobre a cópia de trabalho. Execute a partir da raiz do repositório.
