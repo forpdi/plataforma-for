@@ -83,6 +83,12 @@ test("o ua-parser-js é uma versão com as correções publicadas", () => {
 	assert.deepEqual(versoes.filter((versao) => !/^1\.\d+\.\d+$/.test(versao) || versao.localeCompare("1.0.42", "en", { numeric: true }) < 0), []);
 });
 
+test("o ws, usado pelo servidor de desenvolvimento, é uma versão com as correções publicadas", () => {
+	const versoes = [...readFileSync("yarn.lock", "utf8").matchAll(/^"?ws@.*:\n {2}version "([^"]+)"/gm)].map(([, versao]) => versao);
+	assert.ok(versoes.length > 0);
+	assert.deepEqual(versoes.filter((versao) => versao.localeCompare("8.23.2", "en", { numeric: true }) < 0), []);
+});
+
 test("só imagens de perfil vão para a pasta pública", () => {
 	const telas = linhas(/["'`]\/upload["'`]/).map((linha) => linha.split(":")[0]).sort();
 	assert.deepEqual(telas, ["jsx/core/view/user/ProfileUser.jsx", "jsx/core/view/user/UserEdit.jsx"]);
