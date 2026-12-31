@@ -83,7 +83,8 @@ test("o ua-parser-js é uma versão com as correções publicadas", () => {
 	assert.deepEqual(versoes.filter((versao) => !/^1\.\d+\.\d+$/.test(versao) || versao.localeCompare("1.0.42", "en", { numeric: true }) < 0), []);
 });
 
-test("o ws, usado pelo servidor de desenvolvimento, é uma versão com as correções publicadas", () => {
+// A 8.23.4 corrige mais duas falhas e pode entrar a partir de 2027-01-02, quando tiver mais de duas semanas.
+test("o ws, usado pelo servidor de desenvolvimento, tem as correções da 8.23.2", () => {
 	const versoes = [...readFileSync("yarn.lock", "utf8").matchAll(/^"?ws@.*:\n {2}version "([^"]+)"/gm)].map(([, versao]) => versao);
 	assert.ok(versoes.length > 0);
 	assert.deepEqual(versoes.filter((versao) => versao.localeCompare("8.23.2", "en", { numeric: true }) < 0), []);
